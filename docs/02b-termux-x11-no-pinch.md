@@ -43,14 +43,12 @@ Both are in `TouchInputHandler.java` (16 lines added, 2 removed):
 and they can only be downloaded while signed in to GitHub. They were still available on 2026-12-23. Keep a copy of the APK
 you use.
 
-> ✏️ **Open:** the APK itself is **not in this repository yet** — the session that wrote this document could not
-> download Actions artifacts (the download is served from a storage host that was blocked there). See
-> [Adding the APK to this repository](#adding-the-apk-to-this-repository). Also to confirm: **which variant the author installs**
-> (`universal` or `sharedUid`).
+The two APKs from that run are stored in this repository: [`apk/`](../apk/) (with `SHA256SUMS`; see
+[`apk/README.md`](../apk/README.md)). **The author uses `termux-x11-universal-debug.apk`.**
 
 ## Which APK to install
 
-- `termux-x11-universal-debug.apk` — the regular variant.
+- `termux-x11-universal-debug.apk` — the regular variant, **the one the author uses**.
 - `termux-x11-universal-sharedUid-debug.apk` (artifact `termux-x11-sharedUid-debug`) — according to the upstream
   README, Android gives less CPU time to apps that are not on screen, and this variant runs as part of Termux itself so
   Termux is not slowed down while Termux:X11 is in front. Pick this one if you see slowdowns.
@@ -59,7 +57,7 @@ you use.
 
 ## Install
 
-1. On a computer or the tablet, sign in to GitHub, open the run above, and download the artifact (a `.zip`); unzip it to get the `.apk`.
+1. Take the APK from [`apk/`](../apk/) (check it with `sha256sum -c SHA256SUMS`). Alternatively, sign in to GitHub, open the run above and download the artifact (a `.zip`) while it has not expired.
 2. Install the APK on the tablet (allow installs from your file manager/browser if asked).
 3. If Android refuses to install it over the stock Termux:X11 (for example because the signature differs), uninstall the stock one first.
 4. Start the desktop as usual with `start`.
@@ -74,15 +72,4 @@ you use.
 
 The patch applies cleanly on upstream `dc56088` (checked with `git am`). On newer upstream commits it may need a rebase.
 
-## Adding the APK to this repository
-
-Not done yet (see above). To do it from a machine that can reach the artifacts:
-
-```sh
-mkdir -p apk
-cp termux-x11-universal-sharedUid-debug.apk apk/        # and/or the universal one
-sha256sum apk/*.apk | tee apk/SHA256SUMS
-git add apk && git commit -m "Add Termux:X11 no-touchpad-pinch APK (run 50492654955)" && git push
-```
-
-A GitHub **Release** on the fork is a better long-term home for the file than git history or expiring artifacts.
+> The APKs are tracked in git (about 14 MB each). A GitHub **Release** on the fork would be a lighter long-term home if the files change often.
