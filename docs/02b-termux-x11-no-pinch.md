@@ -46,6 +46,24 @@ you use.
 The two APKs from that run are stored in this repository: [`apk/`](../apk/) (with `SHA256SUMS`; see
 [`apk/README.md`](../apk/README.md)). **The author uses `termux-x11-universal-debug.apk`.**
 
+### Newer build: same fork **with the author's settings as defaults** (recommended)
+
+A second build, [run 51449853367](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51449853367)
+(branch `no-touchpad-pinch-defaults`, commit `1babc03`, 2026-12-23), adds one commit that changes only the **default values**
+of 11 preferences ([`patches/termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch),
+the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
+
+- `termux-x11-universal-debug-defaults.apk`
+- `termux-x11-universal-sharedUid-debug-defaults.apk`
+
+Checked on the built files (not on the tablet): `unzip -t` clean; package `com.termux.x11`, version code 15; **same signing
+certificate** as the earlier APKs; and the 11 `defaultValue`s read back from the compiled `res/xml/preferences.xml`
+have the new values (table below). This is why a fresh install already matches the screenshots in the next section.
+
+> **Defaults only apply when the app has no saved preferences** (fresh install, or after clearing the app's data).
+> Updating over an existing install keeps what was saved. To force the values on any Termux:X11 (including the official
+> nightly), use `su -c "sh ~/ubuntu-chroot.sh x11-prefs"` (see below).
+
 ## Which APK to install
 
 - `termux-x11-universal-debug.apk` — the regular variant, **the one the author uses**.
@@ -79,16 +97,22 @@ The script prints the state Android reports after the request instead of assumin
 1. **normal** — the official *nightly* build from [termux/termux-x11](https://github.com/termux/termux-x11), downloaded
    from GitHub (`.../releases/download/nightly/termux-x11-universal-debug.apk`). Nothing to verify against (the nightly
    changes), so it prints the SHA-256 of what it downloaded. Pinch on the touchpad **zooms** the X11 screen.
-2. **no_pinch** — the author's build from [`apk/`](../apk/), no internet needed; the SHA-256 is **checked against
-   `apk/SHA256SUMS`** and the script refuses to install on a mismatch. Touchpad pinch does **not** zoom.
+2. **no_pinch** — the author's build from [`apk/`](../apk/) (the `-defaults` one: no touchpad pinch **and** the
+   settings below preset), no internet needed; the SHA-256 is **checked against `apk/SHA256SUMS`** and the script
+   refuses to install on a mismatch. Touchpad pinch does **not** zoom. (`X11_CHOICE=nopinch-plain` installs the older
+   build without the preset settings.)
 3. **skip** — already installed, or you will install it yourself.
 
 Then it installs the APK: with root through `pm install` (no screens); otherwise through `termux-open`, and you confirm
-*Install* on the Android screen. If a Termux:X11 is already installed and was signed with a different key (switching
-between 1 and 2 may do that), Android refuses the update and you must **uninstall the current one first** — with root the
-script offers to do it.
+*Install* on the Android screen. **Signing:** the official nightly and the fork builds are debug builds signed with the same
+test key that is checked into the upstream repository (`testkey_untrusted.jks`); I verified that the fork's old and new APKs
+carry an identical certificate, but did **not** compare against a downloaded official nightly APK. They should therefore update
+over each other. What does **not** update over each
+other are the **`universal`** and **`sharedUid`** variants (`sharedUid` declares `android:sharedUserId="com.termux"`): switching
+between those needs an uninstall first — with root the script offers to do it. Uninstalling also clears the app's
+saved preferences, which is what lets the new defaults apply.
 
-Non-interactive use (for example from another script): `X11_CHOICE=normal|nopinch|pular`, `X11_VARIANT=universal|sharedUid`
+Non-interactive use (for example from another script): `X11_CHOICE=normal|nopinch|nopinch-plain|pular`, `X11_VARIANT=universal|sharedUid`
 (default `universal`), `NO_ROOT=1` (never call `su`), and `SKIP_X11=1` on `instalar.sh` to skip this whole step. Without a
 terminal and without `X11_CHOICE` it skips the installation.
 
@@ -97,6 +121,66 @@ Manual alternative: copy the APK from [`apk/`](../apk/) (check it with `sha256su
 > **Tested only with simulated commands** (a fake `su`, `pm`, `am`, `termux-open` and `curl`, run as an unprivileged user,
 > including an interactive terminal session). It was **not run on the tablet**: root install, the Settings screens and the
 > nightly download are untested on a real device.
+
+## Termux:X11 settings that this setup expects
+
+For the keyboard cover, the touchpad and the shortcuts to behave properly, **Termux:X11 must be configured as in the
+screenshots below** (open the Termux:X11 app → *Preferences*). The `-defaults` APK already starts like this on a fresh
+install; with any other APK (or an existing install) set it by hand or run `su -c "sh ~/ubuntu-chroot.sh x11-prefs"`.
+
+| Section | Setting | Value |
+|---|---|---|
+| Keyboard | Show additional keyboard | **off** |
+| Keyboard | Show IME with external keyboard | **off** |
+| Keyboard | Prefer scancodes when possible | **on** |
+| Keyboard | Hardware keyboard scancodes workaround | **off** |
+| Keyboard | Intercept system shortcuts (Samsung DeX) | **on** |
+| Keyboard | Pause key intercepting with Esc | **on** |
+| Keyboard | Filter out Win key / Enforce char based input | off (as in the screenshots) |
+| Pointer | Touchscreen input mode | Direct touch |
+| Pointer | Capture external pointer devices | **on** |
+| Pointer | Transform captured pointer | **Automatic (for touchpad)** (`at`) |
+| Pointer | Enable tap-to-move | **off** |
+| Pointer | Pan to follow cursor while zoomed in | **off** |
+| Output | Fullscreen | **on** |
+| Output | Resolution mode | native; filtering bilinear; orientation auto; PIP off; hide cutout off; idle timeout *System* |
+| Other | Clipboard sharing | on (so `xclip` and copy/paste work between Android and the desktop) |
+| Other | Store prefs for secondary displays separately | off |
+
+The 11 values that differ from upstream's defaults, and what the fork's `-defaults` build changes them to
+(preference key → old default → new default):
+
+| Key | Old | New | Key | Old | New |
+|---|---|---|---|---|---|
+| `showAdditionalKbd` | true | **false** | `pointerCapture` | false | **true** |
+| `showIMEWhileExternalConnected` | true | **false** | `transformCapturedPointer` | `no` | **`at`** |
+| `preferScancodes` | false | **true** | `tapToMove` | true | **false** |
+| `hardwareKbdScancodesWorkaround` | true | **false** | `zoomFollowsCursor` | true | **false** |
+| `dexMetaKeyCapture` | false | **true** | `fullscreen` | false | **true** |
+| `pauseKeyInterceptingWithEsc` | false | **true** | | | |
+
+Screenshots (from the author's tablet): [Keyboard (top)](img/termux-x11-keyboard-top.jpg) ·
+[Keyboard (bottom)](img/termux-x11-keyboard-bottom.jpg) · [Pointer (top)](img/termux-x11-pointer-top.jpg) ·
+[Pointer (bottom)](img/termux-x11-pointer-bottom.jpg) · [Output](img/termux-x11-output.jpg) · [Other](img/termux-x11-other.jpg)
+
+![Keyboard](img/termux-x11-keyboard-top.jpg)
+![Keyboard, scrolled](img/termux-x11-keyboard-bottom.jpg)
+![Pointer](img/termux-x11-pointer-top.jpg)
+![Pointer, scrolled](img/termux-x11-pointer-bottom.jpg)
+![Output](img/termux-x11-output.jpg)
+![Other](img/termux-x11-other.jpg)
+
+### `x11-prefs`: apply these values to any installed Termux:X11 (needs temporary root)
+
+```sh
+su -c "sh ~/ubuntu-chroot.sh x11-prefs"
+```
+It force-stops the Termux:X11 app, makes a backup `com.termux.x11_preferences.xml.bak-<date>`, merges the 11 keys above
+into `/data/data/com.termux.x11/shared_prefs/com.termux.x11_preferences.xml` (other keys are kept), restores the file's
+owner/permissions/SELinux label, and prints the key results. It only writes inside that app's own data folder — no system
+partition is touched. Without root: set the options by hand following the screenshots (the `termux-x11-preference
+"key=value"` command of the companion package also works, but only while the Termux:X11 activity is open).
+> Tested only against a fake `/data/data/com.termux.x11` (merge logic, backup, other keys preserved); **not run on the tablet**.
 
 ## Build it yourself
 

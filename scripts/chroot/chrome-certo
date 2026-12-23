@@ -8,13 +8,22 @@ Uso (de um terminal, script ou programa que NAO herdou o ambiente do desktop):
 
 Por que existe: o Chrome do usuario so deve ser aberto com
     /usr/bin/google-chrome-stable --no-sandbox --test-type
-no ambiente da sessao XFCE (mesmo DBUS_SESSION_BUS_ADDRESS, DISPLAY etc.). Abrir por outra via
+(mais --lang=<idioma> se voce escolheu um no instalador de apps) no ambiente da sessao XFCE (mesmo DBUS_SESSION_BUS_ADDRESS, DISPLAY etc.). Abrir por outra via
 (navegador padrao via exo-open, xdg-open, Gio) quebra as chaves guardadas no chaveiro.
 Este script procura os processos do painel/sessao XFCE do mesmo usuario, copia o ambiente deles
 e abre o Chrome com o comando exato.
 """
 import os, re, subprocess, sys
 CMD = ["/usr/bin/google-chrome-stable", "--no-sandbox", "--test-type"]
+
+
+def idioma():
+    """Idioma escolhido no instalador (tab-apps), se houver: acrescenta so --lang=<codigo>."""
+    try:
+        cod = open(os.path.expanduser("~/.config/tab-chroot/chrome-lang")).read().strip()
+    except OSError:
+        return []
+    return ["--lang=" + cod] if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?", cod) else []
 
 
 def desktop():
@@ -43,5 +52,5 @@ if __name__ == "__main__":
         sys.exit("chrome-certo: nao achei o desktop XFCE aberto; o Chrome nao foi aberto")
     # so enderecos e arquivos: nada que comece com "-" vira opcao do Chrome
     alvos = [a for a in sys.argv[1:] if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|/", a)]
-    subprocess.Popen(CMD + alvos, env=env, cwd=env.get("HOME", "/"), start_new_session=True,
+    subprocess.Popen(CMD + idioma() + alvos, env=env, cwd=env.get("HOME", "/"), start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

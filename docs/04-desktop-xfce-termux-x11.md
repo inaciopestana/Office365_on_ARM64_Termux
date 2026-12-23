@@ -21,7 +21,7 @@ To leave: log out of XFCE, or `Ctrl+C` in Termux. The mounts stay; `start stop` 
 
 ## `start-desktop` defaults
 
-- UI in **English** (`en_US.UTF-8`), **ABNT2** keyboard (`setxkbmap -model abnt2 -layout br`, reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours).
+- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours).
 - **xfwm4 compositor OFF** (with Zink/Turnip on Termux:X11 it tends to give a white screen; apps still use the GPU). To turn it on: `touch ~/.comp`.
 - `touch ~/.nogpu` → software rendering (llvmpipe), no KGSL.
 - GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
@@ -29,13 +29,64 @@ To leave: log out of XFCE, or `Ctrl+C` in Termux. The mounts stay; `start stop` 
 - Desktop output goes to `~/.desktop.log` **without** the harmless `glXGetMscRateOML` and `XFree86-VidModeExtension` warnings
   (Chrome/Electron dumped them endlessly into the Termux terminal).
 
+## Keyboard layout (default pt_BR ABNT2)
+
+`start-desktop` reads `~/.config/tab-chroot/kbd` (one line: `model layout [variant]`) and applies it with `setxkbmap` now and
+again from the autostart entry `~/.config/autostart/teclado.desktop` (the older `abnt2.desktop` is removed). With no file it
+uses `abnt2 br`. Change it with a menu:
+
+```sh
+su -c "sh ~/ubuntu-chroot.sh teclado"            # interactive menu
+su -c "KB=us-intl sh ~/ubuntu-chroot.sh teclado" # or by name
+```
+Choices: `br` (ABNT2, default), `us`, `us-intl`, `pt`, `es`, `de`, `fr`, `it`, `gb`, or any `"model layout [variant]"` accepted by
+`setxkbmap` (e.g. `"pc105 se"`). The value is validated (letters, digits, `-`, `_` and spaces only). It takes effect the next
+time the desktop starts. The Termux:X11 side must be set up too ([02b](02b-termux-x11-no-pinch.md): *Prefer scancodes* on).
+
+## Optional apps: `ubuntu-chroot.sh apps`
+
+`desktop-install` offers it at the end; or run it any time (the chroot must have XFCE installed):
+
+```sh
+su -c "sh ~/ubuntu-chroot.sh apps"                          # numbered menu; Enter = install ALL (default)
+su -c "APPS=chrome,claude sh ~/ubuntu-chroot.sh apps"       # no questions; APPS=all|none|list
+```
+It only installs what is **not already installed** (checked with `dpkg`), through `apt` with `--no-install-recommends`.
+
+| id | What | Packages / source |
+|---|---|---|
+| `glmark2` | OpenGL/GLES benchmark | `glmark2-x11` and `glmark2-es2-x11` (whichever this Ubuntu has; falls back to `glmark2`) |
+| `screenshooter` | XFCE screenshooter **+ shortcut** | `xfce4-screenshooter`; adds **Shift+Super+S → `xfce4-screenshooter -r -c`** ([dialog](img/xfce-shortcut-screenshooter.jpg)) |
+| `mousepad` | text editor | `mousepad` |
+| `taskmanager` | XFCE task manager | `xfce4-taskmanager` |
+| `thunar` | file manager + volumes/network | `thunar thunar-volman thunar-archive-plugin gvfs gvfs-backends` (network: `smb://`, `sftp://` via Ctrl+L) |
+| `docklike` | dock-style taskbar plugin | `xfce4-docklike-plugin` |
+| `fileroller` | archives | `file-roller` |
+| `papirus` | icon theme used by the author's panel | `papirus-icon-theme` |
+| `chrome` | native arm64 Google Chrome | official `.deb` ([07](07-chrome-and-claude.md)) |
+| `claude` | Claude Desktop for Linux (beta) | official apt repository ([07](07-chrome-and-claude.md)) |
+
+`papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
+them if you do not want that look. The shortcut is applied **once** by an autostart script (`tab-sessao-init`) inside the session
+(it needs the XFCE settings daemon), only if the screenshooter is installed, and it is not re-added if you delete it later.
+Some keyboard-shortcut details of xfce4-settings (whether a custom entry is honoured without the `override` flag) were not
+verified on the device. `glmark2` quick test: `glmark2-es2 --off-screen` or just `glmark2` inside the desktop.
+
+## The author's XFCE layout: `ubuntu-chroot.sh xfce-config`
+
+Optional. Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
+Docklike, system tray and a `dd/mm/yyyy` clock; **150% scaling = Xft DPI 144**; dark theme with Papirus icons; windows centered;
+compositor off; Thunar compact view with hidden files). Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE
+rewrites its settings on exit. Backups are kept as `*.bak-<date>`. DPI is selectable: `XFCE_DPI=96|120|144|168|192`
+(100–200%). It was built from a text dump, so value types in the XML are inferred — see the note in `config/xfce/README.md`.
+
 ## Tips (answered during development; **results not confirmed on the device**)
 
 - **Centered windows** (xfwm4's default puts big windows in a corner):
   `xfconf-query -c xfwm4 -p /general/placement_mode -n -t string -s center` and
   `xfconf-query -c xfwm4 -p /general/placement_ratio -n -t int -s 100`; a known xfconf bug reverts this on boot
   (reapply through autostart). Apps that set their own position (Chrome) may ignore it.
-- **Network volumes in Thunar:** `start run apt-get install -y gvfs gvfs-backends`; connect with `Ctrl+L` →
+- **Network volumes in Thunar:** the `thunar` item of the apps menu installs `gvfs gvfs-backends`; connect with `Ctrl+L` →
   `smb://server/share` or `sftp://...`. The network browse list is probably empty without `avahi`; `gvfs-fuse`
   does not work (there is no `/dev/fuse` in the chroot).
 - **Camera:** practically not possible (it would need the `v4l2loopback` kernel module); use Android's own app/Chrome.

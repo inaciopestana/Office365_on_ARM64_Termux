@@ -4,6 +4,13 @@
 > installation and unlocking of the keyring in the chroot** (packages, how `gnome-keyring-daemon` starts in the
 > session, whether there is a password) — it was not in the records available.
 
+## What the apps menu does about it
+
+When you install `chrome` or `claude` with `ubuntu-chroot.sh apps` ([04](04-desktop-xfce-termux-x11.md)), it installs `gnome-keyring` and
+`libsecret-1-0` **if they are missing** (nothing is changed on a system that already has them). **Not done / not verified:** that
+`gnome-keyring-daemon` is started and unlocked in the XFCE session, and how the first password prompt behaves — that is the part
+still to document.
+
 ## What is known
 
 - The keyring is used by applications through the Secret Service (libsecret): Chrome (passwords/keys) and, in part 2,

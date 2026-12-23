@@ -1,0 +1,6 @@
+[user]
+inactiveIndicatorStyle=1
+pinned=google-chrome;thunar;
+forceIconSize=true
+iconSize=47
+indicatorColorFromTheme=true

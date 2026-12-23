@@ -1,0 +1,17 @@
+#!/bin/bash
+# tab-sessao-init -- roda como o USUARIO, dentro da sessao XFCE (autostart); aplica ajustes de 1a vez.
+# Hoje: atalho Shift+Super+S -> xfce4-screenshooter -r -c (captura de area para a area de transferencia),
+# somente se o xfce4-screenshooter estiver instalado e somente UMA vez (se voce apagar o atalho depois, ele nao volta).
+M=$HOME/.config/tab-chroot/atalho-captura-aplicado
+command -v xfce4-screenshooter >/dev/null 2>&1 || exit 0
+[ -f "$M" ] && exit 0
+# espera o xfconfd/xfsettingsd da sessao (ate ~30 s)
+for _ in $(seq 1 30); do
+  xfconf-query -c xfce4-keyboard-shortcuts -l >/dev/null 2>&1 && break
+  sleep 1
+done
+P='/commands/custom/<Shift><Super>s'
+if xfconf-query -c xfce4-keyboard-shortcuts -p "$P" >/dev/null 2>&1 \
+   || xfconf-query -c xfce4-keyboard-shortcuts -p "$P" -n -t string -s "xfce4-screenshooter -r -c"; then
+  mkdir -p "$(dirname "$M")" && : > "$M"
+fi

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Center new windows
+Exec=sh -c 'sleep 3; xfconf-query -c xfwm4 -p /general/placement_ratio -s 90; sleep 1; xfconf-query -c xfwm4 -p /general/placement_ratio -s 100; xfconf-query -c xfwm4 -p /general/placement_mode -s mouse; sleep 1; xfconf-query -c xfwm4 -p /general/placement_mode -s center'
+X-GNOME-Autostart-enabled=true

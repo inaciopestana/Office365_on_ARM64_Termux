@@ -19,6 +19,11 @@
 #                       su -c "sh $HOME/ubuntu-chroot.sh start [usuario|root]"
 #                       su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  (1x: XFCE no chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh desktop"          (Termux:X11 + XFCE + KGSL)
+#                       su -c "sh $HOME/ubuntu-chroot.sh apps"             (menu: glmark2, Chrome, Claude, Thunar, docklike...)
+#                       su -c "sh $HOME/ubuntu-chroot.sh teclado"          (layout do teclado; padrao ABNT2)
+#                       su -c "sh $HOME/ubuntu-chroot.sh chrome-idioma"    (idioma do Chrome; padrao pt-BR)
+#                       su -c "sh $HOME/ubuntu-chroot.sh xfce-config"      (config de XFCE do autor: painel, DPI 150%...)
+#                       su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"        (ajustes recomendados do Termux:X11)
 #                       su -c "sh $HOME/ubuntu-chroot.sh run apt update"   (comando como root no chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh root"             (shell root no chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh stop"
@@ -31,6 +36,7 @@ set -u
 TERMUX=/data/data/com.termux/files
 TBIN=$TERMUX/usr/bin
 DL=$TERMUX/home/ubuntu-dl
+FILES=$TERMUX/home/tab-chroot-files   # apps/teclado/config do XFCE (copiados pelo instalar.sh)
 
 ROOT_DIR=/data/local/ubuntu
 R=$ROOT_DIR/rootfs
@@ -94,6 +100,19 @@ cmd_fetch() {
   info "rootfs ok (sha256 verificado)"
 
   # --- Mesa com Turnip/KGSL para containers (build ubuntu_resolute_arm64)
+  # MESA_TARBALL=/caminho/mesa-...tar.gz usa um tarball local (ex.: o do repositorio, pasta mesa/) em vez de baixar o mais novo;
+  # MESA_SHA256=<hash> (opcional) confere o hash desse arquivo.
+  if [ -n "${MESA_TARBALL:-}" ]; then
+    [ -f "$MESA_TARBALL" ] || die "MESA_TARBALL nao existe: $MESA_TARBALL"
+    mgot=$(sha256sum "$MESA_TARBALL" | cut -d' ' -f1)
+    if [ -n "${MESA_SHA256:-}" ] && [ "$MESA_SHA256" != "$mgot" ]; then
+      die "SHA256 do MESA_TARBALL NAO confere (esperado $MESA_SHA256, obtido $mgot)"
+    fi
+    cp "$MESA_TARBALL" "$DL/mesa.tar.gz" || die "nao consegui copiar o tarball do mesa"
+    info "mesa local em uso (sha256 $mgot)"
+    info "pronto. Proximo passo (root): su -c \"sh $0 install\""
+    return 0
+  fi
   api='https://api.github.com/repos/lfdevs/mesa-for-android-container/releases?per_page=30'
   blk=$(curl -fsSL "$api" | grep -m1 -B6 'browser_download_url.*mesa-for-android-container_[^"]*ubuntu_resolute_arm64\.tar\.gz')
   murl=$(echo "$blk" | grep -o 'https://[^"]*ubuntu_resolute_arm64\.tar\.gz' | head -n1)
@@ -508,14 +527,23 @@ GTK_EOF
     touch "$HOME/.config/.dark-applied"
   fi
 fi
-# teclado ABNT2: aplica agora e de novo no autostart da sessao (depois do xfsettingsd)
-setxkbmap -model abnt2 -layout br >/dev/null 2>&1
+# teclado: padrao ABNT2 (br). Para trocar: su -c "sh ubuntu-chroot.sh teclado" (grava ~/.config/tab-chroot/kbd = "modelo layout [variante]").
+# aplica agora e de novo no autostart da sessao (depois do xfsettingsd)
+KBD="abnt2 br"
+if [ -r "$HOME/.config/tab-chroot/kbd" ]; then
+  K=$(head -n1 "$HOME/.config/tab-chroot/kbd")
+  case "$K" in *[!A-Za-z0-9_\ -]*|"") ;; *) KBD=$K ;; esac
+fi
+set -- $KBD
+SETXKB="setxkbmap -model $1 -layout $2${3:+ -variant $3}"
+$SETXKB >/dev/null 2>&1
 mkdir -p "$HOME/.config/autostart"
-cat > "$HOME/.config/autostart/abnt2.desktop" <<'ABNT_EOF'
+rm -f "$HOME/.config/autostart/abnt2.desktop"     # nome antigo (versoes anteriores deste script)
+cat > "$HOME/.config/autostart/teclado.desktop" <<ABNT_EOF
 [Desktop Entry]
 Type=Application
-Name=ABNT2 keyboard
-Exec=setxkbmap -model abnt2 -layout br
+Name=Keyboard layout
+Exec=$SETXKB
 X-GNOME-Autostart-enabled=true
 ABNT_EOF
 # o Chrome/Electron enchem o terminal do Termux com avisos inofensivos de EGL/Xlib: filtra e guarda o resto em ~/.desktop.log
@@ -535,7 +563,109 @@ cmd_desktop_install() {
   info "instalando XFCE (pode demorar)"
   enter root /bin/bash /root/setup-desktop.sh || { do_umount; die "instalacao do XFCE falhou"; }
   do_umount
+  info "XFCE instalado."
+  # apps basicos/opcionais (menu; padrao = todos). Pode ser feito depois: su -c "sh $0 apps"
+  if [ -t 0 ] && [ -f "$FILES/chroot/tab-apps" ]; then
+    printf 'Instalar agora os apps basicos/opcionais (Chrome, Claude, Thunar, glmark2...)? [S/n] '
+    read -r r || r=n
+    case "$r" in n|N) info "ok; depois rode: su -c \"sh $0 apps\"" ;; *) cmd_apps ;; esac
+  else
+    info "apps opcionais: su -c \"sh $0 apps\""
+  fi
   info "pronto. Agora: su -c \"sh $0 desktop\""
+}
+
+# ---------------------------------------------------------------- apps, teclado, idioma, config do XFCE
+# Os arquivos vem do repositorio (scripts/chroot e config/xfce), copiados pelo instalar.sh para
+# ~/tab-chroot-files. Aqui eles sao colocados no rootfs e executados la dentro.
+
+install_helpers() {
+  guard_path
+  for f in chroot/tab-apps chroot/tab-sessao-init chroot/chrome-certo; do
+    [ -f "$FILES/$f" ] || { echo "ERRO: falta $FILES/$f (rode sh scripts/termux/instalar.sh a partir do repositorio)" >&2; return 1; }
+  done
+  [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERRO: falta $FILES/xfce (rode instalar.sh)" >&2; return 1; }
+  mkdir -p "$R/usr/local/bin" "$R/usr/local/share/tab-chroot/xfce"
+  tr -d '\r' < "$FILES/chroot/tab-apps"        > "$R/usr/local/bin/tab-apps"
+  tr -d '\r' < "$FILES/chroot/tab-sessao-init" > "$R/usr/local/bin/tab-sessao-init"
+  tr -d '\r' < "$FILES/chroot/chrome-certo"    > "$R/usr/local/share/tab-chroot/chrome-certo"
+  chmod 755 "$R/usr/local/bin/tab-apps" "$R/usr/local/bin/tab-sessao-init" "$R/usr/local/share/tab-chroot/chrome-certo"
+  mkdir -p "$R/usr/local/share/tab-chroot/xfce/autostart"
+  cp "$FILES"/xfce/*.xml "$FILES"/xfce/*.rc "$R/usr/local/share/tab-chroot/xfce/"
+  cp "$FILES"/xfce/autostart/* "$R/usr/local/share/tab-chroot/xfce/autostart/"
+  chmod 644 "$R"/usr/local/share/tab-chroot/xfce/*.xml "$R"/usr/local/share/tab-chroot/xfce/*.rc "$R"/usr/local/share/tab-chroot/xfce/autostart/*
+}
+
+# run_tab <subcomando>: roda /usr/local/bin/tab-apps <subcomando> como root no chroot.
+# Repassa APPS, KB, CHROME_LANG, XFCE_DPI e ASSUME_YES se estiverem definidos (su -c "APPS=chrome sh ... apps").
+run_tab() {
+  sub=$1
+  need_root "$sub"
+  guard_path
+  [ -e "$R/etc/os-release" ] || die "rootfs nao instalado (rode install)"
+  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE nao instalado (rode: su -c \"sh $0 desktop-install\")"
+  tab_u=$(cat "$ROOT_DIR/user" 2>/dev/null || echo "")
+  [ -n "$tab_u" ] && [ "$tab_u" != root ] || die "usuario do chroot nao definido (rode install)"
+  install_helpers || die "nao consegui preparar os arquivos do repositorio"
+  do_mount
+  set -- "TAB_USER=$tab_u"
+  [ -n "${APPS:-}" ]        && set -- "$@" "APPS=$APPS"
+  [ -n "${KB:-}" ]          && set -- "$@" "KB=$KB"
+  [ -n "${CHROME_LANG:-}" ] && set -- "$@" "CHROME_LANG=$CHROME_LANG"
+  [ -n "${XFCE_DPI:-}" ]    && set -- "$@" "XFCE_DPI=$XFCE_DPI"
+  [ -n "${ASSUME_YES:-}" ]  && set -- "$@" "ASSUME_YES=$ASSUME_YES"
+  # sem desmontar no fim (como 'run'): se o desktop estiver aberto, ele continua funcionando
+  enter root "$@" /bin/bash /usr/local/bin/tab-apps "$sub"
+}
+cmd_apps()          { run_tab apps; }
+cmd_teclado()       { run_tab teclado; }
+cmd_chrome_idioma() { run_tab chrome-idioma; }
+cmd_xfce_config()   { run_tab xfce-config; }
+
+# ---------------------------------------------------------------- ajustes do Termux:X11 (qualquer APK)
+# Grava no arquivo de preferencias do app (como root) os valores usados no tablet do autor.
+# Os mesmos valores ja vem como PADRAO no APK do fork (docs/02b), mas padrao so vale em instalacao nova;
+# este comando serve para o nightly oficial ou para quem ja tinha o app configurado.
+X11_PREFS_B='showAdditionalKbd=false showIMEWhileExternalConnected=false preferScancodes=true hardwareKbdScancodesWorkaround=false dexMetaKeyCapture=true pauseKeyInterceptingWithEsc=true pointerCapture=true tapToMove=false zoomFollowsCursor=false fullscreen=true'
+X11_PREFS_S='transformCapturedPointer=at'
+
+cmd_x11_prefs() {
+  need_root x11-prefs
+  D=/data/data/com.termux.x11
+  [ -d "$D" ] || die "Termux:X11 nao esta instalado (rode instalar.sh)"
+  PF=$D/shared_prefs/com.termux.x11_preferences.xml
+  info "isto grava os ajustes recomendados em $PF (backup .bak-<data> ao lado)"
+  info "o app do Termux:X11 sera fechado agora"
+  am force-stop com.termux.x11 >/dev/null 2>&1
+  own=$(stat -c %u "$D" 2>/dev/null) || die "nao consegui ler o dono de $D"
+  mkdir -p "$D/shared_prefs"
+  TMPF=$D/shared_prefs/.tab-prefs.$$
+  chown "$own:$own" "$D/shared_prefs" 2>/dev/null
+  if [ -f "$PF" ]; then
+    cp -p "$PF" "$PF.bak-$(date +%Y%m%d%H%M%S)" || die "backup falhou"
+    cp "$PF" "$TMPF"
+  else
+    : > "$TMPF"
+  fi
+  # tira as chaves antigas, o fechamento </map> e o <map /> vazio; depois acrescenta as novas
+  pat=""
+  for kv in $X11_PREFS_B $X11_PREFS_S; do pat="$pat -e name=\"${kv%%=*}\""; done
+  # shellcheck disable=SC2086
+  grep -v -e '</map>' -e '<map />' -e '<?xml' -e '^<map>' $pat "$TMPF" > "$TMPF.2"
+  {
+    echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+    echo "<map>"
+    cat "$TMPF.2"
+    for kv in $X11_PREFS_B; do echo "    <boolean name=\"${kv%%=*}\" value=\"${kv#*=}\" />"; done
+    for kv in $X11_PREFS_S; do echo "    <string name=\"${kv%%=*}\">${kv#*=}</string>"; done
+    echo "</map>"
+  } > "$TMPF"
+  rm -f "$TMPF.2"
+  mv "$TMPF" "$PF" || die "nao consegui gravar $PF"
+  chown "$own:$own" "$PF"; chmod 660 "$PF"
+  restorecon "$PF" 2>/dev/null
+  info "pronto. Abra o Termux:X11 e confira em Preferencias (docs/02b)."
+  grep -E 'name="(fullscreen|pointerCapture|transformCapturedPointer|preferScancodes)"' "$PF"
 }
 
 stop_x() {
@@ -911,11 +1041,16 @@ case $cmd in
   start)   cmd_start "$@" ;;
   desktop-install) cmd_desktop_install "$@" ;;
   desktop) cmd_desktop "$@" ;;
+  apps)    cmd_apps "$@" ;;
+  teclado) cmd_teclado "$@" ;;
+  chrome-idioma) cmd_chrome_idioma "$@" ;;
+  xfce-config) cmd_xfce_config "$@" ;;
+  x11-prefs) cmd_x11_prefs "$@" ;;
   run)     cmd_run "$@" ;;
   root)    cmd_run ;;
   stop)    cmd_stop "$@" ;;
   perf)    cmd_perf "$@" ;;
   status)  cmd_status "$@" ;;
   purge)   cmd_purge "$@" ;;
-  *) sed -n '2,28p' "$0" ;;
+  *) sed -n '2,33p' "$0" ;;
 esac

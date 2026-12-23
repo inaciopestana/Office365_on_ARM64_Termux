@@ -56,7 +56,10 @@ sh ~/ubuntu-chroot.sh fetch                  # downloads the Ubuntu 26.04 rootfs
 # --- with temporary root active and Termux authorized in KernelSU ---
 su -c "sh $HOME/ubuntu-chroot.sh check"
 su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for the 'tab' user's password
-su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (takes a while)
+su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (takes a while); offers the apps menu at the end
+su -c "sh $HOME/ubuntu-chroot.sh apps"               # optional apps menu (default: install all), see docs/04
+su -c "sh $HOME/ubuntu-chroot.sh xfce-config"        # optional: the author's XFCE layout (panel, Docklike, 150% scaling)
+su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"          # only if your Termux:X11 is not the "-defaults" build (see docs/02b)
 
 # --- daily use ---
 start                # opens the XFCE desktop in Termux:X11
@@ -69,7 +72,12 @@ start stop           # unmounts everything (do this before removing the SD card)
 
 > **Termux:X11 app:** `instalar.sh` asks whether you want the **official nightly** or the author's fork build that
 > disables touchpad pinch-zoom (the author uses the fork), grants Termux the permissions it needs and installs the APK —
-> see [docs/02b](docs/02b-termux-x11-no-pinch.md).
+> see [docs/02b](docs/02b-termux-x11-no-pinch.md). **Termux:X11 must be configured as shown there** (keyboard, pointer,
+> fullscreen); the fork's `-defaults` APK already starts that way, and `x11-prefs` sets it on any other build.
+
+> **Defaults of the chroot desktop:** keyboard **pt_BR ABNT2** (other layouts selectable: `su -c "sh ~/ubuntu-chroot.sh teclado"`),
+> Chrome interface language **pt-BR** (selectable: `chrome-idioma`), UI language English. See [docs/04](docs/04-desktop-xfce-termux-x11.md)
+> and [docs/07](docs/07-chrome-and-claude.md).
 
 Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
 [05 – GPU/Mesa](docs/05-gpu-mesa-kgsl.md).
@@ -90,11 +98,14 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring) — **partly open** |
 | [`docs/09-soda-office.md`](docs/09-soda-office.md) | Soda + Office 365 — **to be documented in a later session** |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
-| [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid) with SHA-256 |
-| [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch`: the Termux:X11 change, applies on upstream `dc56088` |
+| [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
+| [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (11 preference defaults) |
+| [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, with SHA-256 and how to use it (`MESA_TARBALL`) |
+| [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar) as xfconf XML |
+| [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar.sh`, `instalar-x11.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
-| [`scripts/chroot/`](scripts/chroot/) | Utilities to run **inside** the chroot (`chrome-certo`, `info-gpu.sh`) |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-sessao-init` (first-session shortcut), `chrome-certo`, `info-gpu.sh` |
 
 ## Verification status
 
@@ -103,6 +114,10 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 - **Verified by simulation only** (while writing this documentation): syntax of every script (`sh -n`/`bash -n`),
   the non-root installer, and the `start` command with a fake `su`. The final versions of the patches (storage,
   warning filter, logout fix) were tested with mocks; **they were not redone on a clean tablet**.
+- **Also simulated only (stubbed `apt`/`dpkg`/`curl`/`gpg`, a fake `/data/data/com.termux.x11`):** the apps menu
+  (all/selected/idempotent/error cases), keyboard and Chrome-language choices, the XFCE config applier, the one-time
+  Shift+Super+S shortcut, and `x11-prefs`. **Never run on the tablet:** the real Chrome `.deb` and Claude apt repository
+  installs, the `--lang` flag, Claude's `--no-sandbox` launcher, and whether XFCE accepts the generated xfconf XML.
 - **Not tested:** installation from scratch by someone else, other models/firmwares, microphone (`module-sles-source`).
 - **Open items:** marked in docs 02b, 07, 08 and 09.
 

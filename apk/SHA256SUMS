@@ -1,2 +1,4 @@
 51da399f8abc781013197feb0982025c2b59f9672f8b3c67966c2292c5114b50  termux-x11-universal-debug.apk
 cb244af4531dea6979b8189278de49582a7417e42bef52334e1f1a993afba811  termux-x11-universal-sharedUid-debug.apk
+8353e29ae4f09284ec040870fb091d55173ef6d32a127ad6df7b1064b47bc495  termux-x11-universal-debug-defaults.apk
+73b98a66f33d902835508bee0cf5b50c9da612e2944c57b318fdefe1245aa22b  termux-x11-universal-sharedUid-debug-defaults.apk

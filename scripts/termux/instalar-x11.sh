@@ -9,12 +9,14 @@
 #     das Configuracoes e esperamos voce ativar.
 #   Parte 2 - qual Termux:X11:
 #       1) normal   : build "nightly" OFICIAL (github.com/termux/termux-x11), baixado da internet
-#       2) no_pinch : build do autor (inaciopestana/termux-x11-no_pinch), APK ja vem em apk/
+#       2) no_pinch : build do autor (inaciopestana/termux-x11-no_pinch), APK ja vem em apk/,
+#                     SEM pinca do touchpad e JA COM os ajustes recomendados como padrao (teclado fisico,
+#                     touchpad, tela cheia). Sem esses ajustes: X11_CHOICE=nopinch-plain (build antigo)
 #       3) pular    : ja esta instalado / instalo eu mesmo
 #
 # Uso:  sh scripts/termux/instalar-x11.sh          (chamado tambem por instalar.sh)
 # Sem terminal interativo, escolha por variavel:
-#   X11_CHOICE=normal|nopinch|pular     (padrao sem terminal: pular)
+#   X11_CHOICE=normal|nopinch|nopinch-plain|pular     (padrao sem terminal: pular)
 #   X11_VARIANT=universal|sharedUid     (padrao: universal)
 #   NO_ROOT=1                           (nao tenta usar su)
 # Detalhes: docs/02b-termux-x11-no-pinch.md
@@ -31,10 +33,11 @@ NIGHTLY=https://github.com/termux/termux-x11/releases/download/nightly
 PKG_X11=com.termux.x11
 VARIANT=${X11_VARIANT:-universal}
 case "$VARIANT" in
-  universal) APK_NAME=termux-x11-universal-debug.apk ;;
-  sharedUid) APK_NAME=termux-x11-universal-sharedUid-debug.apk ;;
+  universal) APK_BASE=termux-x11-universal-debug ;;
+  sharedUid) APK_BASE=termux-x11-universal-sharedUid-debug ;;
   *) echo "ERRO: X11_VARIANT deve ser universal ou sharedUid"; exit 1 ;;
 esac
+APK_NAME=$APK_BASE.apk          # o nome final (com -defaults, se for o caso) e escolhido depois da pergunta
 
 TMP=${TMPDIR:-$HOME}/.x11inst.$$
 mkdir -p "$TMP" || exit 1
@@ -94,7 +97,10 @@ cat <<'EOF'
   2) no_pinch - build do autor (inaciopestana/termux-x11-no_pinch), APK ja incluido
                 neste repositorio (apk/, sem internet). Mesma base do oficial, mas a pinca
                 no touchpad FISICO nao da zoom (a tela touch continua dando) e a correcao
-                de rotacao do ponteiro so vale para touchpads. Nao e um build oficial.
+                de rotacao do ponteiro so vale para touchpads. JA VEM com os ajustes do
+                autor como padrao (teclado fisico com scancodes, captura do touchpad,
+                tela cheia...; veja docs/02b). Nao e um build oficial.
+                (Build antigo, sem esses ajustes: X11_CHOICE=nopinch-plain.)
   3) pular    - ja esta instalado, ou vou instalar por conta propria.
 EOF
 ESC=${X11_CHOICE:-}
@@ -109,14 +115,15 @@ if [ -z "$ESC" ]; then
   fi
 fi
 case "$ESC" in
-  1|normal) ESC=normal ;; 2|nopinch|no_pinch) ESC=nopinch ;; 3|pular) ESC=pular ;;
+  1|normal) ESC=normal ;; 2|nopinch|no_pinch) ESC=nopinch ;; nopinch-plain) ESC=nopinch-plain ;; 3|pular) ESC=pular ;;
   *) echo "ERRO: X11_CHOICE invalido: $ESC"; exit 1 ;;
 esac
 [ "$ESC" = pular ] && { echo "Termux:X11: nada a instalar."; exit 0; }
 
 # ---------- obter o APK ----------
+[ "$ESC" = nopinch ] && APK_NAME=$APK_BASE-defaults.apk
 APK=$HOME/$APK_NAME      # fica no HOME: o instalador do Android le o arquivo depois que este script termina
-if [ "$ESC" = nopinch ]; then
+if [ "$ESC" = nopinch ] || [ "$ESC" = nopinch-plain ]; then
   SRC=$APKDIR/$APK_NAME
   [ -f "$SRC" ] || { echo "ERRO: falta $SRC (clone o repositorio inteiro)"; exit 1; }
   if [ -f "$APKDIR/SHA256SUMS" ]; then
@@ -138,8 +145,10 @@ echo "APK pronto: $APK_NAME ($(wc -c < "$APK") bytes)"
 
 # ---------- ja existe um Termux:X11? (trocar entre oficial e no_pinch pode exigir desinstalar) ----------
 if [ "$HAVE_ROOT" = 1 ] && su -c "pm path $PKG_X11" 2>/dev/null | grep -q package:; then
-  echo "Ja existe um Termux:X11 instalado. Se ele foi assinado por outra chave (por ex. trocar"
-  echo "entre oficial e no_pinch), o Android recusa a atualizacao: nesse caso desinstale antes."
+  echo "Ja existe um Termux:X11 instalado. O oficial e o no_pinch sao assinados com a mesma chave de teste do upstream e, em tese, atualizam"
+  echo "um ao outro (nao verificado contra o APK oficial), mas as variantes universal e sharedUid NAO se atualizam entre si:"
+  echo "nesse caso desinstale antes. ATENCAO: o padrao novo so vale se o app NAO tiver preferencias salvas;"
+  echo "desinstalar apaga as preferencias antigas (ou rode depois: su -c \"sh ~/ubuntu-chroot.sh x11-prefs\")."
   if [ "$INTERATIVO" = 1 ]; then
     printf "Desinstalar o atual antes? [s/N] "; read r || r=n
     case "$r" in s|S|y|Y) su -c "pm uninstall $PKG_X11" ;; esac
@@ -157,7 +166,7 @@ if [ "$HAVE_ROOT" = 1 ]; then
 fi
 if command -v termux-open >/dev/null 2>&1; then
   termux-open "$APK"
-  pausa "Confirme 'Instalar' na tela do Android. Se aparecer 'App nao instalado' / conflito de assinatura, desinstale o Termux:X11 atual em Configuracoes > Apps e rode de novo."
+  pausa "Confirme 'Instalar' na tela do Android. Se aparecer 'App nao instalado' / conflito de assinatura, desinstale o Termux:X11 atual em Configuracoes > Apps e rode de novo (conflito de assinatura so ocorre entre as variantes universal e sharedUid)."
 else
   echo "ERRO: sem termux-open (pkg install termux-tools). Copie o APK e instale a mao:"
   mkdir -p "$HOME/storage/downloads" 2>/dev/null
