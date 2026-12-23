@@ -1,0 +1,41 @@
+# 02 — Apps and Termux setup
+
+## Required apps
+
+| App | Purpose | Where to get it |
+|---|---|---|
+| **Termux** | shell; runs `start` and `su` | the Termux project's GitHub/F-Droid (**not** the Play Store version, which is outdated) |
+| **Termux:X11** (APK, package `com.termux.x11`) | screen for the XFCE desktop | [termux/termux-x11](https://github.com/termux/termux-x11) (releases) |
+| **KernelSU manager** | authorizing Termux's `su` | whichever the [step 0](01-temporary-root-dfroot.md) tool recommends |
+| *(optional)* Termux:API | only to try the microphone ([06](06-storage-and-audio.md)) | same source as Termux |
+
+The X server used is **the one inside the Termux:X11 APK**: `ubuntu-chroot.sh` starts it as root through
+`app_process` with `TMPDIR` pointing at the chroot's `/tmp`. The `termux-x11` Termux package is **not** needed.
+
+## Termux packages
+
+```sh
+sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulseaudio
+```
+
+- `curl` and `tar`: download and extract the rootfs and Mesa.
+- `busybox`: the script uses `busybox mount/chroot`; without it it falls back to `/system/bin/toybox` (**untested**).
+- `pulseaudio`: chroot sound.
+
+## Install the scripts
+
+```sh
+sh scripts/termux/instalar.sh          # no root, from the repository cloned in Termux
+```
+
+Installs `~/ubuntu-chroot.sh`, `$PREFIX/bin/start` and `$PREFIX/bin/chroot-audio` (with `.bak` copies of old ones).
+Alternative through `adb push` (uses root to copy from `/sdcard/Download`): `scripts/termux/instalar-via-adb.sh`.
+
+## Check
+
+```sh
+sh scripts/termux/info-dispositivo.sh
+su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, /dev/kgsl-3d0, downloads
+```
+
+`check` must show `uid: 0` and a `/dev/kgsl-3d0`. At least **3 GB free** in `/data` are required by `install`.

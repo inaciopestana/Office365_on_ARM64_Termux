@@ -1,105 +1,108 @@
-# Office 365 no ARM64 via Termux — Galaxy Tab S9 (SM-X710)
+# Office 365 on ARM64 via Termux — Galaxy Tab S9 (SM-X710)
 
-Este repositório registra, passo a passo e com scripts, como rodar um **Ubuntu 26.04 arm64 em chroot** no
-**Galaxy Tab S9 Wi-Fi (SM-X710)** com desktop XFCE (Termux:X11) e **GPU Adreno acelerada** (Mesa Turnip/KGSL),
-sem desbloquear o bootloader. O objetivo final é rodar o **Microsoft 365 (Word/Excel/PowerPoint)** dentro dele
-com Wine/Soda (ARM64EC + FEX).
+This repository records, step by step and with scripts, how to run **Ubuntu 26.04 arm64 in a chroot** on the
+**Galaxy Tab S9 Wi-Fi (SM-X710)**, with an XFCE desktop (Termux:X11) and an **accelerated Adreno GPU**
+(Mesa Turnip/KGSL), without unlocking the bootloader. The end goal is to run **Microsoft 365
+(Word/Excel/PowerPoint)** inside it with Wine/Soda (ARM64EC + FEX).
 
-| Parte | Conteúdo | Estado |
+| Part | Content | Status |
 |---|---|---|
-| **1** | Root temporário → Termux → chroot Ubuntu 26.04 → XFCE → GPU → Chrome/Claude | documentada aqui (veja *Estado de verificação*) |
-| **2** | Soda (Wine) modificado + Office 365 | **em preparação** (será acrescentada em outra sessão; ver [docs/09](docs/09-soda-office.md)) |
+| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | documented here (see *Verification status*) |
+| **2** | Modified Soda (Wine) + Office 365 | **in preparation** (to be added in a later session; see [docs/09](docs/09-soda-office.md)) |
 
-> **Aviso.** Isto usa uma falha de kernel (root *temporário*) e `chroot` com acesso a `/dev/kgsl-3d0`. Nada aqui
-> mexe em partições do sistema, mas **você assume o risco** pelo seu aparelho. O root some a cada reinicialização.
-> Os scripts foram escritos para este tablet e firmware; em outro aparelho, confira tudo antes de rodar.
+> **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
+> Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
+> reboot. The scripts were written for this tablet and firmware; on any other device, review everything before running it.
 
 ---
 
-## Passo 0 — tudo começa com o dFroot (root temporário)
+## Step 0 — everything starts with DFRoot (temporary root)
 
-Sem root não há `chroot` nem acesso à GPU. O tablet tem o **bootloader travado** (a opção *OEM unlock* não está
-disponível), então o caminho é um **root temporário** por exploit de kernel instalando o KernelSU em memória:
-**DFRoot** (família DirtyFrag) ou, para este firmware, o **Root My Galaxy** — veja
-[docs/01-root-temporario-dfroot.md](docs/01-root-temporario-dfroot.md). O root vale **até o próximo reboot**;
-depois é só repetir o procedimento.
+Without root there is no `chroot` and no GPU access. The tablet has a **locked bootloader** (the *OEM unlock* option
+is not available), so the route is a **temporary root**: a kernel exploit that loads KernelSU in memory.
+The tool used is **[DFRoot](https://github.com/diabl0w/DFRoot)**
+(see [docs/01-temporary-root-dfroot.md](docs/01-temporary-root-dfroot.md)). Root lasts **until the next reboot**;
+afterwards you simply repeat the procedure.
 
-## Dispositivo de referência (medido no tablet do autor)
+## Reference device (measured on the author's tablet)
 
-| Item | Valor |
+| Item | Value |
 |---|---|
-| Modelo | Galaxy Tab S9 Wi-Fi, `SM-X710` (Snapdragon 8 Gen 2, Adreno 740) |
+| Model | Galaxy Tab S9 Wi-Fi, `SM-X710` (Snapdragon 8 Gen 2, Adreno 740) |
 | Build (`ro.build.display.id`) | `BP4A.251205.006.X710XXS6EZF1` |
-| Firmware / bootloader | `X710XXS6EZF1` (o `S6` é o **binário 6** do bootloader) |
+| Firmware / bootloader | `X710XXS6EZF1` (the `S6` is bootloader **binary 6**) |
 | Android / One UI | Android 16 (SDK 36), One UI 8.5 |
-| Patch de segurança | 2026-06-05 |
+| Security patch | 2026-06-05 |
 | CSC | `ZTO` |
 | **Kernel** | `5.15.189-android13-8-33413632-abX710XXS6EZF1` — `#1 SMP PREEMPT Thu Jun 18 02:34:07 UTC 2026` |
-| Arquitetura | `aarch64`, páginas de **4 KB**, com `paca pacg` (sem `fpac`) e `i8mm`, `bf16`, `bti` |
+| Architecture | `aarch64`, **4 KB** pages, with `paca pacg` (no `fpac`) and `i8mm`, `bf16`, `bti` |
 
-Mais detalhes e como coletar o seu: [docs/DISPOSITIVO.md](docs/DISPOSITIVO.md).
-**Não atualize o firmware** (desligue as atualizações automáticas): o root temporário depende do build exato.
+More details, and how to collect yours: [docs/DEVICE.md](docs/DEVICE.md).
+**Do not update the firmware** (turn off automatic updates): temporary root depends on the exact build.
 
-## Início rápido
+## Quick start
 
 ```sh
-# --- Termux (sem root) ---
+# --- Termux (no root) ---
 pkg update -y && pkg install -y git
 git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux
 cd Office365_on_ARM64_Termux
 sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio
-sh scripts/termux/instalar.sh                # instala ~/ubuntu-chroot.sh, start e chroot-audio
-sh scripts/termux/info-dispositivo.sh        # confira build/kernel
-sh ~/ubuntu-chroot.sh fetch                  # baixa rootfs Ubuntu 26.04 e Mesa KGSL (confere sha256)
+sh scripts/termux/instalar.sh                # installs ~/ubuntu-chroot.sh, start and chroot-audio
+sh scripts/termux/info-dispositivo.sh        # check build/kernel
+sh ~/ubuntu-chroot.sh fetch                  # downloads the Ubuntu 26.04 rootfs and KGSL Mesa (sha256 checked)
 
-# --- com o root temporário ativo e o Termux autorizado no KernelSU ---
+# --- with temporary root active and Termux authorized in KernelSU ---
 su -c "sh $HOME/ubuntu-chroot.sh check"
-su -c "sh $HOME/ubuntu-chroot.sh install"            # extrai, instala base + Mesa; pede a senha do usuário 'tab'
-su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (demora)
+su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for the 'tab' user's password
+su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (takes a while)
 
-# --- uso diário ---
-start                # abre o desktop XFCE no Termux:X11
-start run apt update # comando como root no chroot
-start stop           # desmonta tudo (faça antes de tirar o cartão SD)
+# --- daily use ---
+start                # opens the XFCE desktop in Termux:X11
+start run apt update # command as root inside the chroot
+start stop           # unmounts everything (do this before removing the SD card)
 ```
 
-Detalhes: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
+> The script file names and their messages are still in Portuguese (`instalar.sh`, `info-dispositivo.sh`, …); the
+> documentation is in English.
+
+Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
 [05 – GPU/Mesa](docs/05-gpu-mesa-kgsl.md).
 
-## Mapa do repositório
+## Repository map
 
-| Caminho | O que é |
+| Path | What it is |
 |---|---|
-| `docs/01-root-temporario-dfroot.md` | Passo 0: root temporário |
-| `docs/02-apps-e-termux.md` | Termux, Termux:X11, KernelSU e como preparar |
-| `docs/03-chroot-ubuntu-2604.md` | Como o chroot é montado, com as decisões de segurança |
-| `docs/04-desktop-xfce-termux-x11.md` | XFCE, teclado, tema, sudo "ponte", ajustes |
-| `docs/05-gpu-mesa-kgsl.md` | Mesa/Turnip sobre KGSL (versão, como verificar, como atualizar) |
-| `docs/06-armazenamento-e-audio.md` | Armazenamento interno/SD no chroot e PulseAudio |
-| `docs/07-chrome-e-claude.md` | Chrome (comando exato) e Claude no chroot — **parcialmente em aberto** |
-| `docs/08-keyring.md` | Chaveiro (gnome-keyring) — **parcialmente em aberto** |
-| `docs/09-soda-office.md` | Soda + Office 365 — **a documentar em outra sessão** |
-| `docs/SOLUCAO-DE-PROBLEMAS.md` | Mensagens comuns e o que fazer |
-| `scripts/ubuntu-chroot.sh` | Gerenciador do chroot (roda como root via `su`) |
-| `scripts/termux/` | `start`, `chroot-audio`, instaladores, `bootstrap-termux.sh`, `info-dispositivo.sh` |
-| `scripts/chroot/` | Utilitários para rodar **dentro** do chroot (`chrome-certo`, `info-gpu.sh`) |
+| `docs/01-temporary-root-dfroot.md` | Step 0: temporary root |
+| `docs/02-apps-and-termux.md` | Termux, Termux:X11, KernelSU and how to prepare them |
+| `docs/03-chroot-ubuntu-2604.md` | How the chroot is built, with the safety decisions |
+| `docs/04-desktop-xfce-termux-x11.md` | XFCE, keyboard, theme, the sudo "bridge", tweaks |
+| `docs/05-gpu-mesa-kgsl.md` | Mesa/Turnip over KGSL (version, how to check, how to update) |
+| `docs/06-storage-and-audio.md` | Internal/SD storage in the chroot and PulseAudio |
+| `docs/07-chrome-and-claude.md` | Chrome (exact command) and Claude in the chroot — **partly open** |
+| `docs/08-keyring.md` | Keyring (gnome-keyring) — **partly open** |
+| `docs/09-soda-office.md` | Soda + Office 365 — **to be documented in a later session** |
+| `docs/TROUBLESHOOTING.md` | Common messages and what to do |
+| `scripts/ubuntu-chroot.sh` | Chroot manager (runs as root via `su`) |
+| `scripts/termux/` | `start`, `chroot-audio`, installers, `bootstrap-termux.sh`, `info-dispositivo.sh` |
+| `scripts/chroot/` | Utilities to run **inside** the chroot (`chrome-certo`, `info-gpu.sh`) |
 
-## Estado de verificação
+## Verification status
 
-- **Medido no aparelho do autor:** a tabela do dispositivo acima; o chroot, o desktop XFCE com GPU, o sudo "ponte"
-  e o armazenamento/áudio foram usados no dia a dia pelo autor ao longo do desenvolvimento.
-- **Verificado só por simulação** (nesta documentação): sintaxe de todos os scripts (`sh -n`/`bash -n`), o
-  instalador sem root e o comando `start` com `su` simulado. As versões finais dos *patches* (armazenamento,
-  filtro de avisos, correção do logout) foram testadas com *mocks*; **não foram refeitas num tablet limpo**.
-- **Não testado:** instalação do zero por outra pessoa, outros modelos/firmwares, microfone (`module-sles-source`).
-- **Em aberto:** itens marcados nos docs 07, 08 e 09.
+- **Measured on the author's device:** the device table above. The chroot, the XFCE desktop with GPU, the sudo
+  "bridge" and storage/audio were used day to day by the author throughout development.
+- **Verified by simulation only** (while writing this documentation): syntax of every script (`sh -n`/`bash -n`),
+  the non-root installer, and the `start` command with a fake `su`. The final versions of the patches (storage,
+  warning filter, logout fix) were tested with mocks; **they were not redone on a clean tablet**.
+- **Not tested:** installation from scratch by someone else, other models/firmwares, microphone (`module-sles-source`).
+- **Open items:** marked in docs 07, 08 and 09.
 
-## Fontes e créditos
+## Sources and credits
 
-- Mesa com KGSL para containers: [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container).
+- Mesa with KGSL for containers: [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container).
 - Termux:X11: [termux/termux-x11](https://github.com/termux/termux-x11).
-- Root temporário: [DFRoot](https://github.com/diabl0w/DFRoot), [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy),
-  lista [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
-- Wine/Soda: [bottlesdevs/wine](https://github.com/bottlesdevs/wine) (parte 2).
+- Temporary root: [DFRoot](https://github.com/diabl0w/DFRoot); a related tool is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy);
+  third-party list: [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
+- Wine/Soda: [bottlesdevs/wine](https://github.com/bottlesdevs/wine) (part 2).
 
-Licença: ainda não definida pelo autor.
+License: not yet defined by the author.

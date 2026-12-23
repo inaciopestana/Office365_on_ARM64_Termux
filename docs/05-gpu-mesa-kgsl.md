@@ -1,46 +1,46 @@
-# 05 — GPU: Mesa Turnip/KGSL no chroot
+# 05 — GPU: Mesa Turnip/KGSL in the chroot
 
-O Adreno 740 é acessado por **`/dev/kgsl-3d0`** (driver do Android), não por DRM. O Ubuntu não traz um Mesa com o
-backend KGSL; usamos o do projeto [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container)
-(fonte original do patch KGSL: Lucas Fryzek/xMeM, mantido por lfdevs).
+The Adreno 740 is accessed through **`/dev/kgsl-3d0`** (the Android driver), not DRM. Ubuntu does not ship a Mesa with
+the KGSL backend; we use the one from [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container)
+(original source of the KGSL patch: Lucas Fryzek/xMeM, maintained by lfdevs).
 
-## Como o script instala
+## How the script installs it
 
-1. `fetch` consulta `releases?per_page=30` do repositório acima e pega o **primeiro** release que tenha o arquivo
-   `mesa-for-android-container_*_ubuntu_resolute_arm64.tar.gz`. **A versão não é fixada:** vale o release mais novo
-   *no dia do `fetch`* (são *builds* `X.Y.0-devel-AAAAMMDD`, sincronizados com o upstream). O *digest* SHA256 do GitHub é conferido.
-2. `install` (fase `gpu-pre`) instala os pacotes do Ubuntu (`libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0
-   mesa-libgallium mesa-vulkan-drivers libvulkan1 libegl1 vulkan-tools mesa-utils`), **extrai o tarball por cima** do
-   rootfs (`tar -xzp … --no-overwrite-dir`) e roda `ldconfig`.
-3. Fase `gpu-post`: `apt-mark hold` nesses pacotes, para o `apt upgrade` **não** sobrescrever o Mesa KGSL.
+1. `fetch` queries `releases?per_page=30` of the repository above and takes the **first** release that has the file
+   `mesa-for-android-container_*_ubuntu_resolute_arm64.tar.gz`. **The version is not pinned:** it is the newest release
+   *on the day of `fetch`* (builds named `X.Y.0-devel-YYYYMMDD`, synced with upstream). The GitHub SHA256 digest is checked.
+2. `install` (phase `gpu-pre`) installs the Ubuntu packages (`libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0
+   mesa-libgallium mesa-vulkan-drivers libvulkan1 libegl1 vulkan-tools mesa-utils`), **extracts the tarball over** the
+   rootfs (`tar -xzp … --no-overwrite-dir`) and runs `ldconfig`.
+3. Phase `gpu-post`: `apt-mark hold` on those packages, so `apt upgrade` does **not** overwrite the KGSL Mesa.
 
-Variáveis (em `/etc/profile.d/10-kgsl.sh`, `/etc/environment` e `start-desktop`):
+Variables (in `/etc/profile.d/10-kgsl.sh`, `/etc/environment` and `start-desktop`):
 `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`, `VK_LOADER_DRIVERS_DISABLE='*lvp*'`.
 
-## Versão em uso
+## Version in use
 
-O autor usa atualmente um **Mesa 27.0.0-devel** (informado por ele; o tarball vem do mesmo projeto, com ou sem
-correções próprias). A versão/commit exata **não está registrada aqui**:
+The author currently uses **Mesa 27.0.0-devel** (reported by him; the tarball comes from the same project, with or
+without its own fixes). The exact version/commit is **not recorded here**:
 
-> ✏️ *A preencher (em outra sessão ou rodando o comando):*
+> ✏️ *To fill in (in another session, or by running the command):*
 > ```sh
-> bash scripts/chroot/info-gpu.sh | tee ~/info-gpu.txt     # dentro do chroot, no XFCE
+> bash scripts/chroot/info-gpu.sh | tee ~/info-gpu.txt     # inside the chroot, in XFCE
 > ```
-> Registre aqui: versão do Mesa, `driverName`/`driverInfo` do Turnip, e de qual *release* do lfdevs veio.
+> Record here: Mesa version, Turnip's `driverName`/`driverInfo`, and which lfdevs *release* it came from.
 
-Para o Office a versão do Mesa importa: um congelamento do Word por *fence* foi investigado com o Mesa 27.0.0-devel
-(parte 2). Se o travamento voltar, uma das saídas é `GALLIUM_THREAD=0`.
+For Office the Mesa version matters: a *fence*-related Word freeze was investigated with Mesa 27.0.0-devel
+(part 2). If the freeze returns, one workaround is `GALLIUM_THREAD=0`.
 
-## Verificar que a GPU está em uso
+## Check that the GPU is in use
 
 ```sh
-vulkaninfo --summary | grep -i -E 'deviceName|driverName'    # esperado: Turnip / Adreno 740
+vulkaninfo --summary | grep -i -E 'deviceName|driverName'    # expected: Turnip / Adreno 740
 glxinfo -B | grep -i -E 'renderer|version'
 ```
 
-## Atualizar o Mesa (manual)
+## Updating Mesa (manual)
 
-1. No Termux (sem root): `rm ~/ubuntu-dl/mesa.tar.gz && sh ~/ubuntu-chroot.sh fetch` (rebaixa os dois; o rootfs é conferido de novo).
-2. No chroot (como root, `start run bash`): `apt-mark unhold <os pacotes>`, reinstale-os do Ubuntu (`apt-get install --reinstall …`),
-   extraia o novo tarball por cima (`tar -xzp -C / -f …`), `ldconfig`, `apt-mark hold …`.
-   *(Procedimento derivado do `install`; ainda não existe um subcomando `mesa-update` — a fazer.)*
+1. In Termux (no root): `rm ~/ubuntu-dl/mesa.tar.gz && sh ~/ubuntu-chroot.sh fetch` (downloads both again; the rootfs is checked again).
+2. In the chroot (as root, `start run bash`): `apt-mark unhold <the packages>`, reinstall them from Ubuntu (`apt-get install --reinstall …`),
+   extract the new tarball over it (`tar -xzp -C / -f …`), `ldconfig`, `apt-mark hold …`.
+   *(Procedure derived from `install`; there is no `mesa-update` subcommand yet — to do.)*

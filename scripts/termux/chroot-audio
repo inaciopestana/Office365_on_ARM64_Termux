@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # Sobe o PulseAudio do Termux (som do chroot). Chamado pelo 'start'; pode rodar sozinho.
-# O chroot fala com ele por TCP em 127.0.0.1 (veja docs/06-armazenamento-e-audio.md).
+# O chroot fala com ele por TCP em 127.0.0.1 (veja docs/06-storage-and-audio.md).
 # Requer: pkg install pulseaudio
 pulseaudio --check 2>/dev/null && exit 0
 pulseaudio --start --exit-idle-time=-1 \

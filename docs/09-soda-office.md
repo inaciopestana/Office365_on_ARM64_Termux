@@ -1,21 +1,21 @@
-# 09 — Soda (Wine) modificado + Office 365 — **a documentar**
+# 09 — Modified Soda (Wine) + Office 365 — **to be documented**
 
-Esta parte será acrescentada em outra sessão. Este arquivo existe para marcar o ponto de continuação e listar o
-que **já se sabe** (resumo, sem instruções de instalação ainda).
+This part will be added in a later session. This file marks the continuation point and lists what is
+**already known** (a summary, with no installation instructions yet).
 
-## Escopo previsto
+## Planned scope
 
-1. Instalação do **Bottles** (compilado do fonte; o Flatpak não serve no chroot) e do runner **Soda** (Wine + FEX, ARM64EC).
-2. **Soda modificado** (fork com *patches* do desenrolador de exceções ARM64, PAC, composição, rede/OneDrive etc.) e como compilá-lo no GitHub Actions.
-3. Instalação do **Office 365** (pt-BR) com o *Office Deployment Tool*; prefixos, lançadores, escala de 150%.
-4. Login da conta Microsoft (identity bridge) e o chaveiro ([08](08-keyring.md)).
+1. Installation of **Bottles** (built from source; Flatpak does not work in the chroot) and the **Soda** runner (Wine + FEX, ARM64EC).
+2. **Modified Soda** (a fork with patches for the ARM64 exception unwinder, PAC, composition, network/OneDrive, etc.) and how to build it on GitHub Actions.
+3. Installation of **Office 365** (pt-BR) with the *Office Deployment Tool*; prefixes, launchers, 150% scaling.
+4. Microsoft account login (identity bridge) and the keyring ([08](08-keyring.md)).
 
-## Já conhecido (resumo)
+## Already known (summary)
 
-- Os apps de Office não abriam janela por um laço infinito no desenrolador de exceções ARM64 do Wine: registros
-  `.pdata` do tipo *link* (Flag=3) eram tratados como dados empacotados. A correção está num *patch* para `dlls/ntdll/unwind.c`.
-- A CPU tem `paca`/`pacg` mas não `fpac`; foi necessário também um ajuste de autenticação PAC.
-- Mesa 27.0.0-devel com threads do driver pode congelar o Word (`GALLIUM_THREAD=0` como contorno); veja [05](05-gpu-mesa-kgsl.md).
-- Fork de trabalho do autor: `github.com/inaciopestana/soda_arm64`.
+- The Office apps did not open a window because of an infinite loop in Wine's ARM64 exception unwinder:
+  `.pdata` records of the *link* type (Flag=3) were treated as packed data. The fix is a patch to `dlls/ntdll/unwind.c`.
+- The CPU has `paca`/`pacg` but not `fpac`; a PAC authentication adjustment was also needed.
+- Mesa 27.0.0-devel with driver threads can freeze Word (`GALLIUM_THREAD=0` as a workaround); see [05](05-gpu-mesa-kgsl.md).
+- The author's working fork: `github.com/inaciopestana/soda_arm64`.
 
-*Nada aqui foi reproduzido a partir deste repositório ainda. Não use este arquivo como roteiro de instalação.*
+*Nothing here has been reproduced from this repository yet. Do not use this file as an installation guide.*

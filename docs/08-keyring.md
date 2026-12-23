@@ -1,27 +1,28 @@
-# 08 — Chaveiro (gnome-keyring / Secret Service)
+# 08 — Keyring (gnome-keyring / Secret Service)
 
-> **Estado: parcialmente em aberto.** Registrados os fatos conhecidos sobre o comportamento do chaveiro. **Falta
-> documentar a instalação e o desbloqueio do chaveiro no chroot** (pacotes, como o `gnome-keyring-daemon` sobe na
-> sessão, se há senha) — isso não estava nos registros disponíveis.
+> **Status: partly open.** The known facts about the keyring's behavior are recorded. **Still to document: the
+> installation and unlocking of the keyring in the chroot** (packages, how `gnome-keyring-daemon` starts in the
+> session, whether there is a password) — it was not in the records available.
 
-## O que se sabe
+## What is known
 
-- O chaveiro é usado por aplicativos via Secret Service (libsecret): Chrome (senhas/chaves) e, na parte 2,
-  a *identity bridge* do Bottles para a conta Microsoft do Office.
-- **O Chrome precisa ser aberto pelo comando exato** de [07](07-chrome-e-claude.md); abrir por outra via
-  (navegador padrão, `xdg-open`) usa outro ambiente de sessão e **quebra as chaves** que o Chrome guardou.
-- O ambiente da sessão (`DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`) vem do `dbus-launch --exit-with-session startxfce4`
-  do `start-desktop`. Programas lançados fora dessa sessão não enxergam o mesmo chaveiro.
-- **Cofre sem senha do gnome-keyring** (arquivo `.keyring` em texto): não consegue **reler valores que contenham barra
-  invertida `\`** — o valor volta vazio (0 bytes) quando o arquivo é relido. Reproduzido fora do tablet com
-  gnome-keyring 46.1: cofre em texto perde, cofre com senha não perde. Quem grava JSON com `\uXXXX` (acentos) sofre
-  com isso; gravar JSON com `ensure_ascii=False` evita a barra. (Isso apareceu na parte 2: conta da Microsoft sumindo do cofre.)
-- Mensagem benigna nos logs de início do desktop: `No GPG agent found` / `No SSH authentication agent found`.
+- The keyring is used by applications through the Secret Service (libsecret): Chrome (passwords/keys) and, in part 2,
+  the Bottles *identity bridge* for the Microsoft account used by Office.
+- **Chrome must be opened with the exact command** in [07](07-chrome-and-claude.md); opening it any other way
+  (default browser, `xdg-open`) uses a different session environment and **breaks the keys** Chrome stored.
+- The session environment (`DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`) comes from `start-desktop`'s
+  `dbus-launch --exit-with-session startxfce4`. Programs launched outside that session do not see the same keyring.
+- **gnome-keyring vault without a password** (a plain-text `.keyring` file): it **cannot re-read values that contain a
+  backslash `\`** — the value comes back empty (0 bytes) when the file is re-read. Reproduced off the tablet with
+  gnome-keyring 46.1: a text vault loses it, a password-protected vault does not. Anything that stores JSON with
+  `\uXXXX` escapes (accented characters) is affected; writing JSON with `ensure_ascii=False` avoids the backslash.
+  (This showed up in part 2: the Microsoft account disappearing from the vault.)
+- Benign message in the desktop start logs: `No GPG agent found` / `No SSH authentication agent found`.
 
-## Em aberto
+## Open
 
-- [ ] Pacotes instalados (`gnome-keyring`, `libsecret-tools`, `dbus-x11`, …) e como o daemon é iniciado/desbloqueado na sessão XFCE.
-- [ ] Cofre com ou sem senha; onde fica o arquivo (`~/.local/share/keyrings/`) e como fazer cópia de segurança.
-- [ ] Teste de que o Chrome e o Claude guardam/recuperam credenciais após reiniciar o desktop.
+- [ ] Installed packages (`gnome-keyring`, `libsecret-tools`, `dbus-x11`, …) and how the daemon is started/unlocked in the XFCE session.
+- [ ] Vault with or without a password; where the file lives (`~/.local/share/keyrings/`) and how to back it up.
+- [ ] Test that Chrome and Claude store/retrieve credentials after restarting the desktop.
 
-*Preencher em outra sessão. A parte do Office (identity bridge, correção do cofre) fica em [09](09-soda-office.md).*
+*To fill in a later session. The Office part (identity bridge, vault fix) goes in [09](09-soda-office.md).*

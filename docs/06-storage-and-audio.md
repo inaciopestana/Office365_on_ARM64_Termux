@@ -1,0 +1,34 @@
+# 06 — Shared storage and audio
+
+## Android storage inside the chroot
+
+On every `start`/`desktop` (the `bind_storage` function of `ubuntu-chroot.sh`):
+
+- **Internal:** looks for the first source that really lists files among `$SDCARD_SRC`, `/storage/emulated/0`,
+  `/mnt/pass_through/0/emulated/0` and `/data/media/0` (it depends on `su`'s mount namespace) and bind-mounts it at
+  `/mnt/sdcard` (with `nosuid,nodev` on that bind only).
+- **SD card / USB (if present):** removable volumes that Android **has already mounted** (`/storage/<UUID>` or
+  `/mnt/media_rw/<UUID>`) are bound at `/mnt/ext/<UUID>`.
+- Inside the chroot the groups `aid_media_rw` (1023) and `aid_sdcard_rw` (1015) are created, the user joins them
+  and the shortcuts `~/sdcard` and `~/ext` appear.
+- To turn off: `BIND_SDCARD=0` / `BIND_EXTSD=0` (`su -c "BIND_EXTSD=0 sh ~/ubuntu-chroot.sh desktop"`).
+
+Caveats: storage is `noexec`; exFAT has no permissions or *symlinks*; a card inserted **after** needs another
+`start`; run `start stop` **before ejecting** the card.
+*(Tested with simulations; on the author's device it was requested and delivered, with no detailed test record.)*
+
+## Audio (Termux PulseAudio)
+
+`chroot-audio` (called by `start`, except for `stop|status|perf`) starts, if not already running:
+
+```sh
+pulseaudio --start --exit-idle-time=-1 \
+  --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" \
+  --load="module-sles-sink"
+```
+
+In the chroot, the client must point to `127.0.0.1`: in `/etc/pulse/client.conf` (or `~/.config/pulse/client.conf`)
+use `default-server = 127.0.0.1` and install `pulseaudio-utils`/`libpulse0` as needed.
+> ✏️ *To confirm:* the exact packages installed in the chroot for the audio client (not recorded in this session).
+
+**Microphone (untested):** would need `module-sles-source` in `chroot-audio`, the **Termux:API** app and the microphone permission.
