@@ -73,19 +73,20 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 
 | Path | What it is |
 |---|---|
-| `docs/01-temporary-root-dfroot.md` | Step 0: temporary root |
-| `docs/02-apps-and-termux.md` | Termux, Termux:X11, KernelSU and how to prepare them |
-| `docs/03-chroot-ubuntu-2604.md` | How the chroot is built, with the safety decisions |
-| `docs/04-desktop-xfce-termux-x11.md` | XFCE, keyboard, theme, the sudo "bridge", tweaks |
-| `docs/05-gpu-mesa-kgsl.md` | Mesa/Turnip over KGSL (version, how to check, how to update) |
-| `docs/06-storage-and-audio.md` | Internal/SD storage in the chroot and PulseAudio |
-| `docs/07-chrome-and-claude.md` | Chrome (exact command) and Claude in the chroot — **partly open** |
-| `docs/08-keyring.md` | Keyring (gnome-keyring) — **partly open** |
-| `docs/09-soda-office.md` | Soda + Office 365 — **to be documented in a later session** |
-| `docs/TROUBLESHOOTING.md` | Common messages and what to do |
-| `scripts/ubuntu-chroot.sh` | Chroot manager (runs as root via `su`) |
-| `scripts/termux/` | `start`, `chroot-audio`, installers, `bootstrap-termux.sh`, `info-dispositivo.sh` |
-| `scripts/chroot/` | Utilities to run **inside** the chroot (`chrome-certo`, `info-gpu.sh`) |
+| [`docs/DEVICE.md`](docs/DEVICE.md) | Reference device (build, kernel) and how to collect yours |
+| [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: temporary root |
+| [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
+| [`docs/03-chroot-ubuntu-2604.md`](docs/03-chroot-ubuntu-2604.md) | How the chroot is built, with the safety decisions |
+| [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
+| [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | Mesa/Turnip over KGSL (version, how to check, how to update) |
+| [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
+| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command) and Claude in the chroot — **partly open** |
+| [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring) — **partly open** |
+| [`docs/09-soda-office.md`](docs/09-soda-office.md) | Soda + Office 365 — **to be documented in a later session** |
+| [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
+| [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers, `bootstrap-termux.sh`, `info-dispositivo.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Utilities to run **inside** the chroot (`chrome-certo`, `info-gpu.sh`) |
 
 ## Verification status
 
