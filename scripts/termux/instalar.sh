@@ -1,0 +1,50 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Instala no Termux (SEM root), a partir deste repositorio clonado:
+#   ~/ubuntu-chroot.sh              (o gerenciador do chroot; roda depois via su)
+#   $PREFIX/bin/start               (comando 'start')
+#   $PREFIX/bin/chroot-audio        (PulseAudio do Termux, chamado pelo start)
+# Faz copia dos antigos (.bak), tira CR e confere a sintaxe antes de instalar.
+# Uso: sh scripts/termux/instalar.sh
+set -u
+case "${PREFIX:-}" in
+  */com.termux/*) ;;
+  *) echo "ERRO: rode isto dentro do Termux (sem su)"; exit 1 ;;
+esac
+[ "$(id -u)" != 0 ] || { echo "ERRO: rode SEM root (sem su); os arquivos devem ficar do dono do Termux"; exit 1; }
+
+D=$(cd "$(dirname "$0")" && pwd)          # scripts/termux
+SRC_CHROOT=$D/../ubuntu-chroot.sh
+H=$HOME
+P=$PREFIX/bin
+
+for f in "$SRC_CHROOT" "$D/start" "$D/chroot-audio"; do
+  [ -f "$f" ] || { echo "ERRO: falta $f (clone o repositorio inteiro)"; exit 1; }
+done
+
+TMP=$H/.inst.$$
+mkdir -p "$TMP" || exit 1
+trap 'rm -rf "$TMP"' EXIT
+
+tr -d '\r' < "$SRC_CHROOT"      > "$TMP/ubuntu-chroot.sh"
+tr -d '\r' < "$D/start"         > "$TMP/start"
+tr -d '\r' < "$D/chroot-audio"  > "$TMP/chroot-audio"
+for f in ubuntu-chroot.sh start chroot-audio; do
+  sh -n "$TMP/$f" || { echo "ERRO: erro de sintaxe em $f; nada foi instalado"; exit 1; }
+done
+
+[ -f "$H/ubuntu-chroot.sh" ] && cp "$H/ubuntu-chroot.sh" "$H/ubuntu-chroot.sh.bak"
+[ -f "$P/start" ]            && cp "$P/start" "$P/start.bak"
+[ -f "$P/chroot-audio" ]     && cp "$P/chroot-audio" "$P/chroot-audio.bak"
+
+cp "$TMP/ubuntu-chroot.sh" "$H/ubuntu-chroot.sh"
+cp "$TMP/start"            "$P/start"
+cp "$TMP/chroot-audio"     "$P/chroot-audio"
+chmod 644 "$H/ubuntu-chroot.sh"
+chmod 755 "$P/start" "$P/chroot-audio"
+
+echo "OK:"
+ls -l "$H/ubuntu-chroot.sh" "$P/start" "$P/chroot-audio"
+echo
+echo "Proximos passos:"
+echo "  sh ~/ubuntu-chroot.sh fetch                     (sem root: baixa rootfs e Mesa)"
+echo "  su -c \"sh \$HOME/ubuntu-chroot.sh check\"         (com root temporario ativo)"
