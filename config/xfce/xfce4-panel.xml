@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.1" encoding="UTF-8"?>
 
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>
@@ -21,9 +21,9 @@
         <value type="int" value="8"/>
         <value type="int" value="9"/>
       </property>
+      <property name="border-width" type="uint" value="2"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="background-style" type="uint" value="0"/>
-      <property name="border-width" type="uint" value="2"/>
     </property>
   </property>
   <property name="plugins" type="empty">
@@ -34,29 +34,29 @@
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
     </property>
-    <property name="plugin-4" type="string" value="docklike"/>
     <property name="plugin-5" type="string" value="separator">
       <property name="style" type="uint" value="0"/>
     </property>
     <property name="plugin-6" type="string" value="systray">
-      <property name="icon-size" type="uint" value="0"/>
+      <property name="square-icons" type="bool" value="true"/>
       <property name="known-items" type="array">
         <value type="string" value="zapfast"/>
         <value type="string" value="Claude_status_icon_1"/>
       </property>
-      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="int" value="0"/>
     </property>
     <property name="plugin-7" type="string" value="separator">
       <property name="style" type="uint" value="0"/>
     </property>
     <property name="plugin-8" type="string" value="clock">
-      <property name="digital-date-font" type="string" value="Sans 10"/>
-      <property name="digital-date-format" type="string" value="%d/%m/%Y"/>
       <property name="digital-layout" type="uint" value="1"/>
+      <property name="digital-date-format" type="string" value="%d/%m/%Y"/>
+      <property name="digital-date-font" type="string" value="Sans 10"/>
       <property name="digital-time-font" type="string" value="Sans 10"/>
     </property>
     <property name="plugin-9" type="string" value="separator">
       <property name="style" type="uint" value="0"/>
     </property>
+    <property name="plugin-4" type="string" value="docklike"/>
   </property>
 </channel>

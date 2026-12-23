@@ -101,7 +101,7 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
 | [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (11 preference defaults) |
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, with SHA-256 and how to use it (`MESA_TARBALL`) |
-| [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar) as xfconf XML |
+| [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar): his original xfconf XML files |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar.sh`, `instalar-x11.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
@@ -117,7 +117,7 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 - **Also simulated only (stubbed `apt`/`dpkg`/`curl`/`gpg`, a fake `/data/data/com.termux.x11`):** the apps menu
   (all/selected/idempotent/error cases), keyboard and Chrome-language choices, the XFCE config applier, the one-time
   Shift+Super+S shortcut, and `x11-prefs`. **Never run on the tablet:** the real Chrome `.deb` and Claude apt repository
-  installs, the `--lang` flag, Claude's `--no-sandbox` launcher, and whether XFCE accepts the generated xfconf XML.
+  installs, the `--lang` flag, Claude's `--no-sandbox` launcher, and the xfconf XML applier on a real XFCE (the XML files themselves are the author's originals).
 - **Not tested:** installation from scratch by someone else, other models/firmwares, microphone (`module-sles-source`).
 - **Open items:** marked in docs 02b, 07, 08 and 09.
 

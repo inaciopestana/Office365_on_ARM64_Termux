@@ -78,7 +78,7 @@ Optional. Copies the XFCE configuration of the author's tablet from [`config/xfc
 Docklike, system tray and a `dd/mm/yyyy` clock; **150% scaling = Xft DPI 144**; dark theme with Papirus icons; windows centered;
 compositor off; Thunar compact view with hidden files). Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE
 rewrites its settings on exit. Backups are kept as `*.bak-<date>`. DPI is selectable: `XFCE_DPI=96|120|144|168|192`
-(100–200%). It was built from a text dump, so value types in the XML are inferred — see the note in `config/xfce/README.md`.
+(100–200%). The XML files are the author's originals, copied verbatim ([`config/xfce`](../config/xfce/README.md)).
 
 ## Tips (answered during development; **results not confirmed on the device**)
 
