@@ -55,12 +55,48 @@ The two APKs from that run are stored in this repository: [`apk/`](../apk/) (wit
 - The **companion package** (`.deb` / `.pkg.tar.xz`) is **not needed** here: `ubuntu-chroot.sh` starts the X server from
   the APK itself ([02](02-apps-and-termux.md)).
 
-## Install
+## Install (automatic: the install script asks)
 
-1. Take the APK from [`apk/`](../apk/) (check it with `sha256sum -c SHA256SUMS`). Alternatively, sign in to GitHub, open the run above and download the artifact (a `.zip`) while it has not expired.
-2. Install the APK on the tablet (allow installs from your file manager/browser if asked).
-3. If Android refuses to install it over the stock Termux:X11 (for example because the signature differs), uninstall the stock one first.
-4. Start the desktop as usual with `start`.
+`scripts/termux/instalar.sh` runs [`scripts/termux/instalar-x11.sh`](../scripts/termux/instalar-x11.sh) **first**.
+It can also be run alone: `sh scripts/termux/instalar-x11.sh`. It does two things:
+
+**1. Termux permissions, from the very start.** It needs two of them:
+
+| Permission | Why | How it is granted |
+|---|---|---|
+| *Install unknown apps* (`REQUEST_INSTALL_PACKAGES`) | so Termux can hand an APK to Android's installer | with temporary root active (`su`): set automatically with `appops`; without root: the script opens the exact Settings screen and waits for you to turn it on |
+| *All files access* (`MANAGE_EXTERNAL_STORAGE`) and storage | so Termux can read/write shared storage | with root: `appops`/`pm grant`; without root: `termux-setup-storage` plus the Settings screen |
+
+Android **does not allow a normal app or script to grant these to itself**, so without root there are two taps to make.
+The script prints the state Android reports after the request instead of assuming it worked, and carries on either way.
+> Not verified on the device: whether your Termux build offers the *All files access* switch at all (Termux targets an
+> old SDK and normally uses the legacy storage permission). The chroot's own storage binds run as root and do not
+> depend on it. Samsung's *Auto Blocker* can also block sideloaded installs — turn it off if the install is refused.
+> You can revoke both permissions again in Settings → Apps → Termux after everything is installed.
+
+**2. Which Termux:X11?** It asks, with a short explanation of the difference:
+
+1. **normal** — the official *nightly* build from [termux/termux-x11](https://github.com/termux/termux-x11), downloaded
+   from GitHub (`.../releases/download/nightly/termux-x11-universal-debug.apk`). Nothing to verify against (the nightly
+   changes), so it prints the SHA-256 of what it downloaded. Pinch on the touchpad **zooms** the X11 screen.
+2. **no_pinch** — the author's build from [`apk/`](../apk/), no internet needed; the SHA-256 is **checked against
+   `apk/SHA256SUMS`** and the script refuses to install on a mismatch. Touchpad pinch does **not** zoom.
+3. **skip** — already installed, or you will install it yourself.
+
+Then it installs the APK: with root through `pm install` (no screens); otherwise through `termux-open`, and you confirm
+*Install* on the Android screen. If a Termux:X11 is already installed and was signed with a different key (switching
+between 1 and 2 may do that), Android refuses the update and you must **uninstall the current one first** — with root the
+script offers to do it.
+
+Non-interactive use (for example from another script): `X11_CHOICE=normal|nopinch|pular`, `X11_VARIANT=universal|sharedUid`
+(default `universal`), `NO_ROOT=1` (never call `su`), and `SKIP_X11=1` on `instalar.sh` to skip this whole step. Without a
+terminal and without `X11_CHOICE` it skips the installation.
+
+Manual alternative: copy the APK from [`apk/`](../apk/) (check it with `sha256sum -c SHA256SUMS`) and install it by hand.
+
+> **Tested only with simulated commands** (a fake `su`, `pm`, `am`, `termux-open` and `curl`, run as an unprivileged user,
+> including an interactive terminal session). It was **not run on the tablet**: root install, the Settings screens and the
+> nightly download are untested on a real device.
 
 ## Build it yourself
 

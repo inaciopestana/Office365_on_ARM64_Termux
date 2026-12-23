@@ -4,7 +4,9 @@
 #   $PREFIX/bin/start               (comando 'start')
 #   $PREFIX/bin/chroot-audio        (PulseAudio do Termux, chamado pelo start)
 # Faz copia dos antigos (.bak), tira CR e confere a sintaxe antes de instalar.
-# Uso: sh scripts/termux/instalar.sh
+# ANTES de tudo roda instalar-x11.sh: concede ao Termux as permissoes de instalar APKs e de
+# acessar todos os arquivos, pergunta qual Termux:X11 usar (oficial ou no_pinch) e o instala.
+# Uso: sh scripts/termux/instalar.sh          (SKIP_X11=1 pula essa etapa)
 set -u
 case "${PREFIX:-}" in
   */com.termux/*) ;;
@@ -13,6 +15,12 @@ esac
 [ "$(id -u)" != 0 ] || { echo "ERRO: rode SEM root (sem su); os arquivos devem ficar do dono do Termux"; exit 1; }
 
 D=$(cd "$(dirname "$0")" && pwd)          # scripts/termux
+
+if [ "${SKIP_X11:-0}" != 1 ]; then
+  [ -f "$D/instalar-x11.sh" ] || { echo "ERRO: falta $D/instalar-x11.sh (clone o repositorio inteiro)"; exit 1; }
+  sh "$D/instalar-x11.sh" || { echo "ERRO: etapa do Termux:X11 falhou (SKIP_X11=1 para pular)"; exit 1; }
+  echo
+fi
 SRC_CHROOT=$D/../ubuntu-chroot.sh
 H=$HOME
 P=$PREFIX/bin

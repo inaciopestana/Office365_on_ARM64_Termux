@@ -28,6 +28,10 @@ sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulse
 sh scripts/termux/instalar.sh          # no root, from the repository cloned in Termux
 ```
 
+It **starts by** running `instalar-x11.sh`: it gets the Termux permissions it needs (install unknown apps, all files),
+asks which **Termux:X11** you want — the official nightly or the author's no-touchpad-pinch build — and installs the APK.
+Details in [02b](02b-termux-x11-no-pinch.md). Skip that step with `SKIP_X11=1 sh scripts/termux/instalar.sh`.
+
 Installs `~/ubuntu-chroot.sh`, `$PREFIX/bin/start` and `$PREFIX/bin/chroot-audio` (with `.bak` copies of old ones).
 Alternative through `adb push` (uses root to copy from `/sdcard/Download`): `scripts/termux/instalar-via-adb.sh`.
 

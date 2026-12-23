@@ -48,7 +48,8 @@ pkg update -y && pkg install -y git
 git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux
 cd Office365_on_ARM64_Termux
 sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio
-sh scripts/termux/instalar.sh                # installs ~/ubuntu-chroot.sh, start and chroot-audio
+sh scripts/termux/instalar.sh                # asks which Termux:X11 (official or no-pinch) and installs it, then installs
+                                             # ~/ubuntu-chroot.sh, start and chroot-audio
 sh scripts/termux/info-dispositivo.sh        # check build/kernel
 sh ~/ubuntu-chroot.sh fetch                  # downloads the Ubuntu 26.04 rootfs and KGSL Mesa (sha256 checked)
 
@@ -66,8 +67,9 @@ start stop           # unmounts everything (do this before removing the SD card)
 > The script file names and their messages are still in Portuguese (`instalar.sh`, `info-dispositivo.sh`, …); the
 > documentation is in English.
 
-> **Termux:X11 app:** the author installs a fork build that disables touchpad pinch-zoom instead of the stock app — see
-> [docs/02b](docs/02b-termux-x11-no-pinch.md).
+> **Termux:X11 app:** `instalar.sh` asks whether you want the **official nightly** or the author's fork build that
+> disables touchpad pinch-zoom (the author uses the fork), grants Termux the permissions it needs and installs the APK —
+> see [docs/02b](docs/02b-termux-x11-no-pinch.md).
 
 Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
 [05 – GPU/Mesa](docs/05-gpu-mesa-kgsl.md).
@@ -91,7 +93,7 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid) with SHA-256 |
 | [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch`: the Termux:X11 change, applies on upstream `dc56088` |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
-| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers, `bootstrap-termux.sh`, `info-dispositivo.sh` |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar.sh`, `instalar-x11.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
 | [`scripts/chroot/`](scripts/chroot/) | Utilities to run **inside** the chroot (`chrome-certo`, `info-gpu.sh`) |
 
 ## Verification status
