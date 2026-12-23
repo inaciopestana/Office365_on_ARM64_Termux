@@ -1,0 +1,79 @@
+From 05b0afd383092bd9c204ab51a25fc39d0ad2f145 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 10 Nov 2026 15:48:37 -0300
+Subject: [PATCH 1/2] Ignore hardware touchpad pinch zoom
+
+Pinch gestures from an external/hardware touchpad (e.g. a tablet keyboard
+cover) no longer zoom the X11 screen. Pinch on the touchscreen and the
+ZOOM_* extra keys keep working.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01E5ctT262reAdQncGtH359p
+---
+ .../main/java/com/termux/x11/input/TouchInputHandler.java   | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java b/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
+index ec1323a..3455855 100644
+--- a/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
++++ b/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
+@@ -362,7 +362,11 @@ public class TouchInputHandler {
+             mScroller.onTouchEvent(event);
+             // Direct touch mode forwards raw touch events to the X11 client; pinch-zoom would
+             // fight over the same two fingers, so leave zooming to the extra-keys bar there.
+-            if (!(mInputStrategy instanceof InputStrategyInterface.NullInputStrategy))
++            // Fork patch: a hardware touchpad (external trackpad, e.g. a tablet keyboard cover) pinch must
++            // not zoom the X11 screen. Pinch-zoom stays available for on-screen touch and the extra-keys bar.
++            boolean fromHardwareTouchpad = (event.getSource() & InputDevice.SOURCE_TOUCHPAD) == InputDevice.SOURCE_TOUCHPAD
++                    || isDexEvent(event);
++            if (!(mInputStrategy instanceof InputStrategyInterface.NullInputStrategy) && !fromHardwareTouchpad)
+                 mZoomer.onTouchEvent(event);
+             mTapDetector.onTouchEvent(event);
+             mSwipePinchDetector.onTouchEvent(event);
+-- 
+2.43.0
+
+
+From 30a54bda64c3310c4ba2f0388895a45ae9a1afac Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 10:23:20 -0300
+Subject: [PATCH 2/2] Apply captured pointer transformation only to touchpad
+ devices
+
+A regular mouse already reports screen-oriented deltas, so the configured
+transformation (cc/c/ud) no longer rotates it. Devices advertising
+SOURCE_TOUCHPAD (e.g. the Book Cover Keyboard trackpad) keep it, and the
+Automatic setting now also works in the hardware mouse path.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01E5ctT262reAdQncGtH359p
+---
+ .../java/com/termux/x11/input/TouchInputHandler.java | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java b/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
+index 3455855..c3306ae 100644
+--- a/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
++++ b/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
+@@ -1043,7 +1043,17 @@ public class TouchInputHandler {
+                     }
+                     float temp;
+ 
+-                    switch (capturedPointerTransformation) {
++                    // Fork patch: the captured-pointer transformation exists because touchpads report
++                    // physical X/Y and ignore the screen orientation. A regular mouse is already correct,
++                    // so only devices that advertise SOURCE_TOUCHPAD (e.g. the Book Cover Keyboard trackpad)
++                    // get it. AUTO follows the display rotation, as in the touchpad gesture path.
++                    boolean deviceIsTouchpad = e.getDevice() != null
++                            && e.getDevice().supportsSource(InputDevice.SOURCE_TOUCHPAD);
++                    int transform = !deviceIsTouchpad ? CapturedPointerTransformation.NONE
++                            : capturedPointerTransformation == CapturedPointerTransformation.AUTO
++                                ? mDisplayRotation : capturedPointerTransformation;
++
++                    switch (transform) {
+                         case CapturedPointerTransformation.CLOCKWISE:
+                             temp = x; x = -y; y = temp; break;
+                         case CapturedPointerTransformation.COUNTER_CLOCKWISE:
+-- 
+2.43.0
+
