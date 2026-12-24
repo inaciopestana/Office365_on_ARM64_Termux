@@ -3,6 +3,7 @@
 set -u; export DEBIAN_FRONTEND=noninteractive
 bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils >/dev/null 2>&1
 mkdir -p /tmp/fo; tar -C /tmp/fo -xJf .github/revtest/fake-office.tar.xz; cp -r office /home/tab/office; chmod -R a+rX /tmp/fo; chown -R tab: /home/tab
+cp scripts/chroot/chrome-launch /home/tab/chrome-launch; chown tab: /home/tab/chrome-launch
 cat > /tmp/u.sh <<'U'
 cd ~; export XDG_CURRENT_DESKTOP=XFCE DISPLAY=:9 XDG_RUNTIME_DIR=$HOME/run LANG=C.UTF-8; mkdir -p -m 700 run
 (Xvfb :9 -screen 0 1280x800x24 >/dev/null 2>&1 &); sleep 2
