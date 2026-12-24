@@ -23,7 +23,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 Without root there is no `chroot` and no GPU access. The tablet has a **locked bootloader** (the *OEM unlock* option
 is not available), so the route is a **temporary root**: a kernel exploit that loads KernelSU in memory.
-The tool used is **[DFRoot](https://github.com/diabl0w/DFRoot)**
+The tool used is **[DFRoot v4.7](https://github.com/diabl0w/DFRoot/releases/tag/v4.7)**, with KernelSU for Samsung `samsung-v2.2`
 (see [docs/01-temporary-root-dfroot.md](docs/01-temporary-root-dfroot.md)). Root lasts **until the next reboot**;
 afterwards you simply repeat the procedure.
 
