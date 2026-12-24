@@ -45,7 +45,7 @@ names can appear.
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
 | A gear instead of the icons of Word, Excel and PowerPoint in the taskbar | the scripts are from before 24 December 2026: [update them](12-stage-by-stage.md#update-or-add-an-office-app-later) and open the app again |
-| White slide show in PowerPoint, jagged letters or shapes | a Soda from before 24 December 2026: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
+| White slide show in PowerPoint, jagged letters or shapes, a black frame around Office that stays over the other programs | a Soda from before 24 December 2026: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
 | `doc`, `xls` and `ppt` files without Office's icons | they appear from the next time you open the desktop: log out and run `start`. If they do not, `office365 adjust` and again. An empty file always has the blank icon |
 | Lower part of the letters cut in menus | Segoe UI comes with the cloud fonts: `office365 fonts windows`, with the apps closed |
 | Square instead of a symbol | `office365 adjust`; for other fonts, `office365 fonts all` |

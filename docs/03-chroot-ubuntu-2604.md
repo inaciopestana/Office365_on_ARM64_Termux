@@ -53,7 +53,7 @@ default `pt_BR`; the desktop UI starts in English), timezone `America/Sao_Paulo`
 - Everything lives in `/data/local/ubuntu` (an ordinary directory of `/data`); `guard_path` refuses any other place.
 - **No remounts** of `/`, `/system`, `/vendor`, `/product` or `/data`. The only remount is of the rootfs' own *bind*, to allow `suid` just there.
 - The chroot's `/dev` is a **minimal tmpfs**: `null zero full random urandom tty`, `kgsl-3d0`/`kgsl`/`ion`, `dma_heap`,
-  `pts`, `shm`. **There is no `/dev/block`**: inside the chroot you cannot `dd`/`mkfs` the partitions.
+  `pts`, `shm`, and `fuse` when the [OneDrive folder](13-onedrive.md) is used. **There is no `/dev/block`**: inside the chroot you cannot `dd`/`mkfs` the partitions.
 - `/sys` is mounted **read-only**; `/proc` with `nosuid,nodev,noexec`.
 - `purge` refuses to delete while anything is mounted (deleting with the real `/dev` mounted would be dangerous).
 - On reboot everything unmounts by itself; the rootfs stays in `/data`.

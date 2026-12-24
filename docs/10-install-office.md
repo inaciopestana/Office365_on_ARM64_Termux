@@ -49,6 +49,8 @@ Open **Applications menu → Office 365 → Word**, click **Sign in** and use th
 send to Microsoft; answer as you prefer. Office then loads the licence and
 OneDrive. If the account shows a triangle, close Word and open it again.
 
+To have the same OneDrive as a folder in Thunar, see [13](13-onedrive.md): a double click on a document there opens it in Office straight from the cloud.
+
 ### 4. Fonts (automatic)
 
 Office lists hundreds of fonts with a small cloud and downloads each one only when you use it. After you close the first app, the launcher

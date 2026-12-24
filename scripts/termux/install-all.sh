@@ -71,6 +71,7 @@ else as_root "$V sh $S desktop-install" </dev/null || stop "XFCE installation"; 
 # added to the default list later: an update brings it to an older installation too
 case ",$APPS," in *,all,*|*,xclip,*) exists /usr/bin/xclip || as_root "$V APPS=xclip sh $S apps" </dev/null || echo "warning: xclip was not installed" ;; esac
 case ",$APPS," in *,all,*|*,zapfast,*) exists /usr/bin/zapfast || as_root "$V APPS=zapfast sh $S apps" </dev/null || echo "warning: ZapFast was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,onedrive,*) exists /usr/local/bin/onedrive-folder || as_root "$V APPS=onedrive sh $S apps" </dev/null || echo "warning: the OneDrive folder was not installed; everything else works without it" ;; esac
 if [ "$OFFICE_APPS" != none ] && ! exists /usr/bin/google-chrome-stable; then
   echo "The Office sign-in needs Chrome; installing it."
   as_root "$V APPS=chrome sh $S apps" </dev/null || stop "Chrome installation"

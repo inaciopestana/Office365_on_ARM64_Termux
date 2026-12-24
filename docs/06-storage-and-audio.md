@@ -13,7 +13,7 @@ On every `start`/`desktop` (the `bind_storage` function of `ubuntu-chroot.sh`):
   and the shortcuts `~/sdcard` and `~/ext` appear.
 - Thunar's side pane gets two bookmarks when the desktop opens: **Internal SDCard** (`~/sdcard`) and **External SDCard** (`~/ext/<UUID>`, only with a card in; a
   second volume becomes *External SDCard 2*). The `<UUID>` is different on every card, so the bookmark follows the card that is in. You can rename or delete them: a deleted one
-  does not come back.
+  does not come back. **OneDrive** is there too, unless you left it out of the installation ([13](13-onedrive.md)).
 - To turn off: `BIND_SDCARD=0` / `BIND_EXTSD=0` (`su -c "BIND_EXTSD=0 sh ~/ubuntu-chroot.sh desktop"`).
 
 Caveats: storage is `noexec`; exFAT has no permissions or *symlinks*; a card inserted **after** needs another

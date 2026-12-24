@@ -1,7 +1,7 @@
 # Wine patches written for Office
 
 Copies of the last patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
-(`*-office-01` to `*-office-13`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+(`*-office-01` to `*-office-14`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
 Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
 
 | # | Patch | Tests |
@@ -19,5 +19,6 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 11 | `dwrite-smooth-text` | `dwrite:font`, `layout` and `analyzer`: about 373,000 checks, same results as before |
 | 12 | `d2d1-antialiasing` | `d2d1:d2d1`: 17,153 checks, same results as before; a scene with text, shapes and curves compared by eye |
 | 13 | `win32u-smooth-text-option` | menu text compared by eye |
+| 14 | `winex11-office-shadows-invisible-and-below-other-programs` | windows like Office's in xfwm4 without a compositor: pictures alone, covered by another program and in full screen; resizing by the four edges |
 
-Tests 1–8 ran on x86-64, 9–13 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9 and 10 were confirmed in use; patch 8 has only been simulated.
+Tests 1–8 ran on x86-64, 9–14 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9 and 10 were confirmed in use; patch 8 has only been simulated.

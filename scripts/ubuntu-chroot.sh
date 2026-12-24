@@ -702,7 +702,7 @@ cmd_desktop_install() {
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch; do
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder; do
     [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
   [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
@@ -710,6 +710,12 @@ install_helpers() {
   tr -d '\r' < "$FILES/chroot/tab-apps"        > "$R/usr/local/bin/tab-apps"
   tr -d '\r' < "$FILES/chroot/tab-session-init" > "$R/usr/local/bin/tab-session-init"
   tr -d '\r' < "$FILES/chroot/chrome-launch"    > "$R/usr/local/share/tab-chroot/chrome-launch"
+  tr -d '\r' < "$FILES/chroot/onedrive-folder"  > "$R/usr/local/share/tab-chroot/onedrive-folder"
+  chmod 755 "$R/usr/local/share/tab-chroot/onedrive-folder"
+  # already installed: gets the new version (the item 'onedrive' of tab-apps installs it)
+  if [ -f "$R/usr/local/bin/onedrive-folder" ] && ! cmp -s "$R/usr/local/share/tab-chroot/onedrive-folder" "$R/usr/local/bin/onedrive-folder"; then
+    cp -p "$R/usr/local/share/tab-chroot/onedrive-folder" "$R/usr/local/bin/onedrive-folder.new" && mv -f "$R/usr/local/bin/onedrive-folder.new" "$R/usr/local/bin/onedrive-folder"
+  fi
   chmod 755 "$R/usr/local/bin/tab-apps" "$R/usr/local/bin/tab-session-init" "$R/usr/local/share/tab-chroot/chrome-launch"
   mkdir -p "$R/usr/local/share/tab-chroot/xfce/autostart"
   cp "$FILES"/xfce/*.xml "$FILES"/xfce/*.rc "$R/usr/local/share/tab-chroot/xfce/"

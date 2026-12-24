@@ -2,7 +2,7 @@
 
 Word, Excel and PowerPoint (Microsoft 365, version 2108) running **natively on Ubuntu 26.04 ARM64**, inside a chroot on a **Galaxy Tab S9 Wi-Fi
 (SM-X710)**, without unlocking the bootloader: XFCE desktop on Termux:X11, **accelerated Adreno GPU**, a personal Microsoft account, OneDrive
-folders and saving to OneDrive. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
+folders and saving to OneDrive, and OneDrive as a folder of the desktop, on demand. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
 ## Step 0 — everything starts with DFRoot (temporary root)
 
@@ -27,7 +27,10 @@ apps you want (Word, Excel and PowerPoint by default). Then you can leave the ta
 
 **2.** In the desktop, a window asks whether you accept Microsoft's terms and installs Office. At the end Chrome opens: sign in to your Microsoft account.
 
-**3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account. Done.
+**3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account.
+
+**4.** To see your OneDrive in the file manager, click **OneDrive** in Thunar's side pane, double-click **Open OneDrive** and sign in. Files are only downloaded when you
+open them ([more](docs/13-onedrive.md)). Done.
 
 From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
 
@@ -44,7 +47,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 | Part | Content | Guides |
 |---|---|---|
 | **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
-| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
+| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
 What was really tested, and what was not, is in [Verification status](#verification-status).
@@ -70,6 +73,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
 | [`docs/11-office-internals.md`](docs/11-office-internals.md) | How the launcher, the sign-in and each adjustment work |
 | [`docs/12-stage-by-stage.md`](docs/12-stage-by-stage.md) | The same installation by hand, answers without questions, updating, time and space measured |
+| [`docs/13-onedrive.md`](docs/13-onedrive.md) | OneDrive as a folder in Thunar: files are only downloaded when you open them |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
 | [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
 | [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (12 preference defaults) |
@@ -79,23 +83,25 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `gpu-info.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-23): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-24): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale. On 2026-12-24: PowerPoint's slide show, and smooth letters and shapes.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Office's icons on files, no black frame over the other programs, and the OneDrive folder in Thunar.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r2);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3);
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
+- the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
+  crash, lost connection, expired sign-in;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's

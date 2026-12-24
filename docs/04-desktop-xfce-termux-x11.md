@@ -68,6 +68,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `claude` | Claude Desktop for Linux (beta) | official apt repository ([07](07-chrome-and-claude.md)) |
 | `xclip` | copies what a command prints to the clipboard | `xclip` |
 | `zapfast` | [ZapFast](https://zapfast.rocks), an unofficial native WhatsApp client | its signed apt repository ([07](07-chrome-and-claude.md#zapfast-whatsapp)) |
+| `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
 them if you do not want that look. The shortcut is applied **once** by an autostart script (`tab-session-init`) inside the session
@@ -92,6 +93,6 @@ rewrites its settings on exit. Backups are kept as `*.bak-<date>`. DPI is select
   (reapply through autostart). Apps that set their own position (Chrome) may ignore it.
 - **Network volumes in Thunar:** the `thunar` item of the apps menu installs `gvfs gvfs-backends`; connect with `Ctrl+L` →
   `smb://server/share` or `sftp://...`. The network browse list is probably empty without `avahi`; `gvfs-fuse`
-  does not work (there is no `/dev/fuse` in the chroot).
+  does not work: it needs the setuid `fusermount3`, which Samsung kills. The [OneDrive folder](13-onedrive.md#how-it-works-here) goes around it.
 - **Camera:** practically not possible (it would need the `v4l2loopback` kernel module); use Android's own app/Chrome.
 - **Logout:** the `can't open /proc/PID/cmdline` noise was fixed by reversing the order of the redirections.

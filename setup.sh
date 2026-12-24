@@ -85,7 +85,27 @@ pick() { # pick <default> <name...>: reads numbers separated by commas and leave
     printf 'Numbers from 1 to %s, please: ' $#
   done
 }
+PROGRAMS="glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip zapfast"
+split_apps() { # APPS -> $LIST (the other programs) and $OD (the OneDrive folder, which has a question of its own)
+  OD=no; LIST=
+  case $APPS in all) OD=yes; LIST=all; return ;; none) LIST=none; return ;; esac
+  for a in $(echo "$APPS" | tr ',' ' '); do
+    if [ "$a" = onedrive ]; then OD=yes; else LIST=$LIST${LIST:+,}$a; fi
+  done
+  [ "$LIST" != "$(echo "$PROGRAMS" | tr ' ' ',')" ] || LIST=all
+  LIST=${LIST:-none}
+}
+join_apps() { # $LIST and $OD -> APPS
+  case $LIST:$OD in
+    all:yes) APPS=all ;;
+    all:no) APPS=$(echo "$PROGRAMS" | tr ' ' ',') ;;
+    none:yes) APPS=onedrive ;;
+    *:yes) APPS=$LIST,onedrive ;;
+    *) APPS=$LIST ;;
+  esac
+}
 options() { # the list of what will be installed; Enter accepts everything
+  split_apps
   while :; do
     case $X11_CHOICE in nopinch*) x="author's build (touchpad pinch does not zoom), already configured" ;; normal) x="official build" ;; *) x="keep the one already installed" ;; esac
     case $LOOK in author) l="author's: dock, clock, dark theme, wallpaper" ;; *) l="plain XFCE" ;; esac
@@ -95,8 +115,9 @@ options() { # the list of what will be installed; Enter accepts everything
     echo "  2) Language of Office ...... $OFFICE_LANG (Chrome gets the same)"
     echo "  3) Keyboard ................ $KB"
     echo "  4) Look of the desktop ..... $l, scale $((XFCE_DPI * 100 / 96))%"
-    echo "  5) Other programs .......... $(echo "$APPS" | sed 's/,/, /g')"
+    echo "  5) Other programs .......... $(echo "$LIST" | sed 's/,/, /g')"
     echo "  6) Termux:X11 (the screen) . $x"
+    case $OD in yes) echo "  7) OneDrive in Thunar ...... yes: a folder with your files, downloaded only when you open them" ;; *) echo "  7) OneDrive in Thunar ...... no" ;; esac
     printf 'Change [Enter = go on]: '
     read -r o || o=
     case $o in
@@ -113,11 +134,13 @@ options() { # the list of what will be installed; Enter accepts everything
            case $PICKED in none|*,*) ;; *) XFCE_DPI=$PICKED ;; esac; fi ;;
       5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip   12 zapfast"
          echo "  (0 = none. Chrome is always installed with Office: the sign-in needs it)"
-         printf 'Numbers separated by commas [all]: '; pick all glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip zapfast; APPS=$PICKED ;;
+         printf 'Numbers separated by commas [all]: '; pick all $PROGRAMS; LIST=$PICKED; join_apps ;;   # one word for each program
       6) echo "  1 author's build: a pinch on the touchpad does not zoom the screen; comes configured (recommended)"
          echo "  2 official build   3 keep the one already installed"
          printf 'Number [1]: '; pick nopinch nopinch normal skip; case $PICKED in none|*,*) ;; *) X11_CHOICE=$PICKED ;; esac ;;
-      *) echo "Type a number from 1 to 6, or only Enter." ;;
+      7) echo "  1 yes: installs rclone and puts OneDrive in Thunar's bookmarks; you sign in when you open it for the first time   2 no"
+         printf 'Number [1]: '; pick yes yes no; case $PICKED in yes) OD=yes ;; *) OD=no ;; esac; join_apps ;;
+      *) echo "Type a number from 1 to 7, or only Enter." ;;
     esac
   done
 }

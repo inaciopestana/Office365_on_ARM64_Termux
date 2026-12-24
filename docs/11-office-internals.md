@@ -12,6 +12,7 @@ menu / file  →  open.sh / open-file.sh  one app at a time (lock), errors in a 
              →  launch.sh               sign-in bridge, then Wine
 ```
 
+`open-file.sh` gives Office the Windows path of the file (`Z:\…`), or, for a file of the [OneDrive folder](13-onedrive.md#word-excel-and-powerpoint), its address in the cloud.
 All of them are in `~/.local/share/office365/launcher` and read `~/.config/office365/environment.sh`. Logs are in `~/.cache/office365`.
 
 | Variable set by `begin.sh` | Why |

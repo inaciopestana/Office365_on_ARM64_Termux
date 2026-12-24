@@ -41,6 +41,7 @@ also copied in [`office/patches/`](../office/patches/README.md).
 | `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
 | `dxgi` | `SetMaximumFrameLatency()` not implemented for Direct3D 10 and 11 | PowerPoint's slide show was a white screen |
 | `winex11` | Office's shadow windows stayed above full-screen windows | a black rectangle over the slide show |
+| `winex11` | the same windows, drawn without a compositing manager and above every program | a black frame around Office, visible over the other apps |
 | `dwrite` | letters fitted to the pixel grid, with the size cut to whole pixels and at whole pixels | steps in the curves of the letters, uneven spacing |
 | `d2d1` | no antialiasing for shapes and large text; strokes did not follow cubic curves; arcs were straight lines | jagged shapes, lines and slide titles; curves drawn as straight lines |
 | `d2d1` | pictures drawn much smaller skipped pixels | rough photos and icons |
@@ -65,7 +66,7 @@ The installer registers the second one, only inside the Office prefix. To try th
 
 ## Build it yourself
 
-GitHub Actions, in a fork of the fork (free on public repositories; the published build took 27 minutes). When you fork, untick the option that copies only the
+GitHub Actions, in a fork of the fork (free on public repositories; the published build took about 30 minutes). When you fork, untick the option that copies only the
 default branch: the code is in the branch `link-records-39-geometries`.
 
 ```sh
