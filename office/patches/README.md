@@ -1,7 +1,7 @@
 # Wine patches written for Office
 
-Copies of the last eight patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
-(`*-office-01` to `*-office-08`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+Copies of the last patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
+(`*-office-01` to `*-office-13`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
 Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
 
 | # | Patch | Tests |
@@ -14,5 +14,10 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 6 | `windows-ui-transform-parent-animations` | 470 checks of our own, 0 failures |
 | 7 | `shell32-comdlg32-namespace-extension-folders` | `comdlg32:itemdlg` 1,281 and `shell32:ebrowser` 426 checks, 0 failures |
 | 8 | `onlineid-retry-full-bridge-queue` | 14 requests at once against a queue of 4: 8 failed before, 0 after |
+| 9 | `dxgi-frame-latency-waitable-object` | the calls of PowerPoint's slide show repeated by a program: 28 failures before, 0 after |
+| 10 | `winex11-office-shadows-below-full-screen` | windows like Office's in xfwm4, with pictures of the screen before and after |
+| 11 | `dwrite-smooth-text` | `dwrite:font`, `layout` and `analyzer`: about 373,000 checks, same results as before |
+| 12 | `d2d1-antialiasing` | `d2d1:d2d1`: 17,153 checks, same results as before; a scene with text, shapes and curves compared by eye |
+| 13 | `win32u-smooth-text-option` | menu text compared by eye |
 
-The tests ran on x86-64. On ARM64, the fixes were confirmed in use on the tablet (1–7), except patch 8, which has only been simulated.
+Tests 1–8 ran on x86-64, 9–13 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9 and 10 were confirmed in use; patch 8 has only been simulated.

@@ -17,4 +17,4 @@ jobs:
           apt-get update -qq; apt-get install -y -qq --no-install-recommends git ca-certificates sudo curl unzip mount util-linux >/dev/null
           useradd -m -s /bin/bash tab
       - uses: actions/checkout@v7
-      - run: bash .github/revtest/icons.sh
+      - run: bash .github/revtest/update.sh

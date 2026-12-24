@@ -784,7 +784,7 @@ cmd_office() {
 # The same values are already the DEFAULTS in the fork's APK (docs/02b), but defaults only apply to a new installation;
 # this command is for the official nightly or for those who had already configured the app.
 X11_PREFS_B='showAdditionalKbd=false showIMEWhileExternalConnected=false preferScancodes=true hardwareKbdScancodesWorkaround=false dexMetaKeyCapture=true pauseKeyInterceptingWithEsc=true pointerCapture=true tapToMove=false zoomFollowsCursor=false fullscreen=true'
-X11_PREFS_S='transformCapturedPointer=at'
+X11_PREFS_S='transformCapturedPointer=at touchMode=3'   # touchMode: 1 trackpad, 2 simulated touchscreen, 3 direct touch
 
 cmd_x11_prefs() {
   need_root x11-prefs
@@ -822,7 +822,7 @@ cmd_x11_prefs() {
   chown "$own:$own" "$PF"; chmod 660 "$PF"
   restorecon "$PF" 2>/dev/null
   info "done. Open Termux:X11 and check it in Preferences (docs/02b)."
-  grep -E 'name="(fullscreen|pointerCapture|transformCapturedPointer|preferScancodes)"' "$PF"
+  grep -E 'name="(fullscreen|pointerCapture|transformCapturedPointer|touchMode|preferScancodes)"' "$PF"
 }
 
 stop_x() {

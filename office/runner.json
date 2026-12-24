@@ -1,7 +1,8 @@
 {
- "name": "soda-11.0-39-experimental-e4f733a-aarch64",
- "file": "soda-office365-arm64.zip",
- "url": "https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r1/soda-office365-arm64.zip",
- "sha256": "1ddc36f14d7bd4ee0eb22d76e213a17a5ac3cebd69b510d2c31606f48a57ba71",
- "mb": 232
+ "name": "soda-11.0-39-experimental-dffb6b6-aarch64",
+ "file": "soda-office365-r2-arm64.zip",
+ "url": "https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r2/soda-office365-arm64.zip",
+ "sha256": "32029610c6874e45e07d27842dbebecf4ccf8d924a1174561263f9aec5782887",
+ "mb": 232,
+ "previous": ["soda-11.0-39-experimental-e4f733a-aarch64"]
 }
