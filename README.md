@@ -58,7 +58,8 @@ git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux &&
 cd Office365_on_ARM64_Termux
 ```
 
-The first line selects Termux's main mirror. Without it, `pkg` draws one at random, and some refuse the connection (`429 Too Many Requests`).
+The first line selects Termux's main mirror: otherwise `pkg` draws one at random, and some refuse the connection (`429 Too Many Requests`). The second updates
+everything: on a fresh Termux, a new `git` does not open with the old libraries (`CANNOT LINK EXECUTABLE`).
 
 ```sh
 # 2. Ubuntu → XFCE → apps → Office dependencies; asks a few questions on the way, including the Ubuntu user's password

@@ -3,6 +3,7 @@
 | Symptom | Cause / what to do |
 |---|---|
 | `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. Run the first block of the [quick start](../README.md#everything-in-one-command), which selects the main mirror, or choose one with `termux-change-repo` |
+| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. Run the first block of the [quick start](../README.md#everything-in-one-command) (or `pkg upgrade`) |
 | `su: not found` / `su -c id` does not show uid 0 | No root: redo [step 0](01-temporary-root-dfroot.md) (it disappears on every reboot) and authorize Termux in KernelSU |
 | `ERRO: precisa ser root` ("must be root") | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
 | `ln: cannot create symbolic link … dev/fd/fd` | It was from the 2nd run; fixed with `ln -sfn` in the current script |
