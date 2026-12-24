@@ -5,10 +5,10 @@
 | `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. Run the first block of the [quick start](../README.md#everything-in-one-command), which selects the main mirror, or choose one with `termux-change-repo` |
 | `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. Run the first block of the [quick start](../README.md#everything-in-one-command) (or `pkg upgrade`) |
 | `su: not found` / `su -c id` does not show uid 0 | No root: redo [step 0](01-temporary-root-dfroot.md) (it disappears on every reboot) and authorize Termux in KernelSU |
-| `ERRO: precisa ser root` ("must be root") | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
+| `ERROR: must be root` | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
 | `ln: cannot create symbolic link … dev/fd/fd` | It was from the 2nd run; fixed with `ln -sfn` in the current script |
 | `sudo` prints "Killed" | Samsung DEFEX kills *setuid*. Use the bridge's `sudo` (desktop open) or `start run <cmd>` |
-| `sudo: ponte indisponivel` or `sudo: a ponte nao esta ativa` (bridge not available / not active) | The bridge only exists with the desktop open through `start`. Outside it: `start run <cmd>` |
+| `sudo: bridge not available` or `sudo: the bridge is not active` | The bridge only exists with the desktop open through `start`. Outside it: `start run <cmd>` |
 | X server does not start | See `/data/local/ubuntu/x11.log`; the script tries `setenforce 0` if SELinux is *Enforcing* |
 | White screen on the desktop | xfwm4 compositor (off by default; do not create `~/.comp`) |
 | Empty screen on the 2nd desktop launch | The script cleans `~/.ICEauthority` and `~/.cache/sessions`; run `start` again |
@@ -18,30 +18,31 @@
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
-| `download falhou` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
+| `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | Lost everything after a reboot | Root and the mounts disappear; the rootfs stays in `/data/local/ubuntu`. Redo root and run `start` |
-| I want to start over | `su -c "sh ~/ubuntu-chroot.sh purge"` (refuses if mounts exist; type SIM) and redo `install` |
+| I want to start over | `su -c "sh ~/ubuntu-chroot.sh purge"` (refuses if mounts exist; type YES) and redo `install` |
 
 ## Office
 
-Start with `office365 ver`. Logs: `~/.cache/office365` (`instalacao.log`, `menu-*.log`, `ponte.log`, `fontes.log`). Do not publish them without looking: file
+Start with `office365 status`. Logs: `~/.cache/office365` (`install.log`, `menu-*.log`, `bridge.log`, `fonts.log`). Do not publish them without looking: file
 names can appear.
 
 | Symptom | Cause / what to do |
 |---|---|
-| `faltam pacotes` ("packages missing") | in Termux: `su -c "sh ~/ubuntu-chroot.sh office"` |
-| Office installer stops | run `office365 instalar` again. `30117-47` = `offreg.dll`, `30088-45` = `msxml6` (see `instalacao.log`) |
-| `nao consegui baixar o instalador` | download the Office Deployment Tool in Chrome and run `office365 instalar --odt ~/Downloads/officedeploymenttool_….exe` |
-| Warning triangle on the account | close the apps, `office365 conta`, open Word again |
-| Sign-in finishes in Chrome but nothing happens | Chrome must be allowed to open the `xdg-open` link; check `xdg-mime query default x-scheme-handler/ms-appx-web` → `office365-retorno-login.desktop` |
+| `STOP: missing packages` | in Termux: `su -c "sh ~/ubuntu-chroot.sh office"` |
+| `PermissionError: … .local/share/office365`, or `STOP: these folders do not belong to your user` | the apps menu of an earlier version left `~/.local` owned by root. In a terminal of the desktop: `sudo chown "$USER": ~/.local ~/.local/share ~/.config`, and run the installation again. Current scripts create the folders with the right owner |
+| Office installer stops | run `office365 install` again. `30117-47` = `offreg.dll`, `30088-45` = `msxml6` (see `install.log`) |
+| `STOP: could not download the installer` | download the Office Deployment Tool in Chrome and run `office365 install --odt ~/Downloads/officedeploymenttool_….exe` |
+| Warning triangle on the account | close the apps, `office365 account`, open Word again |
+| Sign-in finishes in Chrome but nothing happens | Chrome must be allowed to open the `xdg-open` link; check `xdg-mime query default x-scheme-handler/ms-appx-web` → `office365-signin-callback.desktop` |
 | "This account does not have Office" | the account has no Microsoft 365 subscription, or the app was not opened through the launcher |
-| "OneDrive – Personal" missing, or folders inaccessible | an unmodified Soda is in use: `office365 ver` must show the runner of [09](09-soda.md) |
-| Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 parar` |
-| Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/queda-*.log` |
+| "OneDrive – Personal" missing, or folders inaccessible | an unmodified Soda is in use: `office365 status` must show the runner of [09](09-soda.md) |
+| Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 stop` |
+| Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
-| Square instead of a symbol | `office365 ajustar`; for other fonts, `office365 fontes tudo` |
-| Fonts with a cloud were not downloaded | see `fontes.log`; open Word's font list once, close Word, or run `office365 fontes tudo` ([10](10-install-office.md)) |
-| Text too small or too big | `office365 ajustar --dpi 120` (96, 120, 144, 168 or 192) |
+| Square instead of a symbol | `office365 adjust`; for other fonts, `office365 fonts all` |
+| Fonts with a cloud were not downloaded | see `fonts.log`; open Word's font list once, close Word, or run `office365 fonts all` ([10](10-install-office.md)) |
+| Text too small or too big | `office365 adjust --dpi 120` (96, 120, 144, 168 or 192) |
 | Very slow name lookups, OneDrive takes 10 s | the app was opened without the launcher (`RES_OPTIONS`) |
 

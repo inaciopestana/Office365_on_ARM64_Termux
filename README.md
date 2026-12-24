@@ -62,8 +62,8 @@ The first line selects Termux's main mirror: otherwise `pkg` draws one at random
 everything: on a fresh Termux, a new `git` does not open with the old libraries (`CANNOT LINK EXECUTABLE`).
 
 ```sh
-# 2. Ubuntu → XFCE → apps → Office dependencies; asks a few questions on the way, including the Ubuntu user's password
-sh scripts/termux/instalar-tudo.sh
+# 2. Ubuntu → XFCE → apps → Office dependencies; first asks the user name you want in Ubuntu, later its password and a few other questions
+sh scripts/termux/install-all.sh
 ```
 
 ```sh
@@ -72,21 +72,22 @@ start
 ```
 
 You need about **20 GB free** and a Microsoft 365 subscription of your own. Most of the time goes into downloads (Office alone is about 3 GB). If a stage fails, run the
-same script again: it continues from there. Office in another language: `OFFICE_IDIOMA=en-US sh scripts/termux/instalar-tudo.sh`.
+same script again: it continues from there. Office in another language: `OFFICE_LANG=en-US sh scripts/termux/install-all.sh`.
+The terminal of the desktop shows `your-name@TabS9`.
 
 ### The same, stage by stage
 
 ```sh
 # --- Termux (no root), inside the cloned folder ---
 sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio, unzip
-sh scripts/termux/instalar.sh                # asks which Termux:X11 (official or no-pinch), installs it and
+sh scripts/termux/install.sh                 # asks which Termux:X11 (official or no-pinch), installs it and
                                              # ~/ubuntu-chroot.sh, start and chroot-audio
-sh scripts/termux/info-dispositivo.sh        # check build/kernel
+sh scripts/termux/device-info.sh             # check build/kernel
 sh ~/ubuntu-chroot.sh fetch                  # Ubuntu 26.04 rootfs and KGSL Mesa (for the Mesa used with Office, see mesa/README.md)
 
 # --- with temporary root active and Termux authorized in KernelSU ---
 su -c "sh $HOME/ubuntu-chroot.sh check"
-su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for the 'tab' user's password
+su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for your user name and password
 su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (takes a while); offers the apps menu at the end
 su -c "sh $HOME/ubuntu-chroot.sh apps"               # optional apps menu (default: install all), see docs/04. Office needs Chrome
 su -c "sh $HOME/ubuntu-chroot.sh office"             # dependencies of Office; the rest runs in the desktop (docs/10)
@@ -99,19 +100,19 @@ start run apt update # command as root inside the chroot
 start stop           # unmounts everything (do this before removing the SD card)
 ```
 
-**Already have Ubuntu 26.04 ARM64 with a desktop, on another device?** Part 2 also works alone: `sudo bash office/dependencias.sh`, then
-`python3 office/office365.py instalar` in a terminal of the desktop. Chrome for ARM64 must be installed. Other devices were not tested.
+**Already have Ubuntu 26.04 ARM64 with a desktop, on another device?** Part 2 also works alone: `sudo bash office/dependencies.sh`, then
+`python3 office/office365.py install` in a terminal of the desktop. Chrome for ARM64 must be installed. Other devices were not tested.
 
-> The script file names and their messages are still in Portuguese (`instalar.sh`, `info-dispositivo.sh`, …); the
-> documentation is in English.
+> **Installed with an earlier version?** Until 24 December 2026 the scripts were in Portuguese; file names, commands and options changed. `git pull` and
+> run `sh scripts/termux/install-all.sh` again: finished stages are skipped, nothing is reinstalled, and your settings are kept.
 
-> **Termux:X11 app:** `instalar.sh` asks whether you want the **official nightly** or the author's fork build that
+> **Termux:X11 app:** `install.sh` asks whether you want the **official nightly** or the author's fork build that
 > disables touchpad pinch-zoom (the author uses the fork), grants Termux the permissions it needs and installs the APK —
 > see [docs/02b](docs/02b-termux-x11-no-pinch.md). **Termux:X11 must be configured as shown there** (keyboard, pointer,
 > fullscreen); the fork's `-defaults` APK already starts that way, and `x11-prefs` sets it on any other build.
 
-> **Defaults of the chroot desktop:** keyboard **pt_BR ABNT2** (other layouts selectable: `su -c "sh ~/ubuntu-chroot.sh teclado"`),
-> Chrome interface language **pt-BR** (selectable: `chrome-idioma`), UI language English. See [docs/04](docs/04-desktop-xfce-termux-x11.md)
+> **Defaults of the chroot desktop:** keyboard **pt_BR ABNT2** (other layouts selectable: `su -c "sh ~/ubuntu-chroot.sh keyboard"`),
+> Chrome interface language **pt-BR** (selectable: `chrome-language`), UI language English. See [docs/04](docs/04-desktop-xfce-termux-x11.md)
 > and [docs/07](docs/07-chrome-and-claude.md).
 
 Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
@@ -143,8 +144,8 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar): his original xfconf XML files |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
-| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar-tudo.sh` = everything, `instalar.sh`, `instalar-x11.sh`, `instalar-via-adb.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-sessao-init` (first-session shortcut), `chrome-certo`, `info-gpu.sh` |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 
@@ -163,13 +164,15 @@ animations, 150% scale.
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
   first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested separately.
 
-**Simulated only:** the parts that need the tablet: the one-command installer in Termux (`instalar-tudo.sh`, with stand-ins for `su`, downloads and the chroot), the apps menu, the
-keyboard and language choices, `x11-prefs`, the sound setting written by the script, the sign-in (real keyring, simulated server)
-and the automatic download of Office's cloud fonts (simulated server).
+**From scratch on the author's tablet (2026-12-24, in progress):** with Termux reinstalled, `install-all.sh` went through Ubuntu, XFCE and the apps, and the desktop opened. The Office
+stage then stopped on a folder left with the wrong owner, which is fixed in this version; the rest of that test is not finished yet.
+
+**Simulated only:** the user-name question and the English version of the scripts, the keyboard and language choices, `x11-prefs`, the sound setting written by the script, the sign-in (real
+keyring, simulated server) and the automatic download of Office's cloud fonts (simulated server).
 
 **Never done yet:**
 
-- the complete sequence of this repository on a clean tablet, or by anyone other than the author;
+- the complete sequence of this repository, up to Office, on a clean tablet, or any of it by someone other than the author;
 - **the first sign-in on a clean Office.** On the author's tablet the account and licence keys came from an earlier Office installation; here Office has
   to create them when you click *Sign in*;
 - editing documents with the published Soda package: it joins, in one build, fixes that were confirmed on the tablet one by one;
@@ -185,7 +188,7 @@ If you try it, please open an issue saying what worked.
   third-party list: [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
 - **[Bottles](https://usebottles.com)** ([Soda](https://github.com/bottlesdevs/wine), the identity bridge and the recipe of Office
   dependencies): the base of part 2. It does not have to be installed; the parts used are included, with credit and licence, in
-  [`office/ponte`](office/ponte/README.md).
+  [`office/bridge`](office/bridge/README.md).
 - [Wine](https://www.winehq.org), [Valve's Wine/Proton](https://github.com/ValveSoftware/wine), [FEX-Emu](https://github.com/FEX-Emu/FEX),
   [ttv20/wine4office](https://github.com/ttv20/wine4office), [DejaVu fonts](https://dejavu-fonts.github.io/).
 
@@ -193,6 +196,6 @@ If you try it, please open an issue saying what worked.
 
 This repository is licensed under the **[GNU General Public License v3.0](LICENSE)**, except for the third-party parts below, which keep their own licences:
 
-- `office/ponte/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/dados/simbolos-office-arm64.ttf`:
+- `office/bridge/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/data/office-symbols-arm64.ttf`:
   Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
 - **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription.

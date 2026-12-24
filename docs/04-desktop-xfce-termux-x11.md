@@ -32,12 +32,12 @@ To leave: log out of XFCE, or `Ctrl+C` in Termux. The mounts stay; `start stop` 
 ## Keyboard layout (default pt_BR ABNT2)
 
 `start-desktop` reads `~/.config/tab-chroot/kbd` (one line: `model layout [variant]`) and applies it with `setxkbmap` now and
-again from the autostart entry `~/.config/autostart/teclado.desktop` (the older `abnt2.desktop` is removed). With no file it
+again from the autostart entry `~/.config/autostart/keyboard.desktop` (older `abnt2.desktop` and `teclado.desktop` are removed). With no file it
 uses `abnt2 br`. Change it with a menu:
 
 ```sh
-su -c "sh ~/ubuntu-chroot.sh teclado"            # interactive menu
-su -c "KB=us-intl sh ~/ubuntu-chroot.sh teclado" # or by name
+su -c "sh ~/ubuntu-chroot.sh keyboard"            # interactive menu
+su -c "KB=us-intl sh ~/ubuntu-chroot.sh keyboard" # or by name
 ```
 Choices: `br` (ABNT2, default), `us`, `us-intl`, `pt`, `es`, `de`, `fr`, `it`, `gb`, or any `"model layout [variant]"` accepted by
 `setxkbmap` (e.g. `"pc105 se"`). The value is validated (letters, digits, `-`, `_` and spaces only). It takes effect the next
@@ -67,7 +67,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `claude` | Claude Desktop for Linux (beta) | official apt repository ([07](07-chrome-and-claude.md)) |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
-them if you do not want that look. The shortcut is applied **once** by an autostart script (`tab-sessao-init`) inside the session
+them if you do not want that look. The shortcut is applied **once** by an autostart script (`tab-session-init`) inside the session
 (it needs the XFCE settings daemon), only if the screenshooter is installed, and it is not re-added if you delete it later.
 Some keyboard-shortcut details of xfce4-settings (whether a custom entry is honoured without the `override` flag) were not
 verified on the device. `glmark2` quick test: `glmark2-es2 --off-screen` or just `glmark2` inside the desktop.

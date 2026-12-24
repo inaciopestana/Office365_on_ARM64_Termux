@@ -19,7 +19,7 @@ Built by the `Build Ubuntu resolute only` workflow of
 [inaciopestana/mesa-for-android-container](https://github.com/inaciopestana/mesa-for-android-container/tree/fix/kgsl-wait-timeout), commit `8a631f8c9`, on 2026-12-21.
 The full explanation, with what was measured, is in [docs/05](../docs/05-gpu-mesa-kgsl.md). Mesa is distributed under the MIT license.
 
-`scripts/termux/instalar-tudo.sh` already uses this build.
+`scripts/termux/install-all.sh` already uses this build.
 
 ## Use it by hand instead of the "newest release" that `fetch` downloads
 

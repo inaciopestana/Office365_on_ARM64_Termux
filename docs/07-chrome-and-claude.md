@@ -1,7 +1,7 @@
 # 07 — Chrome and Claude in the chroot
 
 > **Status.** Chrome 159.0.8154.112 and Claude Desktop 19.39161.4 run on the author's tablet from the same sources that the apps menu
-> uses, with the launchers shown below. The **menu itself** (`ubuntu-chroot.sh apps`) has not been run on the tablet.
+> uses, with the launchers shown below. The **menu itself** (`ubuntu-chroot.sh apps`) ran on the tablet in the installation from scratch of 2026-12-24.
 
 ## Chrome — the one command that works well
 
@@ -14,11 +14,11 @@
 - **Open Chrome only this way.** Opening it through any other route (XFCE's default browser → `exo-open`, `xdg-open`, `Gio`)
   uses a different environment and **breaks the keys stored in the keyring** (see [08](08-keyring.md)).
 - For scripts and programs that need to open a URL outside the desktop terminal, use the utility
-  [`scripts/chroot/chrome-certo`](../scripts/chroot/chrome-certo): it copies the environment of the XFCE panel/session
+  [`scripts/chroot/chrome-launch`](../scripts/chroot/chrome-launch): it copies the environment of the XFCE panel/session
   (`DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`…) and opens Chrome with the exact command above.
   ```sh
-  install -D -m 755 scripts/chroot/chrome-certo ~/.local/bin/chrome-certo
-  chrome-certo https://example.com
+  install -D -m 755 scripts/chroot/chrome-launch ~/.local/bin/chrome-launch
+  chrome-launch https://example.com
   ```
   It only accepts addresses and file paths (nothing starting with `-` becomes a Chrome option).
 
@@ -28,7 +28,7 @@ Chrome and Electron dumped `glXGetMscRateOML` and `XFree86-VidModeExtension` rep
 (and the author suspected battery drain). `start-desktop` now redirects the desktop output to
 `~/.desktop.log`, filtering those two messages ([04](04-desktop-xfce-termux-x11.md)). If something does not open, check that log.
 
-### Install (apps menu, default: all) — **not yet run on the tablet**
+### Install (apps menu, default: all)
 
 `su -c "sh ~/ubuntu-chroot.sh apps"` ([04](04-desktop-xfce-termux-x11.md)) installs Chrome from Google's official arm64 package:
 
@@ -39,10 +39,10 @@ Chrome and Electron dumped `glXGetMscRateOML` and `XFree86-VidModeExtension` rep
 3. writes `~/.local/share/applications/google-chrome.desktop` (it overrides the system one) with **the author's validated command plus
    one addition: `--lang=<code>`**:
    `/usr/bin/google-chrome-stable --no-sandbox --test-type --lang=pt-BR %U` — the new-window and incognito entries get the same flags;
-4. saves the code in `~/.config/tab-chroot/chrome-lang`, and `chrome-certo` adds the same `--lang=` when it opens Chrome.
+4. saves the code in `~/.config/tab-chroot/chrome-lang`, and `chrome-launch` adds the same `--lang=` when it opens Chrome.
 
 **Interface language: default `pt-BR`.** Choose another in the menu, with `CHROME_LANG=en-US` (any code such as `es`, `fr`, `de`, `it`,
-`ru`, `ja`, `zh-CN`, `pt-PT`), or later with `su -c "sh ~/ubuntu-chroot.sh chrome-idioma"`.
+`ru`, `ja`, `zh-CN`, `pt-PT`), or later with `su -c "sh ~/ubuntu-chroot.sh chrome-language"`.
 > `--lang` is Chrome's documented switch for the UI language on Linux, but **its effect on this setup was not tested**; it is the
 > only change to the command the author validated. If you prefer to keep the command byte-for-byte, edit the `Exec=` lines.
 

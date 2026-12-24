@@ -5,16 +5,16 @@ Read this if something breaks or if you want to adapt it. The guide for using it
 ## Opening an app
 
 ```text
-menu / file  →  abrir.sh / arquivo.sh   one app at a time (lock), errors in a window
-             →  iniciar.sh              environment; if an app is already open, opens the new one beside it
-             →  vigia.py                reads the files beforehand, records, reopens after a crash while opening;
+menu / file  →  open.sh / open-file.sh  one app at a time (lock), errors in a window
+             →  begin.sh                environment; if an app is already open, opens the new one beside it
+             →  watchdog.py             reads the files beforehand, records, reopens after a crash while opening;
                                         when the app closes, downloads the cloud fonts once (10, step 4)
-             →  lancar.sh               sign-in bridge, then Wine
+             →  launch.sh               sign-in bridge, then Wine
 ```
 
-All of them are in `~/.local/share/office365/lancador` and read `~/.config/office365/ambiente.sh`. Logs are in `~/.cache/office365`.
+All of them are in `~/.local/share/office365/launcher` and read `~/.config/office365/environment.sh`. Logs are in `~/.cache/office365`.
 
-| Variable set by `iniciar.sh` | Why |
+| Variable set by `begin.sh` | Why |
 |---|---|
 | `IDENTITY_MSA_TICKET=1` | turns on the personal-account part of the bridge |
 | `GALLIUM_THREAD=0`, `WINE_UI_SERIAL=1` | avoid the black window ([05](05-gpu-mesa-kgsl.md)) |
@@ -29,11 +29,11 @@ Bottles, which opens the browser and keeps the account in the keyring. Without t
 
 ```text
 Word → WAM (Wine) → socket → bridge → Chrome → login.live.com
-                                 └→ keyring          └→ ms-appx-web://… → office365-retorno-login → bridge
+                                 └→ keyring          └→ ms-appx-web://… → office365-signin-callback → bridge
 ```
 
 This repository runs the bridge **without Bottles**: two of its files plus three tiny stand-ins. Changes made to it, all
-needed on the tablet ([diff](../office/ponte/identity-office365.diff)):
+needed on the tablet ([diff](../office/bridge/identity-office365.diff)):
 
 | Change | Why |
 |---|---|
@@ -42,7 +42,7 @@ needed on the tablet ([diff](../office/ponte/identity-office365.diff)):
 | vault without backslashes, checked after writing, and a second copy | the account vanished from a password-less vault ([08](08-keyring.md)) |
 | an unreadable entry no longer hides the others | one bad entry signed everybody out |
 | queue of 128 requests instead of 4 | Word sends many at once; the refused ones became a warning triangle |
-| the browser is opened only through `chrome-certo` | another route breaks Chrome's own keys ([07](07-chrome-and-claude.md)) |
+| the browser is opened only through `chrome-launch` | another route breaks Chrome's own keys ([07](07-chrome-and-claude.md)) |
 
 The bridge serves one prefix at a time and identifies the account by the prefix's path (SHA-256): **moving the prefix to another folder means
 signing in again.**
@@ -55,7 +55,7 @@ signing in again.**
 | `mshtml` with Wine Gecko | Office's **Sign in** button shows a web page inside Office |
 | CLSID `{12F0008F-2113-482A-80B3-FD5E91C12313}` → `WXPNSE.DLL` | Office's extension for cloud folders. The installation leaves it unregistered under Wine, and saving to OneDrive was cancelled without a message |
 | 12 `Windows.UI.*` classes → `windows.ui.2108.dll` | the validated `windows.ui` ([09](09-soda.md)) |
-| font *Simbolos Office ARM64*, replacing *Segoe UI Symbol* | the check mark of the AutoSave button (U+E10B) was a square. The font is a subset of DejaVu Sans with that mark drawn by us |
+| font *Office Symbols ARM64*, replacing *Segoe UI Symbol* | the check mark of the AutoSave button (U+E10B) was a square. The font is a subset of DejaVu Sans with that mark drawn by us |
 | `version.dll` for the three apps | guard against a rare crash while opening, below |
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
 | `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening | Office downloads a list of experiments that turned menu animations off from the second opening on |
@@ -67,7 +67,7 @@ stack, came back as zero from a call. It is not specific to the tablet: on clean
 3 times in 9 openings, and no app closed. **Why the value is lost is still unknown** (Wine, FEX and Office's own hooks are all involved). The guard is a
 small DLL of ours that forwards everything to the real one and, when that exact instruction fails and the surrounding bytes are
 the expected ones, puts the right value back. It changes no file of Office. The installer runs a simulation first (200 failures in a
-row) and leaves it off if the simulation fails. Source: [`office/fonte/protecao/`](../office/fonte/protecao/).
+row) and leaves it off if the simulation fails. Source: [`office/source/guard/`](../office/source/guard/).
 
 ## Why version 2108
 

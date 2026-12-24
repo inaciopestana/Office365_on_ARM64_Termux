@@ -48,8 +48,8 @@ also copied in [`office/patches/`](../office/patches/README.md).
 - `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`: **the one Office 2108 was used and validated with** (scrolling, menu
   animations and speed all good).
 
-The installer registers the second one, only inside the Office prefix. To try the new one: `office365 composicao nova`; to go back:
-`office365 composicao 2108`. Whether the new one is better or worse with 2108 has not been measured.
+The installer registers the second one, only inside the Office prefix. To try the new one: `office365 composition new`; to go back:
+`office365 composition 2108`. Whether the new one is better or worse with 2108 has not been measured.
 
 ## Build it yourself
 
@@ -61,7 +61,7 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 ```
 
 Extract the runner from the run's artifact, copy `windows.ui.2108.dll` from the published zip to its `share/office365/` folder, and use it with
-`office365 instalar --runner FOLDER`.
+`office365 install --runner FOLDER`.
 
 The single zip, with its tests and the release, is made by a second command. It works only in the author's fork, because it takes `windows.ui.2108.dll` from the
 build that produced it there:

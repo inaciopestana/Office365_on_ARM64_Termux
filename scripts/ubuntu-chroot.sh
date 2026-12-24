@@ -1,32 +1,32 @@
 #!/system/bin/sh
-# ubuntu-chroot.sh -- chroot Ubuntu 26.04 (resolute) no Galaxy Tab S9 (SM-X710)
-# com acesso a GPU Adreno via /dev/kgsl-3d0 (Mesa Turnip/KGSL).
+# ubuntu-chroot.sh -- Ubuntu 26.04 (resolute) chroot on the Galaxy Tab S9 (SM-X710)
+# with access to the Adreno GPU through /dev/kgsl-3d0 (Mesa Turnip/KGSL).
 #
-# SEGURANCA (pensado para temp root):
-#  - tudo vive em /data/local/ubuntu (diretorio comum em /data; nada de bloco/particao)
-#  - nenhum remount de /, /system, /vendor, /product, /data ...; o unico "remount"
-#    e do bind do proprio rootfs (para liberar suid/sudo)
-#  - /dev do chroot e um tmpfs MINIMO: so null/zero/random/tty/pts + GPU.
-#    NAO existe /dev/block dentro do chroot (nao da pra dar dd/mkfs nas particoes)
-#  - /sys entra somente leitura
-#  - 'purge' se recusa a apagar enquanto houver algo montado no rootfs
-#  - ao reiniciar o tablet tudo desmonta sozinho; o rootfs continua em /data
+# SAFETY (designed for temporary root):
+#  - everything lives in /data/local/ubuntu (an ordinary folder in /data; no block devices or partitions)
+#  - no remount of /, /system, /vendor, /product, /data ...; the only "remount"
+#    is of the bind of the rootfs itself (to allow suid/sudo)
+#  - the chroot's /dev is a MINIMAL tmpfs: only null/zero/random/tty/pts + GPU.
+#    There is NO /dev/block inside the chroot (nobody can dd/mkfs the partitions)
+#  - /sys is mounted read-only
+#  - 'purge' refuses to delete while anything is mounted in the rootfs
+#  - when the tablet reboots everything is unmounted by itself; the rootfs stays in /data
 #
-# USO:
-#   (Termux, SEM root)  sh ~/ubuntu-chroot.sh fetch
+# USAGE:
+#   (Termux, NO root)   sh ~/ubuntu-chroot.sh fetch
 #   (root)              su -c "sh $HOME/ubuntu-chroot.sh check"
-#                       su -c "sh $HOME/ubuntu-chroot.sh install [usuario]"
-#                       su -c "sh $HOME/ubuntu-chroot.sh start [usuario|root]"
-#                       su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  (1x: XFCE no chroot)
+#                       su -c "sh $HOME/ubuntu-chroot.sh install [user]"   (asks for the user name if you do not give one)
+#                       su -c "sh $HOME/ubuntu-chroot.sh start [user|root]"
+#                       su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  (once: XFCE in the chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh desktop"          (Termux:X11 + XFCE + KGSL)
 #                       su -c "sh $HOME/ubuntu-chroot.sh apps"             (menu: glmark2, Chrome, Claude, Thunar, docklike...)
-#                       su -c "sh $HOME/ubuntu-chroot.sh teclado"          (layout do teclado; padrao ABNT2)
-#                       su -c "sh $HOME/ubuntu-chroot.sh chrome-idioma"    (idioma do Chrome; padrao pt-BR)
-#                       su -c "sh $HOME/ubuntu-chroot.sh xfce-config"      (config de XFCE do autor: painel, DPI 150%...)
-#                       su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"        (ajustes recomendados do Termux:X11)
-#                       su -c "sh $HOME/ubuntu-chroot.sh office"           (dependencias do Office 365; o resto roda sozinho no desktop)
-#                       su -c "sh $HOME/ubuntu-chroot.sh run apt update"   (comando como root no chroot)
-#                       su -c "sh $HOME/ubuntu-chroot.sh root"             (shell root no chroot)
+#                       su -c "sh $HOME/ubuntu-chroot.sh keyboard"         (keyboard layout; default ABNT2)
+#                       su -c "sh $HOME/ubuntu-chroot.sh chrome-language"  (Chrome's language; default pt-BR)
+#                       su -c "sh $HOME/ubuntu-chroot.sh xfce-config"      (the author's XFCE settings: panel, 150% DPI...)
+#                       su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"        (recommended Termux:X11 settings)
+#                       su -c "sh $HOME/ubuntu-chroot.sh office"           (Office 365 dependencies; the rest runs by itself in the desktop)
+#                       su -c "sh $HOME/ubuntu-chroot.sh run apt update"   (command as root in the chroot)
+#                       su -c "sh $HOME/ubuntu-chroot.sh root"             (root shell in the chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh stop"
 #                       su -c "sh $HOME/ubuntu-chroot.sh status"
 #                       su -c "sh $HOME/ubuntu-chroot.sh perf on|off|status"  (governor performance)
@@ -37,17 +37,18 @@ set -u
 TERMUX=/data/data/com.termux/files
 TBIN=$TERMUX/usr/bin
 DL=$TERMUX/home/ubuntu-dl
-FILES=$TERMUX/home/tab-chroot-files   # apps/teclado/config do XFCE (copiados pelo instalar.sh)
+FILES=$TERMUX/home/tab-chroot-files   # apps/keyboard/XFCE settings (copied by install.sh)
 
 ROOT_DIR=/data/local/ubuntu
 R=$ROOT_DIR/rootfs
 BR=$R/run/rootbridge
-DEFAULT_USER=tab
+TAB_NAME=${TAB_NAME:-TabS9}   # name shown in the terminal: user@TabS9
+case $TAB_NAME in *[!A-Za-z0-9-]*) TAB_NAME=TabS9 ;; esac
 
-# opcoes por variavel de ambiente (use: su -c "BIND_SDCARD=0 sh ... start")
-# BIND_SDCARD: armazenamento interno do Android em /mnt/sdcard (1 = ligado, padrao; 0 = desliga)
-# BIND_EXTSD:  cartao SD / USB (volumes removiveis) em /mnt/ext/<UUID>, se presentes (1 = padrao; 0 = desliga)
-# SDCARD_SRC:  forca a origem do interno (ex.: /data/media/0) se a deteccao automatica nao servir
+# options as environment variables (use: su -c "BIND_SDCARD=0 sh ... start")
+# BIND_SDCARD: Android's internal storage in /mnt/sdcard (1 = on, default; 0 = off)
+# BIND_EXTSD:  SD card / USB (removable volumes) in /mnt/ext/<UUID>, if present (1 = default; 0 = off)
+# SDCARD_SRC:  forces the source of the internal storage (e.g. /data/media/0) if the automatic detection does not work
 BIND_SDCARD=${BIND_SDCARD:-1}
 BIND_EXTSD=${BIND_EXTSD:-1}
 SDCARD_SRC=${SDCARD_SRC:-}
@@ -58,26 +59,26 @@ PATH=/system/bin:/system/xbin:$TBIN:$PATH
 BB=$TBIN/busybox
 [ -x "$BB" ] || BB=/system/bin/toybox
 
-die()  { echo "ERRO: $*" >&2; exit 1; }
+die()  { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
 
-need_root() { [ "$(id -u)" = 0 ] || die "precisa ser root. Rode: su -c \"sh $0 $*\""; }
+need_root() { [ "$(id -u)" = 0 ] || die "must be root. Run: su -c \"sh $0 $*\""; }
 
 guard_path() {
   case "$R" in
     /data/local/*) ;;
-    *) die "rootfs fora de /data/local: $R" ;;
+    *) die "rootfs outside /data/local: $R" ;;
   esac
-  [ -n "$R" ] && [ "$R" != "/" ] || die "caminho do rootfs invalido"
+  [ -n "$R" ] && [ "$R" != "/" ] || die "invalid rootfs path"
 }
 
 is_mnt() { grep -q " $1 " /proc/mounts; }
 
-# ---------------------------------------------------------------- fetch (sem root)
+# ---------------------------------------------------------------- fetch (no root)
 cmd_fetch() {
-  [ "$(id -u)" != 0 ] || info "aviso: o fetch deve rodar no Termux normal (sem su)"
-  command -v curl >/dev/null 2>&1 || die "instale: pkg install curl"
-  mkdir -p "$DL" || die "nao consegui criar $DL"
+  [ "$(id -u)" != 0 ] || info "warning: fetch should run in plain Termux (without su)"
+  command -v curl >/dev/null 2>&1 || die "please install: pkg install curl"
+  mkdir -p "$DL" || die "could not create $DL"
 
   # --- rootfs Ubuntu 26.04 arm64 (ubuntu-base)
   base="" f=""
@@ -87,50 +88,50 @@ cmd_fetch() {
     if [ -n "$f" ]; then base=$u; break; fi
   done
   if [ -z "$f" ]; then
-    info "release 26.04 nao listada; usando build diaria do resolute"
+    info "release 26.04 is not listed; using the daily build of resolute"
     base=https://cdimage.ubuntu.com/ubuntu-base/resolute/daily/current
     f=resolute-base-arm64.tar.gz
   fi
-  info "baixando $f"
-  curl -fL --retry 3 -o "$DL/rootfs.tar.gz.part" "$base/$f" || die "download do rootfs falhou"
+  info "downloading $f"
+  curl -fL --retry 3 -o "$DL/rootfs.tar.gz.part" "$base/$f" || die "rootfs download failed"
   want=$(curl -fsSL "$base/SHA256SUMS" | grep -F "$f" | head -n1 | cut -d' ' -f1)
   got=$(sha256sum "$DL/rootfs.tar.gz.part" | cut -d' ' -f1)
-  [ -n "$want" ] || die "nao consegui obter o SHA256 oficial de $f"
-  [ "$want" = "$got" ] || die "SHA256 do rootfs NAO confere (esperado $want, obtido $got)"
+  [ -n "$want" ] || die "could not get the official SHA256 of $f"
+  [ "$want" = "$got" ] || die "the SHA256 of the rootfs does NOT match (expected $want, got $got)"
   mv "$DL/rootfs.tar.gz.part" "$DL/rootfs.tar.gz"
-  info "rootfs ok (sha256 verificado)"
+  info "rootfs ok (sha256 verified)"
 
-  # --- Mesa com Turnip/KGSL para containers (build ubuntu_resolute_arm64)
-  # MESA_TARBALL=/caminho/mesa-...tar.gz usa um tarball local (ex.: o do repositorio, pasta mesa/) em vez de baixar o mais novo;
-  # MESA_SHA256=<hash> (opcional) confere o hash desse arquivo.
+  # --- Mesa with Turnip/KGSL for containers (ubuntu_resolute_arm64 build)
+  # MESA_TARBALL=/path/mesa-...tar.gz uses a local tarball (e.g. the one of the repository, folder mesa/) instead of downloading the newest;
+  # MESA_SHA256=<hash> (optional) checks the hash of that file.
   if [ -n "${MESA_TARBALL:-}" ]; then
-    [ -f "$MESA_TARBALL" ] || die "MESA_TARBALL nao existe: $MESA_TARBALL"
+    [ -f "$MESA_TARBALL" ] || die "MESA_TARBALL does not exist: $MESA_TARBALL"
     mgot=$(sha256sum "$MESA_TARBALL" | cut -d' ' -f1)
     if [ -n "${MESA_SHA256:-}" ] && [ "$MESA_SHA256" != "$mgot" ]; then
-      die "SHA256 do MESA_TARBALL NAO confere (esperado $MESA_SHA256, obtido $mgot)"
+      die "the SHA256 of MESA_TARBALL does NOT match (expected $MESA_SHA256, got $mgot)"
     fi
-    cp "$MESA_TARBALL" "$DL/mesa.tar.gz" || die "nao consegui copiar o tarball do mesa"
-    info "mesa local em uso (sha256 $mgot)"
-    info "pronto. Proximo passo (root): su -c \"sh $0 install\""
+    cp "$MESA_TARBALL" "$DL/mesa.tar.gz" || die "could not copy the Mesa tarball"
+    info "using the local Mesa (sha256 $mgot)"
+    info "done. Next step (root): su -c \"sh $0 install\""
     return 0
   fi
   api='https://api.github.com/repos/lfdevs/mesa-for-android-container/releases?per_page=30'
   blk=$(curl -fsSL "$api" | grep -m1 -B6 'browser_download_url.*mesa-for-android-container_[^"]*ubuntu_resolute_arm64\.tar\.gz')
   murl=$(echo "$blk" | grep -o 'https://[^"]*ubuntu_resolute_arm64\.tar\.gz' | head -n1)
   mdig=$(echo "$blk" | grep '"digest"' | grep -o '[0-9a-f]\{64\}' | head -n1)
-  [ -n "$murl" ] || die "nao achei o pacote ubuntu_resolute_arm64 do mesa-for-android-container"
-  info "baixando $(basename "$murl")"
-  curl -fL --retry 3 -o "$DL/mesa.tar.gz.part" "$murl" || die "download do mesa falhou"
+  [ -n "$murl" ] || die "could not find the ubuntu_resolute_arm64 package of mesa-for-android-container"
+  info "downloading $(basename "$murl")"
+  curl -fL --retry 3 -o "$DL/mesa.tar.gz.part" "$murl" || die "Mesa download failed"
   mgot=$(sha256sum "$DL/mesa.tar.gz.part" | cut -d' ' -f1)
   if [ -n "$mdig" ]; then
-    [ "$mdig" = "$mgot" ] || die "SHA256 do mesa NAO confere"
-    info "mesa ok (sha256 verificado)"
+    [ "$mdig" = "$mgot" ] || die "the SHA256 of Mesa does NOT match"
+    info "mesa ok (sha256 verified)"
   else
-    info "aviso: GitHub nao informou digest; sha256 obtido: $mgot"
+    info "warning: GitHub gave no digest; sha256 obtained: $mgot"
   fi
   mv "$DL/mesa.tar.gz.part" "$DL/mesa.tar.gz"
 
-  info "pronto. Proximo passo (root): su -c \"sh $0 install\""
+  info "done. Next step (root): su -c \"sh $0 install\""
 }
 
 # ---------------------------------------------------------------- check
@@ -143,44 +144,44 @@ cmd_check() {
   df -h /data 2>/dev/null | tail -n1
   ls -l /dev/kgsl-3d0 2>&1
   ls -ld /dev/dma_heap /dev/ion 2>&1
-  [ -f "$DL/rootfs.tar.gz" ] && echo "rootfs.tar.gz: ok" || echo "rootfs.tar.gz: falta (rode fetch)"
-  [ -f "$DL/mesa.tar.gz" ]   && echo "mesa.tar.gz:   ok" || echo "mesa.tar.gz:   falta (rode fetch)"
+  [ -f "$DL/rootfs.tar.gz" ] && echo "rootfs.tar.gz: ok" || echo "rootfs.tar.gz: missing (run fetch)"
+  [ -f "$DL/mesa.tar.gz" ]   && echo "mesa.tar.gz:   ok" || echo "mesa.tar.gz:   missing (run fetch)"
 }
 
 # ---------------------------------------------------------------- mount / umount
 do_mount() {
   guard_path
-  # rootfs como mountpoint proprio; /data e nosuid/nodev, entao liberamos suid
-  # SO nesse bind (nao mexe no /data de verdade)
+  # the rootfs is its own mountpoint; /data is nosuid/nodev, so suid is allowed
+  # ONLY in this bind (the real /data is not touched)
   if ! is_mnt "$R"; then
-    $BB mount -o bind "$R" "$R" || die "bind do rootfs falhou"
+    $BB mount -o bind "$R" "$R" || die "bind of the rootfs failed"
     $BB mount -o remount,bind,suid,dev "$R" 2>/dev/null \
-      || info "aviso: nao consegui liberar suid (sudo nao vai funcionar; use 'start root')"
+      || info "warning: could not allow suid (sudo will not work; use 'start root')"
   fi
 
   mkdir -p "$R/proc" "$R/sys" "$R/dev" "$R/tmp" "$R/run" "$R/mnt"
 
   is_mnt "$R/proc" || $BB mount -t proc -o nosuid,nodev,noexec proc "$R/proc" \
-    || die "mount proc falhou"
-  # sysfs somente leitura: leitura basta pro KGSL, e protege o kernel host
+    || die "mounting proc failed"
+  # read-only sysfs: reading is enough for KGSL, and it protects the host kernel
   is_mnt "$R/sys" || $BB mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$R/sys" \
-    || info "aviso: sysfs nao montou"
+    || info "warning: sysfs was not mounted"
 
-  # /dev minimo (tmpfs), sem /dev/block
+  # minimal /dev (tmpfs), without /dev/block
   is_mnt "$R/dev" || $BB mount -t tmpfs -o mode=755,nosuid,size=16m tmpfs "$R/dev" \
-    || die "mount tmpfs em /dev falhou"
+    || die "mounting tmpfs on /dev failed"
 
   for d in null zero full random urandom tty kgsl-3d0 kgsl ion; do
     [ -e "/dev/$d" ] || continue
     [ -e "$R/dev/$d" ] || : > "$R/dev/$d"
     is_mnt "$R/dev/$d" || $BB mount -o bind "/dev/$d" "$R/dev/$d" \
-      || info "aviso: bind de /dev/$d falhou"
+      || info "warning: bind of /dev/$d failed"
   done
   for d in dma_heap; do
     [ -d "/dev/$d" ] || continue
     mkdir -p "$R/dev/$d"
     is_mnt "$R/dev/$d" || $BB mount -o bind "/dev/$d" "$R/dev/$d" \
-      || info "aviso: bind de /dev/$d falhou"
+      || info "warning: bind of /dev/$d failed"
   done
 
   mkdir -p "$R/dev/pts" "$R/dev/shm"
@@ -188,14 +189,14 @@ do_mount() {
     if $BB mount -t devpts -o rw,nosuid,noexec,gid=5,mode=620,ptmxmode=666,newinstance devpts "$R/dev/pts" 2>/dev/null; then
       [ -e "$R/dev/ptmx" ] || ln -s pts/ptmx "$R/dev/ptmx"
     else
-      # fallback: usa o devpts do Android
-      $BB mount -o bind /dev/pts "$R/dev/pts" || info "aviso: pts nao montou"
+      # fallback: uses Android's devpts
+      $BB mount -o bind /dev/pts "$R/dev/pts" || info "warning: pts was not mounted"
       rm -f "$R/dev/ptmx"; : > "$R/dev/ptmx"
       $BB mount -o bind /dev/ptmx "$R/dev/ptmx" || true
     fi
   fi
   is_mnt "$R/dev/shm" || $BB mount -t tmpfs -o mode=1777,nosuid,nodev,size=50% tmpfs "$R/dev/shm"
-  # -n: nao entrar no symlink que ja existe (senao cria dev/fd/fd e falha na 2a execucao)
+  # -n: do not enter the symlink that already exists (otherwise it creates dev/fd/fd and fails on the 2nd run)
   ln -sfn /proc/self/fd   "$R/dev/fd"
   ln -sfn /proc/self/fd/0 "$R/dev/stdin"
   ln -sfn /proc/self/fd/1 "$R/dev/stdout"
@@ -203,24 +204,24 @@ do_mount() {
 
   is_mnt "$R/tmp" || $BB mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$R/tmp"
   is_mnt "$R/run" || $BB mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "$R/run"
-  # dirs de socket do X/ICE: dono root + sticky (evita "Owner of /tmp/.ICE-unix should be set to root")
+  # X/ICE socket folders: owned by root + sticky (avoids "Owner of /tmp/.ICE-unix should be set to root")
   mkdir -p "$R/tmp/.ICE-unix" "$R/tmp/.X11-unix"
   chown 0:0 "$R/tmp/.ICE-unix" "$R/tmp/.X11-unix" 2>/dev/null
   chmod 1777 "$R/tmp/.ICE-unix" "$R/tmp/.X11-unix"
 
-  # opcional (X11_BIND_TERMUX=1): usar o socket de um termux-x11 iniciado no proprio Termux.
-  # O comando 'desktop' NAO usa isso: ele sobe o servidor X ja apontando para o /tmp do chroot.
+  # optional (X11_BIND_TERMUX=1): use the socket of a termux-x11 started in Termux itself.
+  # The 'desktop' command does NOT use this: it starts the X server already pointing to the chroot's /tmp.
   if [ "${X11_BIND_TERMUX:-0}" = 1 ] && [ -d "$TERMUX/usr/tmp/.X11-unix" ]; then
     mkdir -p "$R/tmp/.X11-unix"
     is_mnt "$R/tmp/.X11-unix" || $BB mount -o bind "$TERMUX/usr/tmp/.X11-unix" "$R/tmp/.X11-unix" || true
   fi
 
-  # armazenamento do Android: interno em /mnt/sdcard, cartao SD/USB em /mnt/ext/<UUID>
+  # Android storage: internal in /mnt/sdcard, SD card/USB in /mnt/ext/<UUID>
   bind_storage
 }
 
-# Procura uma origem que realmente liste arquivos: depende do namespace de montagem do su,
-# e uma visao vazia (so o ponto de montagem) nao serve.
+# Looks for a source that really lists files: it depends on the mount namespace of su,
+# and an empty view (just the mount point) is of no use.
 find_sdcard_src() {
   for c in $SDCARD_SRC /storage/emulated/0 /mnt/pass_through/0/emulated/0 /data/media/0; do
     [ -d "$c" ] || continue
@@ -232,19 +233,19 @@ find_sdcard_src() {
 bind_internal() {
   is_mnt "$R/mnt/sdcard" && return 0
   src=$(find_sdcard_src) || {
-    info "aviso: nao achei o armazenamento interno do Android (tentei /storage/emulated/0, /mnt/pass_through/0/emulated/0, /data/media/0); use SDCARD_SRC=/caminho"
+    info "warning: Android's internal storage was not found (tried /storage/emulated/0, /mnt/pass_through/0/emulated/0, /data/media/0); use SDCARD_SRC=/path"
     return 0
   }
   mkdir -p "$R/mnt/sdcard"
-  $BB mount -o bind "$src" "$R/mnt/sdcard" || { info "aviso: bind de $src falhou"; return 0; }
-  # flags so deste bind (nao toca no armazenamento de verdade)
+  $BB mount -o bind "$src" "$R/mnt/sdcard" || { info "warning: bind of $src failed"; return 0; }
+  # flags of this bind only (the real storage is not touched)
   $BB mount -o remount,bind,nosuid,nodev "$R/mnt/sdcard" 2>/dev/null || true
-  info "armazenamento interno: $src -> /mnt/sdcard (atalho: ~/sdcard)"
+  info "internal storage: $src -> /mnt/sdcard (shortcut: ~/sdcard)"
 }
 
-# Volumes removiveis (cartao SD, pendrive OTG) que o Android ja montou: /storage/<UUID> (visao
-# com permissoes do Android) ou /mnt/media_rw/<UUID> (bruta). So monta o que ESTA montado.
-# Cartao inserido depois: rode start/desktop de novo. Antes de tirar o cartao: 'stop'.
+# Removable volumes (SD card, OTG drive) that Android already mounted: /storage/<UUID> (view
+# with Android's permissions) or /mnt/media_rw/<UUID> (raw). Only mounts what IS mounted.
+# Card inserted later: run start/desktop again. Before removing the card: 'stop'.
 bind_external() {
   seen=" "
   for d in /storage/* /mnt/media_rw/*; do
@@ -258,17 +259,17 @@ bind_external() {
       tgt="$R/mnt/ext/$n"
       if ! is_mnt "$tgt"; then
         mkdir -p "$tgt"
-        $BB mount -o bind "$c" "$tgt" || { info "aviso: bind de $c falhou"; break; }
+        $BB mount -o bind "$c" "$tgt" || { info "warning: bind of $c failed"; break; }
         $BB mount -o remount,bind,nosuid,nodev "$tgt" 2>/dev/null || true
-        info "volume removivel: $c -> /mnt/ext/$n (atalho: ~/ext)"
+        info "removable volume: $c -> /mnt/ext/$n (shortcut: ~/ext)"
       fi
       break
     done
   done
 }
 
-# Dentro do chroot: grupos do Android que dao acesso ao armazenamento ao usuario comum
-# (media_rw=1023, sdcard_rw=1015) e os atalhos ~/sdcard e ~/ext. Idempotente; so mexe no rootfs.
+# Inside the chroot: Android groups that give the ordinary user access to the storage
+# (media_rw=1023, sdcard_rw=1015) and the shortcuts ~/sdcard and ~/ext. Idempotent; only touches the rootfs.
 storage_access() {
   sa_user=$(cat "$ROOT_DIR/user" 2>/dev/null)
   [ -n "$sa_user" ] && [ "$sa_user" != root ] || return 0
@@ -313,18 +314,18 @@ do_umount() {
   guard_path
   stop_bridge
   kill_chroot_procs
-  # filhos antes dos pais (ordem reversa)
+  # children before parents (reverse order)
   for m in $(grep -Eo " $R(/[^ ]*)? " /proc/mounts | tr -d ' ' | sort -r); do
     $BB umount "$m" 2>/dev/null || $BB umount -l "$m" 2>/dev/null \
-      || info "aviso: nao consegui desmontar $m"
+      || info "warning: could not unmount $m"
   done
 }
 
 busy() { grep -Eq " $R( |/)" /proc/mounts; }
 
 # ---------------------------------------------------------------- enter
-enter() { # enter <usuario|root> <comando...>
-  eu=$1; shift   # variavel propria: NAO sobrescrever $u do chamador
+enter() { # enter <user|root> <command...>
+  eu=$1; shift   # a variable of its own: do NOT overwrite the caller's $u
   home=/root; [ "$eu" = root ] || home=/home/$eu
   $BB chroot "$R" /usr/bin/env -i \
     HOME="$home" USER="$eu" LOGNAME="$eu" TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 \
@@ -332,18 +333,18 @@ enter() { # enter <usuario|root> <comando...>
     "$@"
 }
 
-# ---------------------------------------------------------------- script que roda DENTRO do chroot
+# ---------------------------------------------------------------- script that runs INSIDE the chroot
 write_inside_script() {
   cat > "$R/root/setup-inside.sh" <<'INSIDE_EOF'
 #!/bin/bash
 set -e
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
-phase=$1; U=${2:-tab}
+phase=$1; U=${2:-}; NAME=${3:-TabS9}
 
 if [ "$phase" = base ]; then
-  # apt sem sandbox: o usuario _apt do Android nao tem rede
+  # apt without its sandbox: the _apt user has no network on Android
   echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/01android
-  # sem init/systemd: nao tentar subir servicos
+  # no init/systemd: do not try to start services
   printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
   chmod +x /usr/sbin/policy-rc.d
 
@@ -357,10 +358,15 @@ if [ "$phase" = base ]; then
   ln -sf /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
   echo America/Sao_Paulo > /etc/timezone
 
-  # grupos do Android (rede e graficos para usuario nao-root)
+  # Android groups (network and graphics for a non-root user)
   getent group aid_inet     >/dev/null || groupadd -g 3003 aid_inet
   getent group aid_net_raw  >/dev/null || groupadd -g 3004 aid_net_raw
   getent group aid_graphics >/dev/null || groupadd -g 1003 aid_graphics
+
+  # the terminal shows user@TabS9 (the real host name is Android's, "localhost")
+  for f in /etc/skel/.bashrc /etc/bash.bashrc /root/.bashrc; do
+    [ ! -f "$f" ] || sed -i "/PS1=/s/\\\\h/$NAME/g" "$f"
+  done
 
   if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu 2>/dev/null || true; fi
   if ! id "$U" >/dev/null 2>&1; then
@@ -370,7 +376,7 @@ if [ "$phase" = base ]; then
     done
     useradd -m -s /bin/bash -G "${G#,}" "$U"
   fi
-  echo "Defina a senha do usuario '$U':"
+  echo "Set the password of the user '$U':"
   until passwd "$U"; do :; done
 fi
 
@@ -383,7 +389,7 @@ fi
 
 if [ "$phase" = gpu-post ]; then
   ldconfig
-  # impede o apt de sobrescrever o Mesa com KGSL
+  # keeps apt from overwriting the Mesa with KGSL
   apt-mark hold libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers
 fi
 INSIDE_EOF
@@ -391,31 +397,49 @@ INSIDE_EOF
 }
 
 # ---------------------------------------------------------------- install
+valid_user() { # valid_user <name>: a new, ordinary Linux user name
+  case $1 in
+    ''|[!a-z_]*|*[!a-z0-9_-]*) return 1 ;;
+    root|daemon|bin|sys|sync|games|man|lp|mail|news|uucp|proxy|www-data|backup|list|irc|nobody|_apt|ubuntu|messagebus|polkitd|systemd*|sudo|video|audio|render|users|staff|input|plugdev|tty|disk|shadow|utmp|crontab|nogroup|aid_*) return 1 ;;
+  esac
+  [ "${#1}" -le 32 ]
+}
+
+ask_user() { # leaves the chosen name in $U
+  U=${1:-${UBUNTU_USER:-}}
+  while ! valid_user "$U"; do
+    [ -z "$U" ] || echo "'$U' cannot be used: lowercase letters, digits, _ or -, starting with a letter, and not a system name." >&2
+    [ -t 0 ] || die "give the user name: su -c \"sh $0 install NAME\""
+    printf 'Choose your user name for Ubuntu (lowercase, e.g. maria): '
+    read -r U || die "no user name"
+  done
+}
+
 cmd_install() {
   need_root install
   guard_path
-  U=${1:-$DEFAULT_USER}
-  [ -f "$DL/rootfs.tar.gz" ] || die "falta $DL/rootfs.tar.gz (rode: sh $0 fetch, no Termux sem root)"
-  [ -f "$DL/mesa.tar.gz" ]   || die "falta $DL/mesa.tar.gz (rode: sh $0 fetch)"
-  [ ! -e "$R/etc" ] || die "ja existe rootfs em $R (use 'purge' para refazer)"
-  [ -x "$TBIN/tar" ] || die "instale o tar do Termux: pkg install tar"
+  [ -f "$DL/rootfs.tar.gz" ] || die "missing $DL/rootfs.tar.gz (run: sh $0 fetch, in Termux without root)"
+  [ -f "$DL/mesa.tar.gz" ]   || die "missing $DL/mesa.tar.gz (run: sh $0 fetch)"
+  [ ! -e "$R/etc" ] || die "there is already a rootfs in $R (use 'purge' to start over)"
+  [ -x "$TBIN/tar" ] || die "please install Termux's tar: pkg install tar"
 
   avail=$(df -k /data 2>/dev/null | tail -n1 | tr -s ' ' | cut -d' ' -f4)
-  case $avail in ''|*[!0-9]*) ;; *) [ "$avail" -ge 3000000 ] || die "menos de 3 GB livres em /data" ;; esac
+  case $avail in ''|*[!0-9]*) ;; *) [ "$avail" -ge 3000000 ] || die "less than 3 GB free in /data" ;; esac
+  ask_user "${1:-}"
 
-  info "extraindo rootfs em $R"
+  info "extracting the rootfs to $R"
   mkdir -p "$R" && chmod 755 "$ROOT_DIR" "$R"
-  "$TBIN/tar" -xpf "$DL/rootfs.tar.gz" -C "$R" --numeric-owner || die "falha ao extrair o rootfs"
+  "$TBIN/tar" -xpf "$DL/rootfs.tar.gz" -C "$R" --numeric-owner || die "could not extract the rootfs"
 
-  info "configuracao basica"
+  info "basic configuration"
   rm -f "$R/etc/resolv.conf"
   printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$R/etc/resolv.conf"
-  echo ubuntu-tab > "$R/etc/hostname"
-  printf '127.0.0.1 localhost\n127.0.1.1 ubuntu-tab\n::1 localhost ip6-localhost\n' > "$R/etc/hosts"
+  echo "$TAB_NAME" > "$R/etc/hostname"
+  printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost\n' "$TAB_NAME" > "$R/etc/hosts"
   mkdir -p "$R/root" "$R/etc/profile.d"
   echo "$U" > "$ROOT_DIR/user"
 
-  # variaveis do Mesa/KGSL (profile.d para shells de login; /etc/environment para o resto)
+  # Mesa/KGSL variables (profile.d for login shells; /etc/environment for the rest)
   cat > "$R/etc/profile.d/10-kgsl.sh" <<'KGSL_EOF'
 export MESA_LOADER_DRIVER_OVERRIDE=kgsl
 export TU_DEBUG=noconform
@@ -425,30 +449,31 @@ KGSL_EOF
   write_inside_script
   do_mount
 
-  info "instalando pacotes base"
-  enter root /bin/bash /root/setup-inside.sh base "$U" || { do_umount; die "setup base falhou"; }
+  info "installing the base packages"
+  enter root /bin/bash /root/setup-inside.sh base "$U" "$TAB_NAME" || { do_umount; die "base setup failed"; }
 
-  info "instalando Mesa do Ubuntu + sobrepondo o Mesa com KGSL"
-  enter root /bin/bash /root/setup-inside.sh gpu-pre || { do_umount; die "gpu-pre falhou"; }
+  info "installing Ubuntu's Mesa + the Mesa with KGSL on top"
+  enter root /bin/bash /root/setup-inside.sh gpu-pre || { do_umount; die "gpu-pre failed"; }
   "$TBIN/tar" -xzpf "$DL/mesa.tar.gz" -C "$R" --numeric-owner --no-overwrite-dir \
-    || { do_umount; die "falha ao extrair o Mesa KGSL"; }
-  enter root /bin/bash /root/setup-inside.sh gpu-post || { do_umount; die "gpu-post falhou"; }
+    || { do_umount; die "could not extract the KGSL Mesa"; }
+  enter root /bin/bash /root/setup-inside.sh gpu-post || { do_umount; die "gpu-post failed"; }
 
   do_umount
-  : > "$ROOT_DIR/instalado"   # marca de fim, usada pelo instalar-tudo.sh
-  info "instalado. Entre com: su -c \"sh $0 start\""
-  info "teste da GPU (dentro do chroot): vulkaninfo --summary | grep -i -E 'deviceName|driverName'"
+  : > "$ROOT_DIR/name.done"
+  : > "$ROOT_DIR/installed"   # end mark, used by install-all.sh
+  info "installed. Enter with: su -c \"sh $0 start\""
+  info "GPU test (inside the chroot): vulkaninfo --summary | grep -i -E 'deviceName|driverName'"
 }
 
 # ---------------------------------------------------------------- start / stop / status / purge
 cmd_start() {
   need_root start
   guard_path
-  [ -e "$R/etc/os-release" ] || die "rootfs nao instalado (rode install)"
+  [ -e "$R/etc/os-release" ] || die "rootfs not installed (run install)"
   u=${1:-}
   if [ -z "$u" ]; then u=$(cat "$ROOT_DIR/user" 2>/dev/null || echo root); fi
   do_mount
-  info "dentro do chroot como '$u' (exit para sair; 'stop' desmonta tudo)"
+  info "inside the chroot as '$u' (exit to leave; 'stop' unmounts everything)"
   if [ "$u" = root ]; then
     enter root /bin/bash -l
   else
@@ -470,18 +495,18 @@ DESKTOP_EOF
   chmod 755 "$R/root/setup-desktop.sh"
 }
 
-# reescrito a CADA 'desktop', entao mudancas aqui valem sem reinstalar nada
+# rewritten on EVERY 'desktop', so changes here take effect without reinstalling anything
 write_start_desktop() {
   mkdir -p "$R/usr/local/bin"
   cat > "$R/usr/local/bin/start-desktop" <<'SD_EOF'
 #!/bin/bash
-# roda como o usuario do chroot; chamado pelo 'desktop' do ubuntu-chroot.sh
-# opcoes (crie o arquivo vazio na home do usuario):
-#   ~/.nogpu  -> renderizacao por software (llvmpipe), sem KGSL
-#   ~/.comp   -> liga o compositor do xfwm4 (por padrao fica DESLIGADO: com Zink/Turnip
-#                no Termux:X11 ele costuma deixar a tela branca; os apps seguem usando KGSL)
+# runs as the chroot user; called by the 'desktop' command of ubuntu-chroot.sh
+# options (create the empty file in the user's home):
+#   ~/.nogpu  -> software rendering (llvmpipe), without KGSL
+#   ~/.comp   -> turns on the xfwm4 compositor (OFF by default: with Zink/Turnip
+#                on Termux:X11 it tends to leave the screen white; the apps still use KGSL)
 export DISPLAY=:0
-# interface em ingles (o locale en_US.UTF-8 e gerado no install)
+# interface in English (the en_US.UTF-8 locale is generated by install)
 unset LC_ALL
 export LANG=en_US.UTF-8 LANGUAGE=en_US:en
 export XDG_RUNTIME_DIR=/tmp/runtime-$(id -u)
@@ -493,10 +518,10 @@ if [ -f "$HOME/.nogpu" ]; then
   export LIBGL_ALWAYS_SOFTWARE=1
 else
   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TU_DEBUG=noconform
-  # Vulkan: esconde o llvmpipe (CPU) para o Wine/DXVK usarem o Turnip (Adreno) e nao a CPU
+  # Vulkan: hides llvmpipe (CPU) so that Wine/DXVK use Turnip (Adreno) and not the CPU
   [ -e /dev/kgsl-3d0 ] && export VK_LOADER_DRIVERS_DISABLE='*lvp*'
 fi
-# estado velho de sessao/ICE pode deixar a 2a execucao com tela vazia
+# stale session/ICE state can leave the 2nd run with an empty screen
 rm -f "$HOME/.ICEauthority"
 rm -rf "$HOME/.cache/sessions"
 if [ ! -f "$HOME/.comp" ]; then
@@ -515,8 +540,8 @@ XML_EOF
     dbus-run-session -- xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false >/dev/null 2>&1 || true
   fi
 fi
-# tema escuro (Adwaita-dark) como padrao, aplicado 1x; depois voce muda como quiser.
-# Para reaplicar: rm ~/.config/.dark-applied
+# dark theme (Adwaita-dark) as the default, applied once; change it later as you like.
+# To apply it again: rm ~/.config/.dark-applied
 if [ ! -f "$HOME/.config/.dark-applied" ]; then
   mkdir -p "$HOME/.config/gtk-3.0"
   cat > "$HOME/.config/gtk-3.0/settings.ini" <<'GTK_EOF'
@@ -529,8 +554,8 @@ GTK_EOF
     touch "$HOME/.config/.dark-applied"
   fi
 fi
-# teclado: padrao ABNT2 (br). Para trocar: su -c "sh ubuntu-chroot.sh teclado" (grava ~/.config/tab-chroot/kbd = "modelo layout [variante]").
-# aplica agora e de novo no autostart da sessao (depois do xfsettingsd)
+# keyboard: ABNT2 (br) by default. To change it: su -c "sh ubuntu-chroot.sh keyboard" (writes ~/.config/tab-chroot/kbd = "model layout [variant]").
+# applied now and again by the session's autostart (after xfsettingsd)
 KBD="abnt2 br"
 if [ -r "$HOME/.config/tab-chroot/kbd" ]; then
   K=$(head -n1 "$HOME/.config/tab-chroot/kbd")
@@ -540,86 +565,94 @@ set -- $KBD
 SETXKB="setxkbmap -model $1 -layout $2${3:+ -variant $3}"
 $SETXKB >/dev/null 2>&1
 mkdir -p "$HOME/.config/autostart"
-rm -f "$HOME/.config/autostart/abnt2.desktop"     # nome antigo (versoes anteriores deste script)
-cat > "$HOME/.config/autostart/teclado.desktop" <<ABNT_EOF
+rm -f "$HOME/.config/autostart/abnt2.desktop" "$HOME/.config/autostart/teclado.desktop"   # names used by older versions
+cat > "$HOME/.config/autostart/keyboard.desktop" <<ABNT_EOF
 [Desktop Entry]
 Type=Application
 Name=Keyboard layout
 Exec=$SETXKB
 X-GNOME-Autostart-enabled=true
 ABNT_EOF
-# o Chrome/Electron enchem o terminal do Termux com avisos inofensivos de EGL/Xlib: filtra e guarda o resto em ~/.desktop.log
+# Chrome/Electron fill Termux's terminal with harmless EGL/Xlib warnings: filter them and keep the rest in ~/.desktop.log
 exec > >(grep --line-buffered -v -e glXGetMscRateOML -e XFree86-VidModeExtension > "$HOME/.desktop.log") 2>&1
 exec dbus-launch --exit-with-session startxfce4
 SD_EOF
   chmod 755 "$R/usr/local/bin/start-desktop"
 }
 
-# som: os programas do chroot falam com o PulseAudio do Termux (chroot-audio) em 127.0.0.1.
-# Se ja houver um default-server escolhido em /etc/pulse, nao mexe.
+# sound: programs in the chroot talk to Termux's PulseAudio (chroot-audio) at 127.0.0.1.
+# If a default-server was already chosen in /etc/pulse, it is left alone.
 audio_client() {
   enter root /bin/bash -c '
 [ -d /etc/pulse ] || exit 0
 grep -qsE "^[[:space:]]*default-server" /etc/pulse/client.conf /etc/pulse/client.conf.d/*.conf && exit 0
 mkdir -p /etc/pulse/client.conf.d && echo "default-server = 127.0.0.1" > /etc/pulse/client.conf.d/10-termux.conf' \
-    || info "aviso: nao consegui configurar o som do chroot (docs/06)"
+    || info "warning: could not configure the sound of the chroot (docs/06)"
+}
+
+# installations made before this existed: user@TabS9 in the terminal, once
+terminal_name() { # terminal_name <user>
+  [ ! -e "$ROOT_DIR/name.done" ] || return 0
+  enter root /bin/bash -c 'for f in /etc/skel/.bashrc /etc/bash.bashrc /root/.bashrc "/home/$1/.bashrc"; do
+  [ ! -f "$f" ] || sed -i "/PS1=/s/\\\\h/$2/g" "$f"
+done' _ "$1" "$TAB_NAME" && : > "$ROOT_DIR/name.done"
 }
 
 cmd_desktop_install() {
   need_root desktop-install
   guard_path
-  [ -e "$R/etc/os-release" ] || die "rootfs nao instalado (rode install)"
+  [ -e "$R/etc/os-release" ] || die "rootfs not installed (run install)"
   write_desktop_script
   write_start_desktop
   do_mount
-  info "instalando XFCE (pode demorar)"
-  enter root /bin/bash /root/setup-desktop.sh || { do_umount; die "instalacao do XFCE falhou"; }
+  info "installing XFCE (this may take a while)"
+  enter root /bin/bash /root/setup-desktop.sh || { do_umount; die "XFCE installation failed"; }
   audio_client
   do_umount
-  info "XFCE instalado."
-  # apps basicos/opcionais (menu; padrao = todos). Pode ser feito depois: su -c "sh $0 apps"
+  info "XFCE installed."
+  # basic/optional apps (menu; default = all). Can be done later: su -c "sh $0 apps"
   if [ -t 0 ] && [ -f "$FILES/chroot/tab-apps" ]; then
-    printf 'Instalar agora os apps basicos/opcionais (Chrome, Claude, Thunar, glmark2...)? [S/n] '
+    printf 'Install the basic/optional apps now (Chrome, Claude, Thunar, glmark2...)? [Y/n] '
     read -r r || r=n
-    case "$r" in n|N) info "ok; depois rode: su -c \"sh $0 apps\"" ;; *) cmd_apps ;; esac
+    case "$r" in n|N) info "ok; to do it later: su -c \"sh $0 apps\"" ;; *) cmd_apps ;; esac
   else
-    info "apps opcionais: su -c \"sh $0 apps\""
+    info "optional apps: su -c \"sh $0 apps\""
   fi
-  info "pronto. Agora: su -c \"sh $0 desktop\""
+  info "done. Now: su -c \"sh $0 desktop\""
 }
 
-# ---------------------------------------------------------------- apps, teclado, idioma, config do XFCE
-# Os arquivos vem do repositorio (scripts/chroot e config/xfce), copiados pelo instalar.sh para
-# ~/tab-chroot-files. Aqui eles sao colocados no rootfs e executados la dentro.
+# ---------------------------------------------------------------- apps, keyboard, language, XFCE settings
+# The files come from the repository (scripts/chroot and config/xfce), copied by install.sh to
+# ~/tab-chroot-files. Here they are placed in the rootfs and run in there.
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-sessao-init chroot/chrome-certo; do
-    [ -f "$FILES/$f" ] || { echo "ERRO: falta $FILES/$f (rode sh scripts/termux/instalar.sh a partir do repositorio)" >&2; return 1; }
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch; do
+    [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
-  [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERRO: falta $FILES/xfce (rode instalar.sh)" >&2; return 1; }
+  [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
   mkdir -p "$R/usr/local/bin" "$R/usr/local/share/tab-chroot/xfce"
   tr -d '\r' < "$FILES/chroot/tab-apps"        > "$R/usr/local/bin/tab-apps"
-  tr -d '\r' < "$FILES/chroot/tab-sessao-init" > "$R/usr/local/bin/tab-sessao-init"
-  tr -d '\r' < "$FILES/chroot/chrome-certo"    > "$R/usr/local/share/tab-chroot/chrome-certo"
-  chmod 755 "$R/usr/local/bin/tab-apps" "$R/usr/local/bin/tab-sessao-init" "$R/usr/local/share/tab-chroot/chrome-certo"
+  tr -d '\r' < "$FILES/chroot/tab-session-init" > "$R/usr/local/bin/tab-session-init"
+  tr -d '\r' < "$FILES/chroot/chrome-launch"    > "$R/usr/local/share/tab-chroot/chrome-launch"
+  chmod 755 "$R/usr/local/bin/tab-apps" "$R/usr/local/bin/tab-session-init" "$R/usr/local/share/tab-chroot/chrome-launch"
   mkdir -p "$R/usr/local/share/tab-chroot/xfce/autostart"
   cp "$FILES"/xfce/*.xml "$FILES"/xfce/*.rc "$R/usr/local/share/tab-chroot/xfce/"
   cp "$FILES"/xfce/autostart/* "$R/usr/local/share/tab-chroot/xfce/autostart/"
   chmod 644 "$R"/usr/local/share/tab-chroot/xfce/*.xml "$R"/usr/local/share/tab-chroot/xfce/*.rc "$R"/usr/local/share/tab-chroot/xfce/autostart/*
 }
 
-# run_tab <subcomando>: roda /usr/local/bin/tab-apps <subcomando> como root no chroot.
-# Repassa APPS, KB, CHROME_LANG, XFCE_DPI e ASSUME_YES se estiverem definidos (su -c "APPS=chrome sh ... apps").
+# run_tab <subcommand>: runs /usr/local/bin/tab-apps <subcommand> as root in the chroot.
+# Passes on APPS, KB, CHROME_LANG, XFCE_DPI and ASSUME_YES if they are set (su -c "APPS=chrome sh ... apps").
 run_tab() {
   sub=$1
   need_root "$sub"
   guard_path
-  [ -e "$R/etc/os-release" ] || die "rootfs nao instalado (rode install)"
-  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE nao instalado (rode: su -c \"sh $0 desktop-install\")"
+  [ -e "$R/etc/os-release" ] || die "rootfs not installed (run install)"
+  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE not installed (run: su -c \"sh $0 desktop-install\")"
   tab_u=$(cat "$ROOT_DIR/user" 2>/dev/null || echo "")
-  [ -n "$tab_u" ] && [ "$tab_u" != root ] || die "usuario do chroot nao definido (rode install)"
-  install_helpers || die "nao consegui preparar os arquivos do repositorio"
+  [ -n "$tab_u" ] && [ "$tab_u" != root ] || die "the chroot user is not defined (run install)"
+  install_helpers || die "could not prepare the files of the repository"
   do_mount
   set -- "TAB_USER=$tab_u"
   [ -n "${APPS:-}" ]        && set -- "$@" "APPS=$APPS"
@@ -627,73 +660,73 @@ run_tab() {
   [ -n "${CHROME_LANG:-}" ] && set -- "$@" "CHROME_LANG=$CHROME_LANG"
   [ -n "${XFCE_DPI:-}" ]    && set -- "$@" "XFCE_DPI=$XFCE_DPI"
   [ -n "${ASSUME_YES:-}" ]  && set -- "$@" "ASSUME_YES=$ASSUME_YES"
-  # sem desmontar no fim (como 'run'): se o desktop estiver aberto, ele continua funcionando
+  # no unmount at the end (like 'run'): if the desktop is open, it keeps working
   enter root "$@" /bin/bash /usr/local/bin/tab-apps "$sub"
 }
-cmd_apps()          { run_tab apps; }
-cmd_teclado()       { run_tab teclado; }
-cmd_chrome_idioma() { run_tab chrome-idioma; }
-cmd_xfce_config()   { run_tab xfce-config; }
+cmd_apps()            { run_tab apps; }
+cmd_keyboard()        { run_tab keyboard; }
+cmd_chrome_language() { run_tab chrome-language; }
+cmd_xfce_config()     { run_tab xfce-config; }
 
 # ---------------------------------------------------------------- Office 365 (Word, Excel, PowerPoint 2108)
-# Como root: copia a pasta office/ do repositorio para o rootfs, instala as dependencias e deixa um autostart que,
-# ao abrir o desktop, roda 'office365 instalar' num terminal (o login precisa do Chrome e do cofre de senhas da sessao).
-# OFFICE_IDIOMA=en-US muda o idioma do Office (padrao pt-BR). OFFICE_AUTO=0 nao cria o autostart.
+# As root: copies the office/ folder of the repository to the rootfs, installs the dependencies and leaves an autostart that,
+# when the desktop opens, runs 'office365 install' in a terminal (the sign-in needs Chrome and the session's keyring).
+# OFFICE_LANG=en-US changes Office's language (default pt-BR). OFFICE_AUTO=0 does not create the autostart.
 cmd_office() {
   need_root office
   guard_path
-  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE nao instalado (rode: su -c \"sh $0 desktop-install\")"
+  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE not installed (run: su -c \"sh $0 desktop-install\")"
   of_u=$(cat "$ROOT_DIR/user" 2>/dev/null || echo "")
-  [ -n "$of_u" ] && [ "$of_u" != root ] || die "usuario do chroot nao definido (rode install)"
-  [ -f "$FILES/office/office365.py" ] || die "falta $FILES/office (rode sh scripts/termux/instalar.sh a partir do repositorio)"
-  of_i=${OFFICE_IDIOMA:-pt-BR}
-  case $of_i in [a-z][a-z]-[A-Z][A-Z]|[a-z][a-z][a-z]-[A-Z][A-Z]) ;; *) die "OFFICE_IDIOMA invalido: $of_i (ex.: pt-BR, en-US)" ;; esac
-  of_livre=$(df -k "$R" | awk 'END {print $(NF-2)}')
-  # com o Office ja instalado, isto so atualiza os arquivos: nao precisa do espaco
-  [ ! -e "$R/home/$of_u/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE" ] || of_livre=
-  case $of_livre in ''|*[!0-9]*) ;; *) [ "$of_livre" -ge 14000000 ] || die "o Office precisa de uns 14 GB livres em /data" ;; esac
-  install_helpers || die "nao consegui preparar os arquivos do repositorio"
+  [ -n "$of_u" ] && [ "$of_u" != root ] || die "the chroot user is not defined (run install)"
+  [ -f "$FILES/office/office365.py" ] || die "missing $FILES/office (run sh scripts/termux/install.sh from the repository)"
+  of_i=${OFFICE_LANG:-pt-BR}
+  case $of_i in [a-z][a-z]-[A-Z][A-Z]|[a-z][a-z][a-z]-[A-Z][A-Z]) ;; *) die "invalid OFFICE_LANG: $of_i (e.g. pt-BR, en-US)" ;; esac
+  of_free=$(df -k "$R" | awk 'END {print $(NF-2)}')
+  # with Office already installed this only updates the files: the space is not needed
+  [ ! -e "$R/home/$of_u/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE" ] || of_free=
+  case $of_free in ''|*[!0-9]*) ;; *) [ "$of_free" -ge 14000000 ] || die "Office needs about 14 GB free in /data" ;; esac
+  install_helpers || die "could not prepare the files of the repository"
   D=$R/usr/local/share/tab-chroot/office
   [ ! -d "$D" ] || rm -rf "${D:?}"
-  mkdir -p "$D" && cp -r "$FILES/office/." "$D/" || die "nao consegui copiar a pasta office"
+  mkdir -p "$D" && cp -r "$FILES/office/." "$D/" || die "could not copy the office folder"
   chown -R 0:0 "$D"; chmod -R a+rX "$D"
   do_mount
-  info "instalando as dependencias do Office"
-  enter root /bin/bash /usr/local/share/tab-chroot/office/dependencias.sh "$of_i" || die "as dependencias do Office falharam"
+  info "installing the Office dependencies"
+  enter root /bin/bash /usr/local/share/tab-chroot/office/dependencies.sh "$of_i" || die "the Office dependencies failed"
   if [ "${OFFICE_AUTO:-1}" = 1 ]; then
-    enter root /bin/bash /usr/local/share/tab-chroot/office/primeira-vez.sh preparar "$of_u" "$of_i" || die "nao consegui preparar a primeira abertura"
-    info "pronto. Abra o desktop com 'start': a instalacao do Office comeca sozinha num terminal"
+    enter root /bin/bash /usr/local/share/tab-chroot/office/first-run.sh prepare "$of_u" "$of_i" || die "could not prepare the first run"
+    info "done. Open the desktop with 'start': the Office installation begins by itself in a terminal"
   else
-    info "pronto. No terminal do desktop: python3 /usr/local/share/tab-chroot/office/office365.py instalar --idioma $of_i"
+    info "done. In a terminal of the desktop: python3 /usr/local/share/tab-chroot/office/office365.py install --language $of_i"
   fi
 }
 
-# ---------------------------------------------------------------- ajustes do Termux:X11 (qualquer APK)
-# Grava no arquivo de preferencias do app (como root) os valores usados no tablet do autor.
-# Os mesmos valores ja vem como PADRAO no APK do fork (docs/02b), mas padrao so vale em instalacao nova;
-# este comando serve para o nightly oficial ou para quem ja tinha o app configurado.
+# ---------------------------------------------------------------- Termux:X11 settings (any APK)
+# Writes the values used on the author's tablet to the app's preferences file (as root).
+# The same values are already the DEFAULTS in the fork's APK (docs/02b), but defaults only apply to a new installation;
+# this command is for the official nightly or for those who had already configured the app.
 X11_PREFS_B='showAdditionalKbd=false showIMEWhileExternalConnected=false preferScancodes=true hardwareKbdScancodesWorkaround=false dexMetaKeyCapture=true pauseKeyInterceptingWithEsc=true pointerCapture=true tapToMove=false zoomFollowsCursor=false fullscreen=true'
 X11_PREFS_S='transformCapturedPointer=at'
 
 cmd_x11_prefs() {
   need_root x11-prefs
   D=/data/data/com.termux.x11
-  [ -d "$D" ] || die "Termux:X11 nao esta instalado (rode instalar.sh)"
+  [ -d "$D" ] || die "Termux:X11 is not installed (run install.sh)"
   PF=$D/shared_prefs/com.termux.x11_preferences.xml
-  info "isto grava os ajustes recomendados em $PF (backup .bak-<data> ao lado)"
-  info "o app do Termux:X11 sera fechado agora"
+  info "this writes the recommended settings to $PF (backup .bak-<date> beside it)"
+  info "the Termux:X11 app will be closed now"
   am force-stop com.termux.x11 >/dev/null 2>&1
-  own=$(stat -c %u "$D" 2>/dev/null) || die "nao consegui ler o dono de $D"
+  own=$(stat -c %u "$D" 2>/dev/null) || die "could not read the owner of $D"
   mkdir -p "$D/shared_prefs"
   TMPF=$D/shared_prefs/.tab-prefs.$$
   chown "$own:$own" "$D/shared_prefs" 2>/dev/null
   if [ -f "$PF" ]; then
-    cp -p "$PF" "$PF.bak-$(date +%Y%m%d%H%M%S)" || die "backup falhou"
+    cp -p "$PF" "$PF.bak-$(date +%Y%m%d%H%M%S)" || die "backup failed"
     cp "$PF" "$TMPF"
   else
     : > "$TMPF"
   fi
-  # tira as chaves antigas, o fechamento </map> e o <map /> vazio; depois acrescenta as novas
+  # removes the old keys, the closing </map> and the empty <map />; then adds the new ones
   pat=""
   for kv in $X11_PREFS_B $X11_PREFS_S; do pat="$pat -e name=\"${kv%%=*}\""; done
   # shellcheck disable=SC2086
@@ -707,10 +740,10 @@ cmd_x11_prefs() {
     echo "</map>"
   } > "$TMPF"
   rm -f "$TMPF.2"
-  mv "$TMPF" "$PF" || die "nao consegui gravar $PF"
+  mv "$TMPF" "$PF" || die "could not write $PF"
   chown "$own:$own" "$PF"; chmod 660 "$PF"
   restorecon "$PF" 2>/dev/null
-  info "pronto. Abra o Termux:X11 e confira em Preferencias (docs/02b)."
+  info "done. Open Termux:X11 and check it in Preferences (docs/02b)."
   grep -E 'name="(fullscreen|pointerCapture|transformCapturedPointer|preferScancodes)"' "$PF"
 }
 
@@ -721,11 +754,11 @@ stop_x() {
       *com.termux.x11.CmdEntryPoint*) kill "${p#/proc/}" 2>/dev/null ;;
     esac
   done
-  # app do Termux:X11 reiniciado do zero: evita ficar ligado ao servidor X antigo
+  # Termux:X11 app restarted from scratch: keeps it from staying connected to the old X server
   am force-stop com.termux.x11 >/dev/null 2>&1
 }
 
-# mata restos da sessao XFCE anterior (so processos do usuario do desktop)
+# kills leftovers of the previous XFCE session (only processes of the desktop user)
 clean_session() {
   enter root /usr/bin/pkill -u "$u" -f \
     'xfce4-session|xfwm4|xfsettingsd|xfdesktop|xfce4-panel|Thunar|xfconfd|xfce4-notifyd|dbus-daemon|dbus-launch|at-spi|gvfs|xiccd' \
@@ -745,15 +778,15 @@ wait_x_sock() {
   return 1
 }
 
-# servidor X do Termux:X11 rodando como root, com TMPDIR = /tmp do chroot
-# (forma documentada no README do termux-x11 para chroot)
+# Termux:X11's X server running as root, with TMPDIR = the chroot's /tmp
+# (the way documented in the termux-x11 README for chroots)
 start_x() {
   stop_x
   sleep 1
   rm -f "$R/tmp/.X11-unix/X0" "$R/tmp/.X0-lock"
   mkdir -p "$R/tmp/.X11-unix" && chmod 1777 "$R/tmp/.X11-unix"
   cp_path=$(/system/bin/pm path com.termux.x11 2>/dev/null | head -n1 | cut -d: -f2)
-  [ -n "$cp_path" ] || die "app Termux:X11 (com.termux.x11) nao esta instalado"
+  [ -n "$cp_path" ] || die "the Termux:X11 app (com.termux.x11) is not installed"
   (
     unset LD_LIBRARY_PATH
     export CLASSPATH="$cp_path" TMPDIR="$R/tmp" XDG_RUNTIME_DIR="$R/tmp"
@@ -765,41 +798,41 @@ start_x() {
   return 0
 }
 
-# ---- ponte do sudo (so enquanto o 'desktop' esta ativo)
-# O sudo de verdade e morto pelo DEFEX. Entao: o cliente rootbridge-sudo (dentro do chroot) avisa,
-# por um FIFO so do usuario do desktop, um daemon que roda FORA do chroot; o daemon chama
-# rootbridge-run como root DENTRO do chroot (nada de setuid). So o usuario do desktop pode
-# pedir, e o comando roda como root do chroot (nao do Android: sem /dev/block, /sys so leitura).
-# O runner abre o terminal do cliente por /proc/PID/fd/N, entao apt/nano/etc funcionam normal.
-# ATENCAO: no Ubuntu 26.04 /usr/bin/sudo e um symlink ABSOLUTO (-> /etc/alternatives/sudo). Escrever
-# nele do lado de fora (host) seguiria o symlink para o /etc do Android. Por isso o host so escreve em
-# /usr/local/lib (diretorio real) e a troca do /usr/bin/sudo e feita DENTRO do chroot (install_bridge_sudo).
+# ---- sudo bridge (only while 'desktop' is active)
+# The real sudo is killed by DEFEX. So: the rootbridge-sudo client (inside the chroot) notifies,
+# through a FIFO only the desktop user can write to, a daemon that runs OUTSIDE the chroot; the daemon calls
+# rootbridge-run as root INSIDE the chroot (no setuid). Only the desktop user can
+# ask, and the command runs as root of the chroot (not of Android: no /dev/block, /sys read-only).
+# The runner opens the client's terminal through /proc/PID/fd/N, so apt/nano/etc work normally.
+# WARNING: in Ubuntu 26.04 /usr/bin/sudo is an ABSOLUTE symlink (-> /etc/alternatives/sudo). Writing
+# to it from outside (host) would follow the symlink to Android's /etc. That is why the host only writes to
+# /usr/local/lib (a real folder) and /usr/bin/sudo is replaced INSIDE the chroot (install_bridge_sudo).
 write_bridge_files() {
   mkdir -p "$R/usr/local/lib" "$R/usr/local/bin"
-  rm -f "$R/usr/local/lib/rootbridge-run" "$R/usr/local/lib/rootbridge-sudo"   # nunca escrever atraves de symlink
+  rm -f "$R/usr/local/lib/rootbridge-run" "$R/usr/local/lib/rootbridge-sudo"   # never write through a symlink
   cat > "$R/usr/local/lib/rootbridge-run" <<'RB_EOF'
 #!/bin/bash
-# roda como ROOT dentro do chroot; chamado pelo daemon do ubuntu-chroot.sh
+# runs as ROOT inside the chroot; called by the daemon of ubuntu-chroot.sh
 pid=$1; uid=$2
 B=/run/rootbridge; st=$B/st
 case "$pid" in ''|*[!0-9]*) exit 1 ;; esac
 case "$uid" in ''|*[!0-9]*) exit 1 ;; esac
 fin() { echo "$1" > "$st/done.$pid.tmp"; chown "$uid" "$st/done.$pid.tmp"; mv -f "$st/done.$pid.tmp" "$st/done.$pid"; }
 : > "$st/ack.$pid"; chown "$uid" "$st/ack.$pid"
-[ "$(stat -c %u "/proc/$pid" 2>/dev/null)" = "$uid" ] || { echo "runner: /proc/$pid nao pertence ao uid $uid (dono: $(stat -c %u "/proc/$pid" 2>&1))" >&2; fin 126; exit 0; }
+[ "$(stat -c %u "/proc/$pid" 2>/dev/null)" = "$uid" ] || { echo "runner: /proc/$pid does not belong to uid $uid (owner: $(stat -c %u "/proc/$pid" 2>&1))" >&2; fin 126; exit 0; }
 af=/tmp/.sudo-args.$pid
-{ [ -f "$af" ] && [ ! -L "$af" ] && [ "$(stat -c %u "$af")" = "$uid" ]; } || { echo "runner: arquivo de argumentos invalido: $af" >&2; fin 126; exit 0; }
+{ [ -f "$af" ] && [ ! -L "$af" ] && [ "$(stat -c %u "$af")" = "$uid" ]; } || { echo "runner: invalid argument file: $af" >&2; fin 126; exit 0; }
 mapfile -d '' -t rec < "$af"
 cwd=${rec[0]}; term=${rec[1]}; argv=("${rec[@]:2}")
-[ "${#argv[@]}" -gt 0 ] || { echo "runner: comando vazio" >&2; fin 2; exit 0; }
-# cada fd separado; se o cliente tem um socket/arquivo que nao da pra reabrir, cai no /dev/null
-#   (NAO usar "{ exec 2>>x; } 2>/dev/null": o bash desfaz o exec ao sair do grupo e o stderr voltava pro log)
+[ "${#argv[@]}" -gt 0 ] || { echo "runner: empty command" >&2; fin 2; exit 0; }
+# each fd by itself; if the client has a socket/file that cannot be reopened, falls back to /dev/null
+#   (do NOT use "{ exec 2>>x; } 2>/dev/null": bash undoes the exec when it leaves the group and stderr went back to the log)
 if ( : <"/proc/$pid/fd/0" ) 2>/dev/null; then exec 0<"/proc/$pid/fd/0"; else exec 0</dev/null; fi
 if ( : >>"/proc/$pid/fd/1" ) 2>/dev/null; then exec 1>>"/proc/$pid/fd/1"; else exec 1>/dev/null; fi
 if ( : >>"/proc/$pid/fd/2" ) 2>/dev/null; then exec 2>>"/proc/$pid/fd/2"; else exec 2>&1; fi
 export TERM=${term:-xterm-256color}
 cd "$cwd" 2>/dev/null || cd /
-# vigia: o cliente cria int.PID no Ctrl-C; entao mandamos TERM ao grupo do comando
+# watcher: the client creates int.PID on Ctrl-C; then TERM is sent to the command's group
 setsid -- "${argv[@]}" <&0 &
 cpid=$!
 (
@@ -817,7 +850,7 @@ RB_EOF
 
   cat > "$R/usr/local/lib/rootbridge-sudo" <<'SUDO_EOF'
 #!/bin/bash
-# sudo via ponte (o sudo real e morto pelo Samsung DEFEX). Roda como root DENTRO do chroot.
+# sudo through the bridge (the real sudo is killed by Samsung DEFEX). Runs as root INSIDE the chroot.
 B=/run/rootbridge
 st=$B/st
 shell=0; login=0
@@ -827,9 +860,9 @@ while [ $# -gt 0 ]; do
     -v|--validate) exit 0 ;;
     -s|--shell) shell=1; shift ;;
     -i|--login) login=1; shift ;;
-    -u|--user) if [ "${2:-}" = root ]; then shift 2; else echo "sudo: so o usuario root e suportado" >&2; exit 1; fi ;;
+    -u|--user) if [ "${2:-}" = root ]; then shift 2; else echo "sudo: only the root user is supported" >&2; exit 1; fi ;;
     --) shift; break ;;
-    -*) echo "sudo: opcao nao suportada: $1" >&2; exit 1 ;;
+    -*) echo "sudo: unsupported option: $1" >&2; exit 1 ;;
     *) break ;;
   esac
 done
@@ -839,22 +872,22 @@ if [ "$shell" = 1 ] || [ "$login" = 1 ]; then
 else
   cmd=("$@")
 fi
-[ "${#cmd[@]}" -gt 0 ] || { echo "uso: sudo [-E] [-i|-s] comando [args...]" >&2; exit 1; }
-[ -p "$B/req" ] || { echo "sudo: ponte indisponivel (so existe com o desktop aberto pelo 'start'). Fora dele: start run <comando>" >&2; exit 1; }
+[ "${#cmd[@]}" -gt 0 ] || { echo "usage: sudo [-E] [-i|-s] command [args...]" >&2; exit 1; }
+[ -p "$B/req" ] || { echo "sudo: bridge not available (it only exists with the desktop opened by 'start'). Outside it: start run <command>" >&2; exit 1; }
 af=/tmp/.sudo-args.$$
 cleanup() { rm -f "$af" "$st/done.$$" "$st/ack.$$" "$st/int.$$" 2>/dev/null; }
 trap cleanup EXIT
 cleanup
 ( umask 077; printf '%s\0' "$PWD" "${TERM:-xterm-256color}" "${cmd[@]}" > "$af" ) || exit 1
 trap 'touch "$st/int.$$" 2>/dev/null' INT TERM
-# timeout: sem daemon lendo o FIFO, o echo travaria para sempre
-timeout 3 bash -c 'echo "$1" > "$2"' _ "$$" "$B/req" || { echo "sudo: a ponte nao esta ativa (use: start run <comando>)" >&2; exit 1; }
+# timeout: with no daemon reading the FIFO, the echo would hang forever
+timeout 3 bash -c 'echo "$1" > "$2"' _ "$$" "$B/req" || { echo "sudo: the bridge is not active (use: start run <command>)" >&2; exit 1; }
 n=0
 while [ ! -e "$st/done.$$" ]; do
   if [ ! -e "$st/ack.$$" ]; then
     n=$((n + 1))
     if [ "$n" -gt 60 ]; then
-      echo "sudo: a ponte nao respondeu (reabra o desktop; ou use: start run <comando>)" >&2
+      echo "sudo: the bridge did not answer (reopen the desktop; or use: start run <command>)" >&2
       exit 1
     fi
   fi
@@ -863,19 +896,19 @@ done
 rc=$(cat "$st/done.$$" 2>/dev/null)
 case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
 if [ "$rc" = 126 ] || [ "$rc" = 2 ]; then
-  echo "sudo: a ponte recusou o pedido (codigo $rc). Ultimas linhas de $B/log:" >&2
+  echo "sudo: the bridge refused the request (code $rc). Last lines of $B/log:" >&2
   tail -n 5 "$B/log" >&2 2>/dev/null
 fi
 exit "$rc"
 SUDO_EOF
-  chmod 755 "$R/usr/local/lib/rootbridge-sudo"   # sem setuid
+  chmod 755 "$R/usr/local/lib/rootbridge-sudo"   # no setuid
 }
 
-# Tudo dentro do chroot (symlinks resolvidos la, nao no host):
-#  - /usr/local/bin/sudo -> cliente da ponte (/usr/local/bin vem primeiro no PATH)
-#  - alternatives: /usr/bin/sudo passa a apontar para o cliente (prioridade 100 > sudo-rs 50 > sudo.ws 40)
-#  - tira o setuid dos sudo de verdade (sudo-rs/sudo.ws) de forma que sobrevive a upgrades (statoverride),
-#    assim ninguem aciona por engano o setuid que o DEFEX mata ("Killed")
+# Everything inside the chroot (symlinks resolved there, not on the host):
+#  - /usr/local/bin/sudo -> the bridge client (/usr/local/bin comes first in PATH)
+#  - alternatives: /usr/bin/sudo points to the client (priority 100 > sudo-rs 50 > sudo.ws 40)
+#  - removes the setuid bit of the real sudos (sudo-rs/sudo.ws) in a way that survives upgrades (statoverride),
+#    so nobody triggers by mistake the setuid that DEFEX kills ("Killed")
 install_bridge_sudo() {
   enter root /bin/bash -c '
 ln -sf /usr/local/lib/rootbridge-sudo /usr/local/bin/sudo
@@ -886,7 +919,7 @@ for f in /usr/lib/cargo/bin/sudo /usr/bin/sudo.ws; do
   dpkg-statoverride --list "$f" >/dev/null 2>&1 || dpkg-statoverride --update --add root root 0755 "$f" >/dev/null 2>&1 || chmod u-s "$f"
 done
 true
-' || info "aviso: nao consegui ativar o sudo da ponte (use 'start run <cmd>')"
+' || info "warning: could not enable the bridge's sudo (use 'start run <cmd>')"
 }
 
 stop_bridge() {
@@ -902,7 +935,7 @@ stop_bridge() {
   return 0
 }
 
-start_bridge() { # start_bridge <uid do usuario do desktop>
+start_bridge() { # start_bridge <uid of the desktop user>
   stop_bridge
   rm -rf "$BR"
   mkdir -p "$BR/st" || return 1
@@ -914,14 +947,14 @@ start_bridge() { # start_bridge <uid do usuario do desktop>
     exec 3<>"$BR/req"
     while read -r bpid <&3; do
       case "$bpid" in ''|*[!0-9]*) continue ;; esac
-      echo "$(date +%T) pedido do pid $bpid" >> "$BR/log"
+      echo "$(date +%T) request from pid $bpid" >> "$BR/log"
       ( enter root /usr/local/lib/rootbridge-run "$bpid" "$1" </dev/null >>"$BR/log" 2>&1 & )
     done
   ) </dev/null >/dev/null 2>&1 &
   echo $! > "$R/run/bridge.pid"
 }
 
-# ---- desempenho (so sysfs do kernel: nada de particao; tudo volta no reboot). OPT-IN.
+# ---- performance (only the kernel's sysfs: no partitions; everything reverts on reboot). OPT-IN.
 GOVSAVE=$ROOT_DIR/gov.saved
 
 perf_on() {
@@ -956,29 +989,29 @@ cmd_perf() {
   need_root perf
   case "${1:-status}" in
     on)  perf_on ;;
-    off) perf_off; info "governors restaurados" ;;
+    off) perf_off; info "governors restored" ;;
     status)
       for d in /sys/devices/system/cpu/cpufreq/policy[0-9]*; do
         [ -r "$d/scaling_governor" ] || continue
         echo "$(basename "$d"): cpus=$(cat "$d/related_cpus" 2>/dev/null) gov=$(cat "$d/scaling_governor") cur=$(cat "$d/scaling_cur_freq" 2>/dev/null) max=$(cat "$d/scaling_max_freq" 2>/dev/null) [$(cat "$d/scaling_available_governors" 2>/dev/null)]"
       done ;;
-    *) die "uso: perf on|off|status" ;;
+    *) die "usage: perf on|off|status" ;;
   esac
 }
 
 cmd_desktop() {
   need_root desktop
   guard_path
-  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE nao instalado (rode: su -c \"sh $0 desktop-install\")"
+  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE not installed (run: su -c \"sh $0 desktop-install\")"
   u=$(cat "$ROOT_DIR/user" 2>/dev/null || echo "")
-  [ -n "$u" ] && [ "$u" != root ] || die "usuario do chroot nao definido (rode install)"
+  [ -n "$u" ] && [ "$u" != root ] || die "the chroot user is not defined (run install)"
   do_mount
   write_start_desktop
-  # shells de login (ex.: 'start' sem desktop): mesma variavel do Vulkan; respeita ~/.nogpu
+  # login shells (e.g. 'start' without the desktop): same Vulkan variable; respects ~/.nogpu
   mkdir -p "$R/etc/profile.d"
   rm -f "$R/etc/profile.d/11-vulkan.sh"
   cat > "$R/etc/profile.d/11-vulkan.sh" <<'VK_EOF'
-# esconde o llvmpipe (CPU) do Vulkan quando ha GPU KGSL (Turnip/Adreno)
+# hides llvmpipe (CPU) from Vulkan when there is a KGSL GPU (Turnip/Adreno)
 if [ -e /dev/kgsl-3d0 ] && [ ! -f "$HOME/.nogpu" ]; then
   export VK_LOADER_DRIVERS_DISABLE='*lvp*'
 fi
@@ -987,64 +1020,65 @@ VK_EOF
   clean_session
 
   if [ ! -x "$R/usr/bin/setxkbmap" ]; then
-    info "instalando x11-xkb-utils (setxkbmap, para o teclado ABNT2)"
+    info "installing x11-xkb-utils (setxkbmap, for the keyboard layout)"
     enter root /bin/bash -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get -y install --no-install-recommends x11-xkb-utils xkb-data' \
-      || info "aviso: nao consegui instalar; o teclado fica no layout padrao"
+      || info "warning: could not install it; the keyboard stays in the default layout"
   fi
 
   if [ ! -d "$R/usr/share/themes/Adwaita-dark" ] && [ ! -e "$ROOT_DIR/theme.tried" ]; then
-    info "instalando tema Adwaita-dark (gnome-themes-extra)"
+    info "installing the Adwaita-dark theme (gnome-themes-extra)"
     : > "$ROOT_DIR/theme.tried"
     enter root /bin/bash -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get -y install --no-install-recommends gnome-themes-extra' \
-      || info "aviso: nao consegui instalar o tema; o modo escuro do GTK3 ainda vale"
+      || info "warning: could not install the theme; GTK3's dark mode still applies"
   fi
 
   audio_client
+  terminal_name "$u"
 
-  # governor performance: DESLIGADO por padrao (opt-in: touch /data/local/ubuntu/perf)
+  # performance governor: OFF by default (opt-in: touch /data/local/ubuntu/perf)
   if [ -e "$ROOT_DIR/perf" ]; then perf_on; fi
 
-  # sudo via ponte (ver write_bridge_files)
+  # sudo through the bridge (see write_bridge_files)
   uid=$(enter root /usr/bin/id -u "$u" 2>/dev/null)
   case "$uid" in
-    ''|*[!0-9]*) info "aviso: nao descobri o uid de '$u'; sudo via ponte desativado" ;;
+    ''|*[!0-9]*) info "warning: could not find the uid of '$u'; sudo through the bridge is off" ;;
     *) write_bridge_files
        install_bridge_sudo
-       start_bridge "$uid" || info "aviso: ponte do sudo nao subiu (use 'start run <cmd>')" ;;
+       start_bridge "$uid" || info "warning: the sudo bridge did not start (use 'start run <cmd>')" ;;
   esac
 
-  info "iniciando servidor Termux:X11"
+  info "starting the Termux:X11 server"
   if ! start_x; then
-    # o README do termux-x11 pede SELinux permissivo para chroot; so se for preciso
+    # the termux-x11 README asks for permissive SELinux with chroots; only if needed
     if [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
-      info "servidor X nao subiu com SELinux Enforcing; tentando 'setenforce 0' (vale ate o reboot)"
-      setenforce 0 2>/dev/null || info "aviso: setenforce 0 falhou"
-      start_x || { echo "--- $ROOT_DIR/x11.log:"; tail -n 20 "$ROOT_DIR/x11.log"; die "servidor X nao subiu"; }
+      info "the X server did not start with SELinux Enforcing; trying 'setenforce 0' (lasts until the reboot)"
+      setenforce 0 2>/dev/null || info "warning: setenforce 0 failed"
+      start_x || { echo "--- $ROOT_DIR/x11.log:"; tail -n 20 "$ROOT_DIR/x11.log"; die "the X server did not start"; }
     else
       echo "--- $ROOT_DIR/x11.log:"; tail -n 20 "$ROOT_DIR/x11.log"
-      die "servidor X nao subiu"
+      die "the X server did not start"
     fi
   fi
 
   am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 \
-    || info "aviso: nao consegui abrir o app Termux:X11; abra-o manualmente"
+    || info "warning: could not open the Termux:X11 app; open it by hand"
 
-  info "XFCE como '$u' (encerre a sessao no XFCE ou Ctrl+C aqui para sair)"
+  info "XFCE as '$u' (log out in XFCE or press Ctrl+C here to leave)"
   trap 'perf_off; stop_bridge; stop_x; exit 130' INT TERM
   enter root /bin/su -l "$u" -c /usr/local/bin/start-desktop
   trap - INT TERM
-  info "sessao encerrada; parando servidor X (os mounts continuam; use 'stop' para desmontar)"
+  info "session closed; stopping the X server (the mounts stay; use 'stop' to unmount)"
   perf_off
   stop_bridge
   stop_x
 }
 
-# comandos como ROOT dentro do chroot (apt etc). O sudo de dentro do chroot e morto
-# pelo Samsung DEFEX (PED mata processo que tenta virar root via setuid), entao use isto.
+# commands as ROOT inside the chroot (apt etc). The chroot's own sudo is killed
+# by Samsung DEFEX (PED kills a process that tries to become root through setuid), so use this.
 cmd_run() {
   need_root run
   guard_path
-  [ -e "$R/etc/os-release" ] || die "rootfs nao instalado (rode install)"
+  [ -e "$R/etc/os-release" ] || die "rootfs not installed (run install)"
   do_mount
   if [ $# -gt 0 ]; then
     enter root "$@"
@@ -1058,12 +1092,12 @@ cmd_stop() {
   perf_off
   stop_x
   do_umount
-  if busy; then die "ainda ha montagens em $R (veja: grep $R /proc/mounts)"; fi
-  info "desmontado."
+  if busy; then die "there are still mounts in $R (see: grep $R /proc/mounts)"; fi
+  info "unmounted."
 }
 
 cmd_status() {
-  grep -E " $R( |/)" /proc/mounts || echo "nada montado em $R"
+  grep -E " $R( |/)" /proc/mounts || echo "nothing mounted in $R"
   echo "SELinux: $(getenforce 2>/dev/null || echo '?')"
 }
 
@@ -1071,12 +1105,12 @@ cmd_purge() {
   need_root purge
   guard_path
   do_umount
-  busy && die "ha montagens ativas em $R; NAO vou apagar (isso poderia atingir /dev real)"
-  printf 'Apagar %s inteiro? [digite SIM] ' "$ROOT_DIR"
+  busy && die "there are active mounts in $R; NOT deleting (it could reach the real /dev)"
+  printf 'Delete %s completely? [type YES] ' "$ROOT_DIR"
   read -r ans
-  [ "$ans" = SIM ] || die "cancelado"
-  rm -rf "${R:?}" "${ROOT_DIR:?}/user" "${ROOT_DIR:?}/instalado"
-  info "rootfs removido. (Downloads em $DL foram mantidos.)"
+  [ "$ans" = YES ] || die "cancelled"
+  rm -rf "${R:?}" "${ROOT_DIR:?}/user" "${ROOT_DIR:?}/installed" "${ROOT_DIR:?}/name.done"
+  info "rootfs removed. (The downloads in $DL were kept.)"
 }
 
 # ---------------------------------------------------------------- main
@@ -1090,8 +1124,8 @@ case $cmd in
   desktop-install) cmd_desktop_install "$@" ;;
   desktop) cmd_desktop "$@" ;;
   apps)    cmd_apps "$@" ;;
-  teclado) cmd_teclado "$@" ;;
-  chrome-idioma) cmd_chrome_idioma "$@" ;;
+  keyboard) cmd_keyboard "$@" ;;
+  chrome-language) cmd_chrome_language "$@" ;;
   xfce-config) cmd_xfce_config "$@" ;;
   x11-prefs) cmd_x11_prefs "$@" ;;
   office)  cmd_office "$@" ;;
@@ -1101,5 +1135,6 @@ case $cmd in
   perf)    cmd_perf "$@" ;;
   status)  cmd_status "$@" ;;
   purge)   cmd_purge "$@" ;;
+  valid-user) valid_user "${1:-}" ;;   # used by install-all.sh
   *) sed -n '2,34p' "$0" ;;
 esac

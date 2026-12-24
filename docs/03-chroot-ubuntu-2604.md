@@ -9,7 +9,7 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 |---|---|---|
 | `fetch` | **no** (plain Termux) | Downloads the `ubuntu-base 26.04 arm64` rootfs (checks the official SHA256) and the KGSL Mesa (checks the GitHub digest). Goes to `~/ubuntu-dl/` |
 | `check` | yes | uid, kernel, SELinux, busybox, `/data`, `/dev/kgsl-3d0`, whether downloads exist |
-| `install [user]` | yes | Extracts to `/data/local/ubuntu/rootfs`, sets up network/hostname/locale/timezone, creates the user (default `tab`), installs base + Mesa and **holds** the Mesa packages |
+| `install [user]` | yes | Extracts to `/data/local/ubuntu/rootfs`, sets up network/hostname/locale/timezone, creates your user (asks for the name if you do not give one), installs base + Mesa and **holds** the Mesa packages |
 | `desktop-install` | yes | Installs XFCE and utilities; at the end it offers the apps menu |
 | `desktop` | yes | Starts Termux:X11 as root and XFCE as the chroot user (this is what `start` does) |
 | `start [user\|root]` | yes | Shell in the chroot |
@@ -18,11 +18,11 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 | `status` | yes | Shows the mounts and SELinux |
 | `perf on\|off\|status` | yes | CPU `performance` governor (sysfs only; reverts on reboot). Opt-in |
 | `apps` | yes | Menu of optional apps: Chrome, Claude, Thunar… ([04](04-desktop-xfce-termux-x11.md)) |
-| `teclado` / `chrome-idioma` | yes | Keyboard layout ([04](04-desktop-xfce-termux-x11.md)) / Chrome's language ([07](07-chrome-and-claude.md)) |
+| `keyboard` / `chrome-language` | yes | Keyboard layout ([04](04-desktop-xfce-termux-x11.md)) / Chrome's language ([07](07-chrome-and-claude.md)) |
 | `xfce-config` | yes | Applies the author's XFCE layout ([04](04-desktop-xfce-termux-x11.md)) |
 | `x11-prefs` | yes | Applies the recommended Termux:X11 settings ([02b](02b-termux-x11-no-pinch.md)) |
 | `office` | yes | Installs the dependencies of Office and prepares its installation in the desktop ([10](10-install-office.md)) |
-| `purge` | yes | Deletes the rootfs (refuses if anything is mounted; asks for "SIM") |
+| `purge` | yes | Deletes the rootfs (refuses if anything is mounted; asks for "YES") |
 
 Useful variables: `BIND_SDCARD=0`, `BIND_EXTSD=0`, `SDCARD_SRC=/path` (see [06](06-storage-and-audio.md)); `X11_BIND_TERMUX=1` (rare).
 
@@ -34,11 +34,17 @@ sh ~/ubuntu-chroot.sh fetch
 
 # with temporary root active
 su -c "sh $HOME/ubuntu-chroot.sh check"
-su -c "sh $HOME/ubuntu-chroot.sh install"          # takes a while; at the end it asks for the 'tab' user's password
+su -c "sh $HOME/ubuntu-chroot.sh install"          # asks for the user name; takes a while; then asks for its password
 su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  # XFCE
 ```
 
-For another user name: `install myname`. The name is stored in `/data/local/ubuntu/user`.
+The user name can also be given directly: `install maria` (with `install-all.sh`: `UBUNTU_USER=maria sh scripts/termux/install-all.sh`). Lowercase letters, digits, `_` and
+`-`; names that Ubuntu already uses are refused. It is stored in `/data/local/ubuntu/user`.
+
+The terminal shows **`maria@TabS9`**. Inside a chroot the machine name is always Android's (`localhost`), so the script writes the name in the prompt of
+`/etc/skel/.bashrc`, `/etc/bash.bashrc` and root's `.bashrc`. For another name: `su -c "TAB_NAME=MyTab sh $HOME/ubuntu-chroot.sh install"`. An Ubuntu installed
+with an earlier version receives it once, the next time `start` opens the desktop.
+
 *Built-in Brazilian defaults* (change them in the script if needed): locales `en_US.UTF-8` and `pt_BR.UTF-8` (system
 default `pt_BR`; the desktop UI starts in English), timezone `America/Sao_Paulo`, ABNT2 keyboard, DNS `1.1.1.1`/`8.8.8.8`.
 

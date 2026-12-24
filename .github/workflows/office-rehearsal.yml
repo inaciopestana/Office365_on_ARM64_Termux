@@ -35,10 +35,10 @@ jobs:
           df -h /
       - uses: actions/checkout@v7
       - name: dependencies (as root)
-        run: bash office/dependencias.sh "$LANGUAGE_CODE"
+        run: bash office/dependencies.sh "$LANGUAGE_CODE"
       - name: install Office from scratch (as the desktop user)
         run: |
-          cp -r office /usr/local/share/tab-office && cp scripts/chroot/chrome-certo /usr/local/share/chrome-certo && chmod -R a+rX /usr/local/share
+          cp -r office /usr/local/share/tab-office && cp scripts/chroot/chrome-launch /usr/local/share/chrome-launch && chmod -R a+rX /usr/local/share
           cp .github/rehearsal.sh /usr/local/share/rehearsal.sh
           sudo -u tab -H bash /usr/local/share/rehearsal.sh "$LANGUAGE_CODE"
       - name: show the screenshots in the log
@@ -51,6 +51,6 @@ jobs:
           name: office-rehearsal
           path: |
             /home/tab/shots
-            /home/tab/.cache/office365/instalacao.log
+            /home/tab/.cache/office365/install.log
           if-no-files-found: ignore
           retention-days: 30

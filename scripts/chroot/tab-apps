@@ -1,22 +1,22 @@
 #!/bin/bash
-# tab-apps -- apps basicos/opcionais, teclado, idioma do Chrome e config do XFCE (roda DENTRO do chroot, como root)
+# tab-apps -- basic/optional apps, keyboard, Chrome's language and XFCE settings (runs INSIDE the chroot, as root)
 #
-# Normalmente voce nao chama isto direto: o ubuntu-chroot.sh instala e executa:
-#     su -c "sh $HOME/ubuntu-chroot.sh apps"                (menu de apps)
-#     su -c "sh $HOME/ubuntu-chroot.sh teclado"             (trocar o layout do teclado)
-#     su -c "sh $HOME/ubuntu-chroot.sh chrome-idioma"       (trocar o idioma do Chrome)
-#     su -c "sh $HOME/ubuntu-chroot.sh xfce-config"         (aplicar a config de XFCE do autor)
+# You normally do not call this directly: ubuntu-chroot.sh installs it and runs it:
+#     su -c "sh $HOME/ubuntu-chroot.sh apps"                (apps menu)
+#     su -c "sh $HOME/ubuntu-chroot.sh keyboard"            (change the keyboard layout)
+#     su -c "sh $HOME/ubuntu-chroot.sh chrome-language"     (change Chrome's language)
+#     su -c "sh $HOME/ubuntu-chroot.sh xfce-config"         (apply the author's XFCE settings)
 #
-# Subcomandos:  apps | teclado | chrome-idioma | xfce-config
+# Subcommands:  apps | keyboard | chrome-language | xfce-config
 #
-# Variaveis de ambiente (para rodar sem perguntas):
-#   TAB_USER      usuario do desktop (o ubuntu-chroot.sh preenche)
-#   APPS          all (padrao) | none | lista separada por virgula de:
+# Environment variables (to run without questions):
+#   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
+#   APPS          all (default) | none | comma-separated list of:
 #                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude
-#   KB            teclado: br (padrao, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "modelo layout [variante]"
-#   CHROME_LANG   idioma da interface do Chrome (padrao pt-BR; ex.: en-US, es, fr, de...)
-#   XFCE_DPI      DPI do XFCE para o 'xfce-config' (padrao 144 = 150%)
-#   ASSUME_YES=1  nunca perguntar (usa os padroes / variaveis acima)
+#   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
+#   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
+#   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
+#   ASSUME_YES=1  never ask (uses the defaults / variables above)
 set -u
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 
@@ -24,133 +24,147 @@ U=${TAB_USER:-}
 if [ -z "$U" ]; then
   U=$(awk -F: '$3>=1000 && $3<60000 {print $1; exit}' /etc/passwd)
 fi
-[ -n "$U" ] && id "$U" >/dev/null 2>&1 || { echo "ERRO: usuario do desktop nao encontrado (defina TAB_USER)" >&2; exit 1; }
+[ -n "$U" ] && id "$U" >/dev/null 2>&1 || { echo "ERROR: desktop user not found (set TAB_USER)" >&2; exit 1; }
 UH=$(getent passwd "$U" | cut -d: -f6)
 CFG=$UH/.config/tab-chroot
 CHROME_DEB_URL=https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb
-# repositorio apt oficial do Claude Desktop para Linux (beta). Fingerprint a conferir:
+# official apt repository of Claude Desktop for Linux (beta). Fingerprint to check:
 CLAUDE_KEY_URL=https://downloads.claude.ai/claude-desktop/key.asc
 CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 
 info() { echo "==> $*"; }
-warn() { echo "AVISO: $*" >&2; }
-die()  { echo "ERRO: $*" >&2; exit 1; }
-interativo() { [ "${ASSUME_YES:-0}" != 1 ] && [ -t 0 ]; }
-como_usuario() { su -l "$U" -c "$1"; }          # roda um comando como o usuario do desktop
-instalado() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q '^install ok installed'; }
-tem_pacote() { apt-cache show "$1" >/dev/null 2>&1; }
+warn() { echo "WARNING: $*" >&2; }
+die()  { echo "ERROR: $*" >&2; exit 1; }
+interactive() { [ "${ASSUME_YES:-0}" != 1 ] && [ -t 0 ]; }
+installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q '^install ok installed'; }
+has_package() { apt-cache show "$1" >/dev/null 2>&1; }
 apt_i() { apt-get -y install --no-install-recommends "$@"; }
-apt_atualizado=0
-apt_up() { [ "$apt_atualizado" = 1 ] || { apt-get update && apt_atualizado=1; }; }
-dono() { chown -R "$U:$(id -gn "$U")" "$@"; }
+apt_updated=0
+apt_up() { [ "$apt_updated" = 1 ] || { apt-get update && apt_updated=1; }; }
+own() { chown -R "$U:$(id -gn "$U")" "$@"; }
 
-# ------------------------------------------------------------------ teclado
-# formato do arquivo: "modelo layout [variante]"  (lido pelo start-desktop a cada sessao)
-teclado_tabela() {
+# Creates folders in the user's home with EVERY level owned by the user. (mkdir -p as root leaves ~/.local and
+# ~/.local/share owned by root, and then the user's own programs cannot write there.)
+user_dir() {
+  local d p rest part
+  for d in "$@"; do
+    p=$UH; rest=${d#"$UH"/}
+    while [ -n "$rest" ]; do
+      part=${rest%%/*}; p=$p/$part
+      case $rest in */*) rest=${rest#*/} ;; *) rest= ;; esac
+      [ -d "$p" ] || mkdir "$p" || return 1
+      [ -L "$p" ] || chown "$U:$(id -gn "$U")" "$p"
+    done
+  done
+}
+
+# ------------------------------------------------------------------ keyboard
+# file format: "model layout [variant]"  (read by start-desktop on every session)
+keyboard_table() {
   cat <<'EOF'
-1|Portugues do Brasil, ABNT2 (padrao)|abnt2 br
-2|Ingles EUA|pc105 us
-3|Ingles EUA internacional (acentos com dead keys)|pc105 us intl
-4|Portugues de Portugal|pc105 pt
-5|Espanhol|pc105 es
-6|Alemao|pc105 de
-7|Frances|pc105 fr
-8|Italiano|pc105 it
-9|Ingles Reino Unido|pc105 gb
+1|Brazilian Portuguese, ABNT2 (default)|abnt2 br
+2|English, US|pc105 us
+3|English, US international (accents with dead keys)|pc105 us intl
+4|Portuguese, Portugal|pc105 pt
+5|Spanish|pc105 es
+6|German|pc105 de
+7|French|pc105 fr
+8|Italian|pc105 it
+9|English, UK|pc105 gb
 EOF
 }
-cmd_teclado() {
-  local escolha="${KB:-}" linha n
-  if [ -z "$escolha" ] && interativo; then
-    echo; echo "Layout do teclado (o padrao e o ABNT2 brasileiro):"
-    teclado_tabela | while IFS='|' read -r n d _; do echo "  $n) $d"; done
-    echo "  0) outro (digitar: modelo layout [variante], ex.: pc105 se)"
-    printf 'Escolha [1]: '; read -r escolha
-    escolha=${escolha:-1}
-    if [ "$escolha" = 0 ]; then printf 'modelo layout [variante]: '; read -r escolha; fi
+cmd_keyboard() {
+  local choice="${KB:-}" line n
+  if [ -z "$choice" ] && interactive; then
+    echo; echo "Keyboard layout (the default is the Brazilian ABNT2):"
+    keyboard_table | while IFS='|' read -r n d _; do echo "  $n) $d"; done
+    echo "  0) other (type: model layout [variant], e.g. pc105 se)"
+    printf 'Choose [1]: '; read -r choice
+    choice=${choice:-1}
+    if [ "$choice" = 0 ]; then printf 'model layout [variant]: '; read -r choice; fi
   fi
-  escolha=${escolha:-1}
-  case $escolha in
-    br|br-abnt2|abnt2) escolha=1 ;;
-    us) escolha=2 ;; us-intl) escolha=3 ;; pt) escolha=4 ;; es) escolha=5 ;;
-    de) escolha=6 ;; fr) escolha=7 ;; it) escolha=8 ;; gb) escolha=9 ;;
+  choice=${choice:-1}
+  case $choice in
+    br|br-abnt2|abnt2) choice=1 ;;
+    us) choice=2 ;; us-intl) choice=3 ;; pt) choice=4 ;; es) choice=5 ;;
+    de) choice=6 ;; fr) choice=7 ;; it) choice=8 ;; gb) choice=9 ;;
   esac
-  case $escolha in
-    [1-9]) linha=$(teclado_tabela | awk -F'|' -v n="$escolha" '$1==n {print $3}') ;;
-    *)     linha=$escolha ;;
+  case $choice in
+    [1-9]) line=$(keyboard_table | awk -F'|' -v n="$choice" '$1==n {print $3}') ;;
+    *)     line=$choice ;;
   esac
-  # so letras, numeros, - _ e espacos; 2 ou 3 campos
-  echo "$linha" | grep -Eq '^[A-Za-z0-9_-]+ [A-Za-z0-9_-]+( [A-Za-z0-9_-]+)?$' || die "teclado invalido: '$linha'"
-  mkdir -p "$CFG"; echo "$linha" > "$CFG/kbd"; dono "$CFG"
-  info "teclado: $linha (vale na proxima vez que abrir o desktop)"
+  # only letters, digits, - _ and spaces; 2 or 3 fields
+  echo "$line" | grep -Eq '^[A-Za-z0-9_-]+ [A-Za-z0-9_-]+( [A-Za-z0-9_-]+)?$' || die "invalid keyboard: '$line'"
+  user_dir "$CFG"; echo "$line" > "$CFG/kbd"; own "$CFG"
+  info "keyboard: $line (takes effect the next time you open the desktop)"
 }
 
-# ------------------------------------------------------------------ idioma do Chrome
-chrome_idioma_tabela() {
+# ------------------------------------------------------------------ Chrome's language
+chrome_language_table() {
   cat <<'EOF'
-1|Portugues do Brasil (padrao)|pt-BR
-2|Ingles EUA|en-US
-3|Portugues de Portugal|pt-PT
-4|Espanhol|es
-5|Frances|fr
-6|Alemao|de
-7|Italiano|it
-8|Russo|ru
-9|Japones|ja
-10|Chines simplificado|zh-CN
+1|Brazilian Portuguese (default)|pt-BR
+2|English, US|en-US
+3|Portuguese, Portugal|pt-PT
+4|Spanish|es
+5|French|fr
+6|German|de
+7|Italian|it
+8|Russian|ru
+9|Japanese|ja
+10|Simplified Chinese|zh-CN
 EOF
 }
-escolher_idioma_chrome() {
+choose_chrome_language() {
   local e="${CHROME_LANG:-}" n d c
-  if [ -z "$e" ] && interativo; then
-    { echo; echo "Idioma da interface do Chrome (o padrao e pt-BR):"
-      chrome_idioma_tabela | while IFS='|' read -r n d c; do echo "  $n) $d [$c]"; done
-      echo "  0) outro (digitar o codigo, ex.: nl, pl, ko, es-419)"
-      printf 'Escolha [1]: '; } >&2
+  if [ -z "$e" ] && interactive; then
+    { echo; echo "Language of Chrome's interface (the default is pt-BR):"
+      chrome_language_table | while IFS='|' read -r n d c; do echo "  $n) $d [$c]"; done
+      echo "  0) other (type the code, e.g. nl, pl, ko, es-419)"
+      printf 'Choose [1]: '; } >&2
     read -r e
     e=${e:-1}
-    if [ "$e" = 0 ]; then printf 'codigo: ' >&2; read -r e; fi
+    if [ "$e" = 0 ]; then printf 'code: ' >&2; read -r e; fi
   fi
   e=${e:-1}
   case $e in
-    [0-9]|10) e=$(chrome_idioma_tabela | awk -F'|' -v n="$e" '$1==n {print $3}') ;;
+    [0-9]|10) e=$(chrome_language_table | awk -F'|' -v n="$e" '$1==n {print $3}') ;;
   esac
-  echo "$e" | grep -Eq '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$' || die "codigo de idioma invalido: '$e'"
+  echo "$e" | grep -Eq '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$' || die "invalid language code: '$e'"
   echo "$e"
 }
-# (re)escreve o atalho do Chrome do usuario com o comando validado + --lang
-gravar_launcher_chrome() {
+# (re)writes the user's Chrome launcher with the validated command + --lang
+write_chrome_launcher() {
   local lang=${1:-} src=/usr/share/applications/google-chrome.desktop dst
   dst=$UH/.local/share/applications/google-chrome.desktop
-  echo "$lang" | grep -Eq '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$' || { warn "idioma invalido: '$lang'"; return 1; }
-  [ -f "$src" ] || { warn "google-chrome.desktop nao existe (Chrome instalado?)"; return 1; }
-  mkdir -p "$(dirname "$dst")"
-  # comando validado: /usr/bin/google-chrome-stable --no-sandbox --test-type %U ; a UNICA coisa acrescentada e --lang
+  echo "$lang" | grep -Eq '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$' || { warn "invalid language: '$lang'"; return 1; }
+  [ -f "$src" ] || { warn "google-chrome.desktop does not exist (is Chrome installed?)"; return 1; }
+  user_dir "$(dirname "$dst")" "$CFG"
+  # validated command: /usr/bin/google-chrome-stable --no-sandbox --test-type %U ; the ONLY addition is --lang
   sed "s|^Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --no-sandbox --test-type --lang=$lang|" "$src" > "$dst"
-  mkdir -p "$CFG"; echo "$lang" > "$CFG/chrome-lang"
-  dono "$UH/.local/share/applications" "$CFG"
-  info "Chrome abre com --lang=$lang (atalho em ~/.local/share/applications/google-chrome.desktop e utilitario chrome-certo)"
+  echo "$lang" > "$CFG/chrome-lang"
+  own "$dst" "$CFG"
+  info "Chrome opens with --lang=$lang (launcher in ~/.local/share/applications/google-chrome.desktop and the chrome-launch tool)"
 }
-cmd_chrome_idioma() {
-  instalado google-chrome-stable || die "Chrome nao esta instalado (use: apps)"
-  local l; l=$(escolher_idioma_chrome) || exit 1
-  gravar_launcher_chrome "$l"
+cmd_chrome_language() {
+  installed google-chrome-stable || die "Chrome is not installed (use: apps)"
+  local l; l=$(choose_chrome_language) || exit 1
+  write_chrome_launcher "$l"
 }
 
-# ------------------------------------------------------------------ itens do menu
-# id|descricao
-ITENS='glmark2|glmark2 (benchmark OpenGL/GLES; bom para testar o driver da GPU)
-screenshooter|XFCE Screenshooter + atalho Shift+Super+S (area para a area de transferencia)
-mousepad|Mousepad (editor de texto do XFCE)
-taskmanager|Gerenciador de tarefas do XFCE
-thunar|Thunar + thunar-volman + gvfs (volumes/unidades e rede: smb://, sftp://... via gvfs) + plugin de arquivos compactados
-docklike|Docklike (barra de tarefas estilo dock para o painel do XFCE)
-fileroller|File Roller (compactar/descompactar)
-papirus|Tema de icones Papirus (usado na config de XFCE do autor)
-chrome|Google Chrome ARM64 nativo (deb oficial do Google) com idioma configuravel
-claude|Claude Desktop para Linux (beta; repositorio apt oficial, chave conferida)'
+# ------------------------------------------------------------------ menu items
+# id|description
+ITEMS='glmark2|glmark2 (OpenGL/GLES benchmark; good for testing the GPU driver)
+screenshooter|XFCE Screenshooter + Shift+Super+S shortcut (area to the clipboard)
+mousepad|Mousepad (XFCE text editor)
+taskmanager|XFCE task manager
+thunar|Thunar + thunar-volman + gvfs (volumes/drives and network: smb://, sftp://... through gvfs) + archive plugin
+docklike|Docklike (dock-style taskbar for the XFCE panel)
+fileroller|File Roller (compress/extract)
+papirus|Papirus icon theme (used in the author'"'"'s XFCE settings)
+chrome|Google Chrome, native ARM64 (official deb from Google), with a choice of language
+claude|Claude Desktop for Linux (beta; official apt repository, key checked)'
 
-pkgs_do_item() {
+packages_of() {
   case $1 in
     screenshooter) echo xfce4-screenshooter ;;
     mousepad)      echo mousepad ;;
@@ -162,97 +176,97 @@ pkgs_do_item() {
   esac
 }
 
-# so instala o que falta
-apt_se_faltar() {
-  local falta="" p
+# installs only what is missing
+apt_missing() {
+  local missing="" p
   for p in "$@"; do
-    if instalado "$p"; then continue; fi
-    if tem_pacote "$p"; then falta="$falta $p"; else warn "pacote '$p' nao existe neste Ubuntu; ignorado"; fi
+    if installed "$p"; then continue; fi
+    if has_package "$p"; then missing="$missing $p"; else warn "package '$p' does not exist in this Ubuntu; skipped"; fi
   done
-  [ -z "$falta" ] && return 0
+  [ -z "$missing" ] && return 0
   # shellcheck disable=SC2086
-  apt_i $falta
+  apt_i $missing
 }
 
 item_glmark2() {
-  local achou="" p
-  for p in glmark2-x11 glmark2-es2-x11 glmark2; do   # nomes variam entre versoes do Ubuntu
-    if instalado "$p"; then achou=$p; fi
+  local found="" p
+  for p in glmark2-x11 glmark2-es2-x11 glmark2; do   # names vary between Ubuntu versions
+    if installed "$p"; then found=$p; fi
   done
-  [ -n "$achou" ] && { info "glmark2 ja instalado ($achou)"; return 0; }
+  [ -n "$found" ] && { info "glmark2 already installed ($found)"; return 0; }
   for p in glmark2-x11 glmark2-es2-x11; do
-    tem_pacote "$p" && { apt_i "$p" || return 1; achou=$p; }
+    has_package "$p" && { apt_i "$p" || return 1; found=$p; }
   done
-  [ -n "$achou" ] || { tem_pacote glmark2 && apt_i glmark2 && achou=glmark2; }
-  [ -n "$achou" ] || { warn "nao achei pacote glmark2 (glmark2-x11/glmark2-es2-x11/glmark2) neste Ubuntu"; return 1; }
+  [ -n "$found" ] || { has_package glmark2 && apt_i glmark2 && found=glmark2; }
+  [ -n "$found" ] || { warn "no glmark2 package (glmark2-x11/glmark2-es2-x11/glmark2) in this Ubuntu"; return 1; }
 }
 
 item_chrome() {
-  if instalado google-chrome-stable; then
-    info "Chrome ja instalado: $(dpkg-query -W -f='${Version}' google-chrome-stable)"
+  if installed google-chrome-stable; then
+    info "Chrome already installed: $(dpkg-query -W -f='${Version}' google-chrome-stable)"
   else
     local d; d=$(mktemp -d /var/tmp/chrome.XXXXXX) || return 1
-    info "baixando o Chrome arm64 (~125 MB) de $CHROME_DEB_URL"
+    info "downloading Chrome arm64 (~125 MB) from $CHROME_DEB_URL"
     curl -fL --retry 3 -o "$d/chrome.deb" "$CHROME_DEB_URL" || { rm -rf "${d:?}"; return 1; }
-    # confere que e um .deb de verdade, arquitetura arm64 e pacote google-chrome-stable
-    [ "$(dpkg-deb -f "$d/chrome.deb" Package)" = google-chrome-stable ] || { rm -rf "${d:?}"; warn "o arquivo baixado nao e o google-chrome-stable"; return 1; }
-    [ "$(dpkg-deb -f "$d/chrome.deb" Architecture)" = arm64 ] || { rm -rf "${d:?}"; warn "o .deb baixado nao e arm64"; return 1; }
+    # checks that it is a real .deb, for arm64, of the google-chrome-stable package
+    [ "$(dpkg-deb -f "$d/chrome.deb" Package)" = google-chrome-stable ] || { rm -rf "${d:?}"; warn "the downloaded file is not google-chrome-stable"; return 1; }
+    [ "$(dpkg-deb -f "$d/chrome.deb" Architecture)" = arm64 ] || { rm -rf "${d:?}"; warn "the downloaded .deb is not arm64"; return 1; }
     apt_up
-    apt-get -y install "$d/chrome.deb" || { rm -rf "${d:?}"; return 1; }   # via apt: resolve as dependencias
+    apt-get -y install "$d/chrome.deb" || { rm -rf "${d:?}"; return 1; }   # through apt: resolves the dependencies
     rm -rf "${d:?}"
   fi
-  apt_se_faltar gnome-keyring libsecret-1-0       # o Chrome guarda chaves no chaveiro (docs/08)
-  local l; l=$(escolher_idioma_chrome) || { warn "idioma do Chrome invalido; Chrome instalado mas sem atalho configurado (rode: chrome-idioma)"; return 1; }
-  gravar_launcher_chrome "$l"
-  mkdir -p "$UH/.local/bin"
-  install -m 755 /usr/local/share/tab-chroot/chrome-certo "$UH/.local/bin/chrome-certo" 2>/dev/null && dono "$UH/.local/bin"
+  apt_missing gnome-keyring libsecret-1-0       # Chrome keeps its keys in the keyring (docs/08)
+  local l; l=$(choose_chrome_language) || { warn "invalid Chrome language; Chrome is installed but its launcher is not configured (run: chrome-language)"; return 1; }
+  write_chrome_launcher "$l"
+  user_dir "$UH/.local/bin"
+  install -m 755 /usr/local/share/tab-chroot/chrome-launch "$UH/.local/bin/chrome-launch" 2>/dev/null && own "$UH/.local/bin/chrome-launch"
 }
 
 item_claude() {
-  if instalado claude-desktop; then
-    info "Claude Desktop ja instalado"
+  if installed claude-desktop; then
+    info "Claude Desktop already installed"
   else
     apt_up
-    apt_se_faltar curl gnupg ca-certificates
+    apt_missing curl gnupg ca-certificates
     local k=/usr/share/keyrings/claude-desktop-archive-keyring.asc t
     t=$(mktemp /var/tmp/claude-key.XXXXXX) || return 1
     curl -fsSL --retry 3 -o "$t" "$CLAUDE_KEY_URL" || { rm -f "${t:?}"; return 1; }
     local fpr; fpr=$(gpg --show-keys --with-colons "$t" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')
     if [ "$fpr" != "$CLAUDE_KEY_FPR" ]; then
-      rm -f "${t:?}"; warn "fingerprint da chave do Claude Desktop NAO confere (veio '$fpr'); nao instalei"; return 1
+      rm -f "${t:?}"; warn "the fingerprint of the Claude Desktop key does NOT match (got '$fpr'); not installed"; return 1
     fi
     install -m 644 "$t" "$k"; rm -f "${t:?}"
     echo "deb [arch=amd64,arm64 signed-by=$k] https://downloads.claude.ai/claude-desktop/apt/stable stable main" \
       > /etc/apt/sources.list.d/claude-desktop.list
-    apt_atualizado=0; apt_up
+    apt_updated=0; apt_up
     apt_i claude-desktop || return 1
   fi
-  apt_se_faltar gnome-keyring libsecret-1-0       # o login do app fica guardado no chaveiro
-  # Electron nao abre com sandbox no chroot (mesma razao do Chrome): copia o atalho do pacote para a home e
-  # acrescenta --no-sandbox. E o mesmo comando do atalho em uso no tablet do autor (docs/07).
+  apt_missing gnome-keyring libsecret-1-0       # the app's sign-in is kept in the keyring
+  # Electron does not open with its sandbox in the chroot (same reason as Chrome): copies the package's launcher to the home and
+  # adds --no-sandbox. It is the same command as the launcher in use on the author's tablet (docs/07).
   local f dst
   for f in /usr/share/applications/*claude*.desktop; do
     [ -f "$f" ] || continue
     dst=$UH/.local/share/applications/$(basename "$f")
-    mkdir -p "$(dirname "$dst")"
+    user_dir "$(dirname "$dst")"
     sed -E 's|^(Exec=[^ ]+)|\1 --no-sandbox|' "$f" | sed 's|--no-sandbox --no-sandbox|--no-sandbox|g' > "$dst"
-    dono "$UH/.local/share/applications"
-    info "atalho do Claude: $dst (com --no-sandbox)"
+    own "$dst"
+    info "Claude launcher: $dst (with --no-sandbox)"
   done
 }
 
 # ------------------------------------------------------------------ menu
-selecionar() {
+select_apps() {
   local sel="${APPS:-}" ids n i l
-  ids=$(printf '%s\n' "$ITENS" | cut -d'|' -f1)
-  if [ -z "$sel" ] && interativo; then
+  ids=$(printf '%s\n' "$ITEMS" | cut -d'|' -f1)
+  if [ -z "$sel" ] && interactive; then
     {
-      echo; echo "Apps basicos/opcionais (so instala o que ainda nao estiver instalado):"
+      echo; echo "Basic/optional apps (installs only what is not installed yet):"
       n=0
-      printf '%s\n' "$ITENS" | while IFS='|' read -r i l; do n=$((n+1)); printf '  %2d) %-14s %s\n' "$n" "$i" "$l"; done
+      printf '%s\n' "$ITEMS" | while IFS='|' read -r i l; do n=$((n+1)); printf '  %2d) %-14s %s\n' "$n" "$i" "$l"; done
       echo
-      echo "Enter = instalar TODOS (padrao) | 0 = nenhum | numeros separados por espaco (ex.: 1 3 9 10)"
-      printf 'Escolha: '
+      echo "Enter = install ALL (default) | 0 = none | numbers separated by spaces (e.g. 1 3 9 10)"
+      printf 'Choose: '
     } >&2
     read -r sel
     case $sel in
@@ -260,8 +274,8 @@ selecionar() {
       0)  sel=none ;;
       *)  local out="" x
           for x in $sel; do
-            case $x in *[!0-9]*) die "escolha invalida: '$x'" ;; esac
-            i=$(printf '%s\n' "$ids" | sed -n "${x}p"); [ -n "$i" ] || die "numero fora da lista: $x"
+            case $x in *[!0-9]*) die "invalid choice: '$x'" ;; esac
+            i=$(printf '%s\n' "$ids" | sed -n "${x}p"); [ -n "$i" ] || die "number not in the list: $x"
             out="$out,$i"
           done
           sel=${out#,} ;;
@@ -270,90 +284,95 @@ selecionar() {
   sel=${sel:-all}
   [ "$sel" = all ] && sel=$(printf '%s\n' "$ids" | paste -sd, -)
   [ "$sel" = none ] && sel=""
-  # valida cada item
+  # checks each item
   local x
   for x in $(echo "$sel" | tr ',' ' '); do
-    printf '%s\n' "$ids" | grep -qx "$x" || die "app desconhecido: '$x' (validos: $(printf '%s\n' "$ids" | paste -sd, -))"
+    printf '%s\n' "$ids" | grep -qx "$x" || die "unknown app: '$x' (valid: $(printf '%s\n' "$ids" | paste -sd, -))"
   done
   echo "$sel"
 }
 
 cmd_apps() {
-  local sel x falhou=""
-  sel=$(selecionar) || exit 1
-  [ -n "$sel" ] || { info "nada selecionado"; return 0; }
-  info "selecionados: $sel"
-  apt_up || die "apt update falhou"
+  local sel x failed=""
+  sel=$(select_apps) || exit 1
+  [ -n "$sel" ] || { info "nothing selected"; return 0; }
+  info "selected: $sel"
+  apt_up || die "apt update failed"
   for x in $(echo "$sel" | tr ',' ' '); do
     info "--- $x"
     case $x in
-      glmark2) item_glmark2 || falhou="$falhou $x" ;;
-      chrome)  item_chrome  || falhou="$falhou $x" ;;
-      claude)  item_claude  || falhou="$falhou $x" ;;
+      glmark2) item_glmark2 || failed="$failed $x" ;;
+      chrome)  item_chrome  || failed="$failed $x" ;;
+      claude)  item_claude  || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
-               apt_se_faltar $(pkgs_do_item "$x") || falhou="$falhou $x" ;;
+               apt_missing $(packages_of "$x") || failed="$failed $x" ;;
     esac
   done
-  # atalho de captura: so se o screenshooter estiver instalado
-  if instalado xfce4-screenshooter; then instalar_autostart_sessao; fi
-  # teclado: se ainda nao ha escolha gravada, pergunta (padrao ABNT2)
-  if [ ! -f "$CFG/kbd" ]; then cmd_teclado; fi
+  # screenshot shortcut: only if the screenshooter is installed
+  if installed xfce4-screenshooter; then install_session_autostart; fi
+  # keyboard: if no choice has been saved yet, ask (default ABNT2)
+  if [ ! -f "$CFG/kbd" ]; then cmd_keyboard; fi
   echo
-  if [ -n "$falhou" ]; then warn "itens com falha:$falhou (veja as mensagens acima)"; return 1; fi
-  info "apps prontos."
+  if [ -n "$failed" ]; then warn "items that failed:$failed (see the messages above)"; return 1; fi
+  info "apps ready."
 }
 
-# autostart (como o usuario, dentro da sessao) que aplica o atalho Shift+Super+S UMA vez
-instalar_autostart_sessao() {
-  [ -x /usr/local/bin/tab-sessao-init ] || { warn "tab-sessao-init ausente; atalho nao instalado"; return 1; }
-  mkdir -p "$UH/.config/autostart"
-  cat > "$UH/.config/autostart/tab-sessao-init.desktop" <<'EOF'
+# autostart (as the user, inside the session) that applies the Shift+Super+S shortcut ONCE
+install_session_autostart() {
+  [ -x /usr/local/bin/tab-session-init ] || { warn "tab-session-init is missing; shortcut not installed"; return 1; }
+  user_dir "$UH/.config/autostart"
+  rm -f "$UH/.config/autostart/tab-sessao-init.desktop"      # name used by older versions
+  cat > "$UH/.config/autostart/tab-session-init.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Tablet chroot - first-session setup
-Exec=/usr/local/bin/tab-sessao-init
+Exec=/usr/local/bin/tab-session-init
 X-GNOME-Autostart-enabled=true
 EOF
-  dono "$UH/.config/autostart"
-  info "atalho Shift+Super+S -> xfce4-screenshooter -r -c sera aplicado na proxima sessao do desktop"
+  own "$UH/.config/autostart"
+  info "the shortcut Shift+Super+S -> xfce4-screenshooter -r -c will be applied in the next desktop session"
 }
 
-# ------------------------------------------------------------------ config do XFCE do autor
+# ------------------------------------------------------------------ the author's XFCE settings
 cmd_xfce_config() {
   local src=/usr/local/share/tab-chroot/xfce dpi="${XFCE_DPI:-144}" ch cur x
-  [ -d "$src" ] || die "config do XFCE nao encontrada em $src (rode via ubuntu-chroot.sh xfce-config)"
-  case $dpi in 96|120|144|168|192) ;; *) die "XFCE_DPI deve ser 96, 120, 144, 168 ou 192 (100%..200%)" ;; esac
+  [ -d "$src" ] || die "XFCE settings not found in $src (run it through ubuntu-chroot.sh xfce-config)"
+  case $dpi in 96|120|144|168|192) ;; *) die "XFCE_DPI must be 96, 120, 144, 168 or 192 (100%..200%)" ;; esac
   if pgrep -u "$U" -x xfce4-session >/dev/null 2>&1 || pgrep -u "$U" -x xfconfd >/dev/null 2>&1; then
-    die "o desktop esta aberto: o XFCE regrava a config ao sair. Feche o desktop (su -c \"sh ubuntu-chroot.sh stop\") e rode de novo"
+    die "the desktop is open: XFCE rewrites its settings when it closes. Close the desktop (su -c \"sh ubuntu-chroot.sh stop\") and run this again"
   fi
-  if interativo && [ -z "${XFCE_DPI:-}" ]; then
-    echo; echo "Escala do XFCE (DPI): 96=100%  120=125%  144=150% (padrao, como no tablet do autor)  168=175%  192=200%"
+  if interactive && [ -z "${XFCE_DPI:-}" ]; then
+    echo; echo "XFCE scale (DPI): 96=100%  120=125%  144=150% (default, as on the author's tablet)  168=175%  192=200%"
     printf 'DPI [144]: '; read -r x; dpi=${x:-144}
-    case $dpi in 96|120|144|168|192) ;; *) die "valor invalido" ;; esac
+    case $dpi in 96|120|144|168|192) ;; *) die "invalid value" ;; esac
   fi
   ch=$UH/.config/xfce4/xfconf/xfce-perchannel-xml
-  mkdir -p "$ch" "$UH/.config/xfce4/panel"
+  user_dir "$ch" "$UH/.config/xfce4/panel" "$UH/.config/autostart"
   for x in xsettings xfce4-panel xfwm4 thunar; do
     cur=$ch/$x.xml
     [ -f "$cur" ] && cp -p "$cur" "$cur.bak-$(date +%Y%m%d%H%M%S)"
     cp "$src/$x.xml" "$cur"
   done
-  # DPI/cursor conforme a escala escolhida (o arquivo de origem esta em 144)
+  # DPI/cursor for the chosen scale (the source file is at 144)
   local cur_sz=$((24 * dpi / 96)); [ "$dpi" = 144 ] && cur_sz=34
   sed -i -e "s|\(name=\"DPI\" type=\"int\" value=\"\)[0-9]*|\1$dpi|" \
          -e "s|\(name=\"CursorThemeSize\" type=\"int\" value=\"\)[0-9]*|\1$cur_sz|" "$ch/xsettings.xml"
   cp "$src/docklike-4.rc" "$UH/.config/xfce4/panel/docklike-4.rc"
-  # janelas centralizadas (o xfconf as vezes reverte o placement no boot; este autostart reaplica)
-  mkdir -p "$UH/.config/autostart"
+  # centred windows (xfconf sometimes reverts the placement at startup; this autostart applies it again)
   cp "$src/autostart/center-windows.desktop" "$UH/.config/autostart/center-windows.desktop"
-  dono "$UH/.config/xfce4"
-  info "config do XFCE aplicada (DPI $dpi, cursor $cur_sz). Backups: *.bak-<data> ao lado dos arquivos. Abra o desktop para ver."
+  own "$UH/.config/xfce4" "$UH/.config/autostart"
+  info "XFCE settings applied (DPI $dpi, cursor $cur_sz). Backups: *.bak-<date> beside the files. Open the desktop to see them."
 }
 
+# repairs homes made by older versions, which left these folders owned by root
+for d in "$UH/.local" "$UH/.local/share" "$UH/.local/share/applications" "$UH/.local/bin" "$UH/.config"; do
+  if [ -d "$d" ] && [ ! -L "$d" ] && [ "$(stat -c %U "$d")" = root ]; then chown "$U:$(id -gn "$U")" "$d"; fi
+done
+
 case "${1:-apps}" in
-  apps)          cmd_apps ;;
-  teclado)       cmd_teclado ;;
-  chrome-idioma) cmd_chrome_idioma ;;
-  xfce-config)   cmd_xfce_config ;;
-  *) sed -n '2,22p' "$0"; exit 1 ;;
+  apps)            cmd_apps ;;
+  keyboard)        cmd_keyboard ;;
+  chrome-language) cmd_chrome_language ;;
+  xfce-config)     cmd_xfce_config ;;
+  *) sed -n '2,20p' "$0"; exit 1 ;;
 esac

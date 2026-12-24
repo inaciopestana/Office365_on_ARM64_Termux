@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Sobe o PulseAudio do Termux (som do chroot). Chamado pelo 'start'; pode rodar sozinho.
-# O chroot fala com ele por TCP em 127.0.0.1 (veja docs/06-storage-and-audio.md).
-# Requer: pkg install pulseaudio
+# Starts Termux's PulseAudio (sound of the chroot). Called by 'start'; it can also run by itself.
+# The chroot talks to it over TCP at 127.0.0.1 (see docs/06-storage-and-audio.md).
+# Requires: pkg install pulseaudio
 pulseaudio --check 2>/dev/null && exit 0
 pulseaudio --start --exit-idle-time=-1 \
   --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" \

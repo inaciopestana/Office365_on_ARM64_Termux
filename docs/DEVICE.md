@@ -1,9 +1,9 @@
 # Reference device and how to collect yours
 
-Output of `scripts/termux/info-dispositivo.sh` on the author's tablet (2026-12-23, Termux without root; the `selinux=` and `kgsl=` lines are left out):
+Output of `scripts/termux/device-info.sh` on the author's tablet (2026-12-23, Termux without root; the `selinux=` and `kgsl=` lines are left out):
 
 ```
-modelo=SM-X710
+model=SM-X710
 build=BP4A.251205.006.X710XXS6EZF1
 bootloader=X710XXS6EZF1
 pda=X710XXS6EZF1
@@ -34,7 +34,7 @@ Notes:
 In **Termux** (not in the chroot, which has no `getprop`):
 
 ```sh
-sh scripts/termux/info-dispositivo.sh | tee ~/info-dispositivo.txt
+sh scripts/termux/device-info.sh | tee ~/device-info.txt
 ```
 
 ## Why it matters

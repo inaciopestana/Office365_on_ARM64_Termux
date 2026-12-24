@@ -67,13 +67,13 @@ branch's build of 2026-12-21, byte for byte (same SHA-256).
 | `GALLIUM_THREAD=0` | Mesa does not hand its work to a separate driver thread | somewhat slower drawing |
 | `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time (only matters with the new `windows.ui`, see [11](11-office-internals.md)) | somewhat slower drawing |
 
-- Using lfdevs' newest release instead (`MESA=novo`) should work for the desktop, Chrome and games. With Office it brings the two
+- Using lfdevs' newest release instead (`MESA=latest`) should work for the desktop, Chrome and games. With Office it brings the two
   defects back unless they have been fixed there in the meantime; this was not checked.
 - `MESA_LOADER_DRIVER_OVERRIDE=zink` (OpenGL over Vulkan) also starts, but Word closed with it.
 
 ## How the script installs it
 
-`scripts/termux/instalar-tudo.sh` uses the build in `mesa/`. Running `ubuntu-chroot.sh fetch` by hand, without `MESA_TARBALL`, downloads the newest lfdevs release instead:
+`scripts/termux/install-all.sh` uses the build in `mesa/`. Running `ubuntu-chroot.sh fetch` by hand, without `MESA_TARBALL`, downloads the newest lfdevs release instead:
 
 1. `fetch` queries `releases?per_page=30` of the repository above and takes the **first** release that has the file
    `mesa-for-android-container_*_ubuntu_resolute_arm64.tar.gz`. **The version is not pinned:** it is the newest release

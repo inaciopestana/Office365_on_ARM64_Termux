@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Prepares the Office environment and calls the watchdog. Usage: begin.sh [WINWORD|EXCEL|POWERPNT]
+. "${OFFICE365_CONF:-$HOME/.config/office365/environment.sh}" || { echo "[error] the configuration is missing; run: office365 install" >&2; exit 1; }
+APP="${1:-WINWORD}"; HERE="$O365_DIR/launcher"
+# IDENTITY_MSA_TICKET: personal account in the older Office. GALLIUM_THREAD and WINE_UI_SERIAL: avoid the black screen (docs/05).
+export IDENTITY_MSA_TICKET=1 GALLIUM_THREAD="${GALLIUM_THREAD:-0}" WINE_UI_SERIAL="${WINE_UI_SERIAL:-1}"
+# without this, name lookups (IPv4 and IPv6 together) took 10 s in the Android chroot
+export RES_OPTIONS="single-request-reopen timeout:1 attempts:4"
+export LC_ALL="$O365_LOCALE" LANG="$O365_LOCALE" LANGUAGE="$O365_LANGUAGE"
+var() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -n1; }
+for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT)\.EXE'); do
+  [ "$(var "$pid" WINEPREFIX)" = "$O365_PREFIX" ] || continue
+  S="$(var "$pid" SODA_IDENTITY_BRIDGE_SOCKET)"
+  if [ -n "$S" ]; then
+    # an app is already open in this prefix: open the other one beside it, without closing anything (the open document would be lost)
+    bash "$HERE/launch.sh" --bridge "$S" || true
+    export WINEPREFIX="$O365_PREFIX" SODA_IDENTITY_BRIDGE_SOCKET="$S" WINEDEBUG="${WINEDEBUG:--all}" WINEDLLOVERRIDES="winemenubuilder=d"
+    export FEX_APP_CONFIG="$O365_RUNNER/share/fex-emu/Config.json" FEX_APP_CONFIG_LOCATION="$O365_RUNNER/share/fex-emu" DISPLAY="${DISPLAY:-:0}"
+    mapfile -t FILES < <(printf %s "${OFFICE_FILES:-}"); unset OFFICE_FILES
+    exec "$O365_RUNNER/bin/wine" "C:\\Program Files\\Microsoft Office\\root\\Office16\\$APP.EXE" "${FILES[@]}"
+  fi
+done
+bash "$HERE/launch.sh" --stop >/dev/null
+# animations: Office downloads a list of experiments that turns them off the next time it opens; here the list is forgotten
+bash "$HERE/stop.sh" >/dev/null 2>&1
+python3 "$HERE/experiments.py" "$O365_PREFIX/user.reg"
+exec python3 "$HERE/watchdog.py" "$APP"

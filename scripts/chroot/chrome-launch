@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Opens Chrome like the desktop launcher does: same command and same environment (keyring).
+
+Install (inside the chroot, as the ordinary user):
+    install -D -m 755 chrome-launch ~/.local/bin/chrome-launch
+Usage (from a terminal, script or program that did NOT inherit the desktop's environment):
+    chrome-launch https://example.com
+
+Why it exists: the user's Chrome must only be opened with
+    /usr/bin/google-chrome-stable --no-sandbox --test-type
+(plus --lang=<language> if you chose one in the apps installer) in the environment of the XFCE session
+(same DBUS_SESSION_BUS_ADDRESS, DISPLAY etc.). Opening it in any other way (default browser through exo-open,
+xdg-open, Gio) breaks the keys kept in the keyring.
+This script looks for the XFCE panel/session processes of the same user, copies their environment
+and opens Chrome with the exact command.
+"""
+import os, re, subprocess, sys
+CMD = ["/usr/bin/google-chrome-stable", "--no-sandbox", "--test-type"]
+
+
+def language():
+    """Language chosen in the installer (tab-apps), if any: adds only --lang=<code>."""
+    try:
+        code = open(os.path.expanduser("~/.config/tab-chroot/chrome-lang")).read().strip()
+    except OSError:
+        return []
+    return ["--lang=" + code] if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?", code) else []
+
+
+def desktop():
+    found = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.stat("/proc/" + pid).st_uid != os.getuid():
+                continue
+            name = open("/proc/%s/comm" % pid).read().strip()
+            if name in ("xfce4-panel", "xfdesktop", "xfce4-session"):
+                raw = open("/proc/%s/environ" % pid, "rb").read().decode("utf-8", "surrogateescape")
+                env = dict(x.split("=", 1) for x in raw.split("\0") if "=" in x)
+                if env.get("DISPLAY") and env.get("DBUS_SESSION_BUS_ADDRESS"):
+                    found[name] = env
+        except OSError:
+            continue
+    for name in ("xfce4-panel", "xfdesktop", "xfce4-session"):
+        if name in found:
+            return found[name]
+    return None
+
+
+if __name__ == "__main__":
+    env = desktop()
+    if env is None:
+        sys.exit("chrome-launch: no open XFCE desktop found; Chrome was not opened")
+    # only addresses and files: nothing starting with "-" becomes a Chrome option
+    targets = [a for a in sys.argv[1:] if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|/", a)]
+    subprocess.Popen(CMD + language() + targets, env=env, cwd=env.get("HOME", "/"), start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

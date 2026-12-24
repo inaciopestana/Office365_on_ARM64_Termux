@@ -1,27 +1,27 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Prepara o Termux (SEM root): pacotes que o ubuntu-chroot.sh e o 'start' usam.
-#   curl, tar     -> 'fetch' (baixa rootfs e Mesa) e 'install' (extrai)
-#   busybox       -> mount/chroot dentro do script (sem ele cai no toybox do Android; nao testado)
-#   pulseaudio    -> som do chroot (chroot-audio)
-#   unzip         -> abre o Mesa que vem em mesa/
-# Uso: sh scripts/termux/bootstrap-termux.sh
+# Prepares Termux (NO root): packages used by ubuntu-chroot.sh and 'start'.
+#   curl, tar     -> 'fetch' (downloads the rootfs and Mesa) and 'install' (extracts)
+#   busybox       -> mount/chroot inside the script (without it, Android's toybox is used; not tested)
+#   pulseaudio    -> sound of the chroot (chroot-audio)
+#   unzip         -> opens the Mesa kept in mesa/
+# Usage: sh scripts/termux/bootstrap-termux.sh
 set -u
 case "${PREFIX:-}" in
   */com.termux/*) ;;
-  *) echo "ERRO: rode isto dentro do Termux"; exit 1 ;;
+  *) echo "ERROR: run this inside Termux"; exit 1 ;;
 esac
-# O pkg sorteia um espelho a cada vez, e as vezes o sorteado recusa ("429 Too Many Requests"): nesse caso usa o principal.
-# Para escolher outro depois: termux-change-repo
-# Atualiza tudo antes de instalar: num Termux recem-instalado, um pacote novo com bibliotecas antigas nao abre
-# ("CANNOT LINK EXECUTABLE ... libcrypto.so"). --force-confold: nao para para perguntar sobre arquivos de configuracao.
-atualiza() { pkg "$@" upgrade -y -o Dpkg::Options::=--force-confold; }
-principal() {
+# pkg draws a mirror at random, and sometimes that one refuses ("429 Too Many Requests"): in that case, use the main one.
+# To choose another one later: termux-change-repo
+# Updates everything before installing: in a freshly installed Termux, a new package with old libraries does not open
+# ("CANNOT LINK EXECUTABLE ... libcrypto.so"). --force-confold: does not stop to ask about configuration files.
+upgrade() { pkg "$@" upgrade -y -o Dpkg::Options::=--force-confold; }
+main_mirror() {
   M=$PREFIX/etc/termux
   [ -f "$M/mirrors/default" ] || return 1
-  echo "O espelho sorteado falhou; usando o principal do Termux."
-  ln -sfn "$M/mirrors/default" "$M/chosen_mirrors" && atualiza --check-mirror
+  echo "The mirror drawn at random failed; using Termux's main mirror."
+  ln -sfn "$M/mirrors/default" "$M/chosen_mirrors" && upgrade --check-mirror
 }
-{ atualiza || principal; } && pkg install -y curl tar busybox pulseaudio unzip || { echo "ERRO: pkg falhou"; exit 1; }
+{ upgrade || main_mirror; } && pkg install -y curl tar busybox pulseaudio unzip || { echo "ERROR: pkg failed"; exit 1; }
 echo
-echo "OK. Proximo passo: sh scripts/termux/instalar.sh"
-echo "Apps necessarios fora do Termux: Termux:X11 (APK) e o gerenciador de root (KernelSU) do passo 0."
+echo "OK. Next step: sh scripts/termux/install.sh"
+echo "Apps needed outside Termux: Termux:X11 (APK) and the root manager (KernelSU) of step 0."

@@ -1,12 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# start                 -> abre o desktop XFCE (Termux:X11 + KGSL)
-# start run <comando>   -> comando como root no chroot (ex.: start run apt update)
-# start root            -> shell root no chroot
-# start stop | status | perf on|off|status | start [usuario]  (repassa ao ubuntu-chroot.sh)
-# WAKE=1 start          -> mantem o wake-lock do Termux durante o desktop (opcional)
+# start                 -> opens the XFCE desktop (Termux:X11 + KGSL)
+# start run <command>   -> command as root in the chroot (e.g. start run apt update)
+# start root            -> root shell in the chroot
+# start stop | status | perf on|off|status | start [user]  (passed on to ubuntu-chroot.sh)
+# WAKE=1 start          -> keeps Termux's wake lock while the desktop is open (optional)
 #
-# Antes de qualquer subcomando (menos stop/status/perf) sobe o PulseAudio do Termux,
-# se o script chroot-audio existir. Nao precisa abrir nada ao iniciar o Termux.
+# Before any subcommand (except stop/status/perf) it starts Termux's PulseAudio,
+# if the chroot-audio script exists. Nothing needs to be opened when Termux starts.
 S=$HOME/ubuntu-chroot.sh
 sub=${1:-desktop}
 [ $# -gt 0 ] && shift

@@ -26,24 +26,24 @@ sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulse
 ## Install the scripts
 
 ```sh
-sh scripts/termux/instalar.sh          # no root, from the repository cloned in Termux
+sh scripts/termux/install.sh          # no root, from the repository cloned in Termux
 ```
 
-It **starts by** running `instalar-x11.sh`: it gets the Termux permissions it needs (install unknown apps, all files),
+It **starts by** running `install-x11.sh`: it gets the Termux permissions it needs (install unknown apps, all files),
 asks which **Termux:X11** you want — the official nightly or the author's no-touchpad-pinch build — and installs the APK.
-Details in [02b](02b-termux-x11-no-pinch.md). Skip that step with `SKIP_X11=1 sh scripts/termux/instalar.sh`.
+Details in [02b](02b-termux-x11-no-pinch.md). Skip that step with `SKIP_X11=1 sh scripts/termux/install.sh`.
 
 Installs `~/ubuntu-chroot.sh`, `$PREFIX/bin/start` and `$PREFIX/bin/chroot-audio` (with `.bak` copies of old ones).
-It also copies `scripts/chroot/`, `config/xfce/` and `office/` to `~/tab-chroot-files`, which the `apps`, `teclado`, `chrome-idioma`, `xfce-config` and
+It also copies `scripts/chroot/`, `config/xfce/` and `office/` to `~/tab-chroot-files`, which the `apps`, `keyboard`, `chrome-language`, `xfce-config` and
 `office` commands need.
 
-Alternative through `adb push` (uses root to copy from `/sdcard/Download`): `scripts/termux/instalar-via-adb.sh`. It installs only the three
+Alternative through `adb push` (uses root to copy from `/sdcard/Download`): `scripts/termux/install-via-adb.sh`. It installs only the three
 commands, enough for Ubuntu and XFCE; for the commands listed above, clone the repository.
 
 ## Check
 
 ```sh
-sh scripts/termux/info-dispositivo.sh
+sh scripts/termux/device-info.sh
 su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, /dev/kgsl-3d0, downloads
 ```
 

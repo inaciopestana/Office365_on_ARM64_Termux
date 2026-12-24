@@ -14,9 +14,9 @@
 
 ```sh
 cd Office365_on_ARM64_Termux && git pull
-SKIP_X11=1 sh scripts/termux/instalar.sh
+SKIP_X11=1 sh scripts/termux/install.sh
 su -c "sh $HOME/ubuntu-chroot.sh office"                             # Office in Brazilian Portuguese (default)
-su -c "OFFICE_IDIOMA=en-US sh $HOME/ubuntu-chroot.sh office"         # or in another language
+su -c "OFFICE_LANG=en-US sh $HOME/ubuntu-chroot.sh office"           # or in another language
 ```
 
 ### 2. In the desktop: Office
@@ -25,8 +25,8 @@ su -c "OFFICE_IDIOMA=en-US sh $HOME/ubuntu-chroot.sh office"         # or in ano
 start
 ```
 
-A terminal titled *Office 365* opens by itself and runs `office365 instalar`. It first asks whether you accept
-[Microsoft's terms](https://www.microsoft.com/useterms) (`s` = yes), because Microsoft's own installer then runs without a window. The Office stage took about 10 minutes on the author's tablet; a slower
+A terminal titled *Office 365* opens by itself and runs `office365 install`. It first asks whether you accept
+[Microsoft's terms](https://www.microsoft.com/useterms) (`y` = yes), because Microsoft's own installer then runs without a window. The Office stage took about 10 minutes on the author's tablet; a slower
 connection takes longer. It does this:
 
 | Stage | What happens |
@@ -40,7 +40,7 @@ connection takes longer. It does this:
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 
 If something fails or you close the terminal, open the desktop again (the terminal comes back until the installation ends) or run
-`office365 instalar`: finished stages are skipped.
+`office365 install`: finished stages are skipped.
 
 ### 3. First time in Word
 
@@ -55,28 +55,27 @@ downloads **all of them at once** in the background, including the Windows 10 on
 folder that Office uses. They appear the next time you open Word. It happens once; if it fails, it tries again the next time an app closes.
 
 - Office itself brings the list of fonts. If nothing was downloaded, open Word's font list, choose a font that has the cloud and close Word.
-- `--fontes windows` on `office365 instalar` or `ajustar` limits it to the Windows 10 fonts, and `--fontes nao` turns it off. It stops if there
-  are less than 2 GB free. The log is `~/.cache/office365/fontes.log`.
+- `--fonts windows` on `office365 install` or `adjust` limits it to the Windows 10 fonts, and `--fonts none` turns it off. It stops if there
+  are less than 2 GB free. The log is `~/.cache/office365/fonts.log`.
 
 ## Daily use
 
 | Command | What it does |
 |---|---|
 | menu *Office 365*, or `office365 word` / `excel` / `powerpoint [files]` | opens the app |
-| `office365 ver` | what is installed, and how many crashes were recorded or avoided |
-| `office365 conta` | checks the account and signs in again if needed |
-| `office365 ajustar` | redoes the adjustments without reinstalling |
-| `office365 parar` | ends Office, Wine and the sign-in bridge |
-| `office365 fontes ver`, `windows` or `tudo` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
-| `office365 composicao nova` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
-| `office365 registro liga` / `desliga` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
+| `office365 status` | what is installed, and how many crashes were recorded or avoided |
+| `office365 account` | checks the account and signs in again if needed |
+| `office365 adjust` | redoes the adjustments without reinstalling |
+| `office365 stop` | ends Office, Wine and the sign-in bridge |
+| `office365 fonts status`, `windows` or `all` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
+| `office365 composition new` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
+| `office365 log on` / `off` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
 
-The commands and messages are in Portuguese, like the other scripts of this repository. To update these scripts later, repeat steps 1 and 2: Office is
-not installed again.
+To update these scripts later, repeat steps 1 and 2: Office is not installed again.
 
-Options of `office365 instalar`: `--idioma en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
-`--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefixo FOLDER`, `--sem-conta`, `--sem-menu`,
-`--sem-padrao`, `--fontes tudo|windows|nao`, `--aceito-termos` (you have read and accept the terms; skips the question).
+Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
+`--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefix FOLDER`, `--no-account`, `--no-menu`,
+`--no-defaults`, `--fonts all|windows|none`, `--accept-terms` (you have read and accept the terms; skips the question).
 
 ## Good to know
 
@@ -85,30 +84,30 @@ Options of `office365 instalar`: `--idioma en-US`, `--dpi 96|120|144|168|192` (1
 - **Save something unimportant first** and check it on onedrive.com before trusting it with real work.
 - The first opening after a reboot is slower: the launcher reads the program's files beforehand.
 - If an app crashes while opening, the launcher records it and opens it again by itself (up to 3 times).
-- Fonts: the ones downloaded by `office365 fontes` are for use inside Office. Do not copy Windows' own font files here unless your licence allows it.
+- Fonts: the ones downloaded by `office365 fonts` are for use inside Office. Do not copy Windows' own font files here unless your licence allows it.
 
 ## Remove it
 
-Everything lives in these places; delete them with the desktop's file manager or `rm`, after `office365 parar`:
+Everything lives in these places; delete them with the desktop's file manager or `rm`, after `office365 stop`:
 
 ```text
 ~/.wine-office365                      Office and its Windows prefix (documents saved in "Documents" may be inside!)
 ~/.local/share/office365               launcher, bridge and runner
 ~/.config/office365, ~/.cache/office365
-~/.local/bin/office365, ~/.local/bin/office365-retorno-login
+~/.local/bin/office365, ~/.local/bin/office365-signin-callback
 ~/.local/share/applications/office365-*.desktop, ~/.config/menus/applications-merged/office365.menu
 ~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*.png
-~/.config/autostart/office365-instalar.desktop (only if the installation did not finish)
+~/.config/autostart/office365-setup.desktop (only if the installation did not finish)
 ```
 
-`~/.config/mimeapps.list.antes-office365` is the copy of the file associations from before the installation. The sign-in stays in the keyring
+`~/.config/mimeapps.list.before-office365` is the copy of the file associations from before the installation. The sign-in stays in the keyring
 ([08](08-keyring.md)) until you delete it there.
 
 ## Credits
 
 - **[Bottles](https://usebottles.com)** (mirkobrombin and contributors, GPL-3.0): the Soda runner, the *identity bridge* that signs in to
   the Microsoft account, and the recipe of Windows components that the Office installer needs. This project uses that basic structure;
-  the bridge is redistributed in [`office/ponte/`](../office/ponte/README.md) with its licence and our changes marked. If you
+  the bridge is redistributed in [`office/bridge/`](../office/bridge/README.md) with its licence and our changes marked. If you
   use Bottles, the same runner also works inside it.
 - [Wine](https://www.winehq.org) and [Valve's Proton/Wine](https://github.com/ValveSoftware/wine); [FEX-Emu](https://github.com/FEX-Emu/FEX).
 - [ttv20/wine4office](https://github.com/ttv20/wine4office): the idea of handing the personal-account ticket to the licence request.

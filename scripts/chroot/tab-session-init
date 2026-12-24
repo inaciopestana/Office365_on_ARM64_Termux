@@ -1,0 +1,17 @@
+#!/bin/bash
+# tab-session-init -- runs as the USER, inside the XFCE session (autostart); applies first-time settings.
+# Today: the shortcut Shift+Super+S -> xfce4-screenshooter -r -c (captures an area to the clipboard),
+# only if xfce4-screenshooter is installed and only ONCE (if you delete the shortcut later, it does not come back).
+M=$HOME/.config/tab-chroot/screenshot-shortcut-applied
+command -v xfce4-screenshooter >/dev/null 2>&1 || exit 0
+[ -f "$M" ] && exit 0
+# waits for the session's xfconfd/xfsettingsd (up to ~30 s)
+for _ in $(seq 1 30); do
+  xfconf-query -c xfce4-keyboard-shortcuts -l >/dev/null 2>&1 && break
+  sleep 1
+done
+P='/commands/custom/<Shift><Super>s'
+if xfconf-query -c xfce4-keyboard-shortcuts -p "$P" >/dev/null 2>&1 \
+   || xfconf-query -c xfce4-keyboard-shortcuts -p "$P" -n -t string -s "xfce4-screenshooter -r -c"; then
+  mkdir -p "$(dirname "$M")" && : > "$M"
+fi

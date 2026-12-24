@@ -1,6 +1,6 @@
 __pycache__/
 *.pyc
 *.bak
-# extraidos de mesa/*.zip pelo instalar-tudo.sh
+# extracted from mesa/*.zip by install-all.sh
 mesa/*.tar.gz
 mesa/sha256sums.txt

@@ -76,8 +76,8 @@ have the new values (table below). This is why a fresh install already matches t
 
 ## Install (automatic: the install script asks)
 
-`scripts/termux/instalar.sh` runs [`scripts/termux/instalar-x11.sh`](../scripts/termux/instalar-x11.sh) **first**.
-It can also be run alone: `sh scripts/termux/instalar-x11.sh`. It does two things:
+`scripts/termux/install.sh` runs [`scripts/termux/install-x11.sh`](../scripts/termux/install-x11.sh) **first**.
+It can also be run alone: `sh scripts/termux/install-x11.sh`. It does two things:
 
 **1. Termux permissions, from the very start.** It needs two of them:
 
@@ -112,15 +112,15 @@ other are the **`universal`** and **`sharedUid`** variants (`sharedUid` declares
 between those needs an uninstall first — with root the script offers to do it. Uninstalling also clears the app's
 saved preferences, which is what lets the new defaults apply.
 
-Non-interactive use (for example from another script): `X11_CHOICE=normal|nopinch|nopinch-plain|pular`, `X11_VARIANT=universal|sharedUid`
-(default `universal`), `NO_ROOT=1` (never call `su`), and `SKIP_X11=1` on `instalar.sh` to skip this whole step. Without a
+Non-interactive use (for example from another script): `X11_CHOICE=normal|nopinch|nopinch-plain|skip`, `X11_VARIANT=universal|sharedUid`
+(default `universal`), `NO_ROOT=1` (never call `su`), and `SKIP_X11=1` on `install.sh` to skip this whole step. Without a
 terminal and without `X11_CHOICE` it skips the installation.
 
 Manual alternative: copy the APK from [`apk/`](../apk/) (check it with `sha256sum -c SHA256SUMS`) and install it by hand.
 
 > **Tested only with simulated commands** (a fake `su`, `pm`, `am`, `termux-open` and `curl`, run as an unprivileged user,
-> including an interactive terminal session). It was **not run on the tablet**: root install, the Settings screens and the
-> nightly download are untested on a real device.
+> including an interactive terminal session). On the tablet, the installation from scratch of 2026-12-24 went through this step and the desktop
+> opened; the other paths (without root, the nightly, `sharedUid`) were not tried on a real device.
 
 ## Termux:X11 settings that this setup expects
 
