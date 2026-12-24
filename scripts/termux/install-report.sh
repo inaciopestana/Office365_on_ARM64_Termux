@@ -196,6 +196,19 @@ print("\n== files of Office's address list")
 for d, _, fs in os.walk(sys.argv[1] + "/.wine-office365/drive_c/users"):
     if "WebServiceCache" in d or "/OTele" in d:
         for x in fs: s = os.stat(os.path.join(d, x)); print("  %s %8d  %s" % (f_(s.st_mtime), s.st_size, mask(os.path.join(d, x).split("/Local/")[-1])[:150]))
+import struct
+print("\n== certificate revocation answers kept by Wine (when each one arrived, until when it is valid)")
+for p in sorted(glob.glob(C + "/users/*/AppData/LocalLow/Microsoft/CryptnetUrlCache/Content/*"), key=os.path.getmtime):
+    b = open(p, "rb").read(); h = b[23:35]
+    print("  %s  %s  %s" % (f_(os.stat(p).st_mtime), os.path.basename(p)[:10], "valid until %s, result %08x" % (f_(struct.unpack("<Q", h[:8])[0] / 1e7 - 11644473600), struct.unpack("<I", h[8:12])[0]) if len(h) == 12 else "%d bytes" % len(b)))
+print("== lists and answers in the internet cache")
+for d, _, fs in os.walk(C + "/users"):
+    if not re.search(r"(?i)inetcache|temporary internet|content\.ie5", d): continue
+    for x in fs:
+        s = os.stat(os.path.join(d, x))
+        if re.search(r"(?i)\.crl|ocsp|pki", x) or s.st_size > 200000: print("  %s %9d bytes  %s" % (f_(s.st_mtime), s.st_size, mask(x)[:80]))
+print("== installer: when each opening began and ended")
+for p in sorted(glob.glob(sys.argv[1] + "/.cache/office365/opening-*.log")): print("  %s -> %s" % (os.path.basename(p), f_(os.stat(p).st_mtime)))
 for hive in ("user.reg", "system.reg"):
     t = open(sys.argv[1] + "/.wine-office365/" + hive, encoding="utf-8", errors="replace").read()
     for pat in (r"Common\\\\Internet", r"Common\\\\ServicesManagerCache", r"SystemCertificates\\\\Root\\\\Certificates", r"NetworkList", r"Common\\\\Identity", r"FirstRun", r"Common\\\\ClientTelemetry"):
