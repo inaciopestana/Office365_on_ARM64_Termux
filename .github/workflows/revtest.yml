@@ -2,26 +2,19 @@ name: revtest
 on:
   push:
     branches: [test/revocation]
-permissions:
-  contents: read
 jobs:
-  revtest:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
-    container:
-      image: ubuntu:26.04
-      options: --shm-size=2g --security-opt seccomp=unconfined
+  dns:
+    runs-on: ubuntu-24.04
     steps:
       - run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update; apt-get install -y --no-install-recommends git ca-certificates sudo xvfb xauth openssl
-          useradd -m -s /bin/bash tab
-      - uses: actions/checkout@v7
-      - run: bash office/dependencies.sh pt-BR
-      - name: revocation test
-        run: cp -r .github/revtest /usr/local/share/revtest && chmod -R a+rX /usr/local/share && sudo -u tab -H bash /usr/local/share/revtest/run.sh
-      - name: the same addresses without Wine
-        run: |
-          for h in officeclient.microsoft.com ecs.office.com odc.officeapps.live.com login.live.com fs.microsoft.com; do echo "== $h"
-            openssl s_client -connect $h:443 -servername $h -showcerts </dev/null 2>/dev/null | awk '/BEGIN CERT/{n++} /BEGIN CERT/,/END CERT/{print > ("/tmp/c" n ".pem")}'
-            for c in /tmp/c*.pem; do openssl x509 -in $c -noout -subject -enddate; openssl x509 -in $c -noout -text | grep -E "URI:" | sed 's/^ *//'; for u in $(openssl x509 -in $c -noout -text | grep -A6 "CRL Distribution" | grep -oE "http://[^ ]+\.crl"); do curl -s -o /tmp/x.crl -w "   %{http_code} %{size_download} bytes %{time_total}s  $u\n" "$u"; openssl crl -inform DER -in /tmp/x.crl -noout -text 2>/dev/null | grep -c "Serial Number" | sed 's/^/   revoked entries: /'; done; done; rm -f /tmp/c*.pem; done
+          sudo apt-get update -qq; sudo apt-get install -y -qq dnsutils netcat-openbsd >/dev/null
+          echo "== who owns the address that does not answer"; whois 52.109.108.83 2>/dev/null | head -3 || true
+          for ip in 52.109.108.83 52.110.9.144; do for i in 1 2 3; do if nc -zw5 $ip 443; then echo "$ip answers"; else echo "$ip NO ANSWER"; fi; done; done
+          timeout 10 openssl s_client -connect 52.109.108.83:443 -servername officeclient.microsoft.com </dev/null 2>/dev/null | openssl x509 -noout -subject -enddate || true
+          curl -m 10 -s -o /dev/null -w 'http %{http_code} connect %{time_connect}\n' --resolve officeclient.microsoft.com:443:52.109.108.83 'https://officeclient.microsoft.com/config16?lcid=1046&syslcid=1046&uilcid=1046&build=16.0.14326&crev=3' || true
+          echo "== chains"
+          for ns in 1.1.1.1 8.8.8.8 9.9.9.9; do echo "-- $ns"; dig @$ns officeclient.microsoft.com A +noall +answer; done
+          echo "== as asked from Brazil (Google passes the network on)"
+          for n in $(seq 12); do for net in 200.160.2.0/24 189.6.0.0/24 177.32.0.0/24 187.10.0.0/24; do dig @8.8.8.8 officeclient.microsoft.com A +subnet=$net +noall +answer | awk '{printf "%s:%s:%s ", $2,$4,$5} END{print ""}'; done; sleep 4; done | sed -E 's/52\.110\.([0-9]+)\.[0-9]+/52.110.\1.x/g' | sed -E 's/[0-9]+:(CNAME|A)/\1/g' | sort | uniq -c | sort -rn | cut -c1-420
+          echo "== authoritative, step by step"
+          dig officeclient.microsoft.com +trace +nodnssec A 2>/dev/null | tail -12
