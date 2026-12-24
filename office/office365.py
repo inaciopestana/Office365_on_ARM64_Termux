@@ -2,7 +2,7 @@
 """Microsoft 365 (Word, Excel and PowerPoint 2108) on Ubuntu ARM64, with the modified Soda. Run as the desktop user, without sudo.
 
   office365 install             does everything, in steps; if it stops halfway, run it again and it continues
-  office365 word|excel|powerpoint [files]
+  office365 word|excel|powerpoint [files]       (and the other apps you installed)
   office365 account             signs in to the Microsoft account (opens Chrome) and tests it
   office365 status              shows what is installed and what is missing
   office365 adjust              redoes only the settings, without reinstalling Office
@@ -17,6 +17,8 @@ Options of install:
   --odt FILE            setup.exe or officedeploymenttool_*.exe already downloaded
   --runner FOLDER|ZIP   runner already installed, or soda-office365-arm64.zip already downloaded
   --prefix FOLDER       Wine folder (default ~/.wine-office365)
+  --apps word,excel     which apps (default word,excel,powerpoint). outlook, onenote, access and publisher can be chosen too, but were
+                        never tested here. To add one later, run install again with the new list; nothing is ever removed
   --no-account --no-menu --no-defaults    skip these steps
   --fonts all           Office's cloud fonts, downloaded by themselves when the first app is closed: all (default), windows or none
   --accept-terms        you have already read and accept Microsoft's terms (without it, the installer asks)
@@ -37,14 +39,21 @@ ODT_CDN = "https://officecdn.microsoft.com/pr/wsus/setup.exe"  # the ODT's setup
 ODT_AUTHOR = "50facf295f357d8230b4d50678536148e32f34b4ac33387269d5a72c93ff810a"  # setup.exe used on the author's tablet
 APPS = (("word", "Word", "WINWORD", "wordicon.exe", "Create and edit documents"),
         ("excel", "Excel", "EXCEL", "xlicons.exe", "Create and edit spreadsheets"),
-        ("powerpoint", "PowerPoint", "POWERPNT", "pptico.exe", "Create and edit presentations"))
+        ("powerpoint", "PowerPoint", "POWERPNT", "pptico.exe", "Create and edit presentations"),
+        ("outlook", "Outlook", "OUTLOOK", "outicon.exe", "E-mail and calendar"),          # from here on: never tested
+        ("onenote", "OneNote", "ONENOTE", "joticon.exe", "Notes"),
+        ("access", "Access", "MSACCESS", "accicons.exe", "Databases"),
+        ("publisher", "Publisher", "MSPUB", "pubs.exe", "Publications"))
+DEFAULT_APPS = ["word", "excel", "powerpoint"]
 OOX = "application/vnd.openxmlformats-officedocument."
 TYPES = {"word": (["application/msword", OOX + "wordprocessingml.document"],
                   ["application/rtf", "text/rtf", "application/msword-template", OOX + "wordprocessingml.template", "application/vnd.ms-word.document.macroenabled.12"]),
          "excel": (["application/vnd.ms-excel", OOX + "spreadsheetml.sheet"],
                    ["text/csv", OOX + "spreadsheetml.template", "application/vnd.ms-excel.sheet.macroenabled.12", "application/vnd.ms-excel.sheet.binary.macroenabled.12"]),
          "powerpoint": (["application/vnd.ms-powerpoint", OOX + "presentationml.presentation"],
-                        [OOX + "presentationml.slideshow", OOX + "presentationml.template", "application/vnd.ms-powerpoint.presentation.macroenabled.12"])}
+                        [OOX + "presentationml.slideshow", OOX + "presentationml.template", "application/vnd.ms-powerpoint.presentation.macroenabled.12"]),
+         "outlook": ([], ["application/vnd.ms-outlook"]), "onenote": ([], ["application/onenote"]),
+         "access": ([], ["application/vnd.ms-access", "application/msaccess"]), "publisher": ([], ["application/vnd.ms-publisher"])}
 # classes of windows.ui.dll that Office uses through Windows Runtime activation
 UI_CLASSES = ["Windows.UI.Composition." + x for x in (
     "CompositionEffectSourceParameter", "CompositionPath", "Compositor", "Core.CompositorController", "Interactions.CompositionConditionalValue",
@@ -147,18 +156,29 @@ def download(url, target, name=""):
 def load(a=None):
     C.update({"prefix": H + "/.wine-office365", "runner": "", "language": "pt-BR", "dpi": 144, "composition": "2108"})
     if os.path.exists(CONF):
-        C.update({OLD_KEYS.get(k, k): OLD_VALUES.get(v, v) for k, v in json.loads(read(CONF)).items()})
+        C.update({OLD_KEYS.get(k, k): OLD_VALUES.get(v, v) if isinstance(v, str) else v for k, v in json.loads(read(CONF)).items()})
     for k in ("prefix", "language", "dpi"):
         v = getattr(a, k, None)
         if v:
             C[k] = os.path.abspath(os.path.expanduser(v)) if k == "prefix" else v
     if getattr(a, "fonts", None):
         C["fonts"] = a.fonts
+    if getattr(a, "apps", None):
+        C["apps"] = pick_apps(a.apps)
     if not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}", C["language"]):
         die("STOP: invalid language: %s (use the form pt-BR, en-US, es-ES...)" % C["language"])
     global P, R, ROOT, S32
     P, R = C["prefix"], C["runner"]
     ROOT, S32 = P + "/drive_c/Program Files/Microsoft Office/root", P + "/drive_c/windows/system32"
+
+
+def pick_apps(text):
+    """'word,excel' or '1,2' -> ['word', 'excel'], in the order of APPS."""
+    names = [x[0] for x in APPS]
+    got = [names[int(x) - 1] if x.isdigit() and 0 < int(x) <= len(names) else x for x in re.split(r"[,\s]+", text.strip().lower()) if x]
+    if not got or set(got) - set(names):
+        die("STOP: unknown app in '%s'. Choose from: %s" % (text, ", ".join(names)))
+    return [n for n in names if n in got]
 
 
 def save():
@@ -209,7 +229,7 @@ def close_wine():
 def is_open():
     for d in glob.glob("/proc/[0-9]*"):
         try:
-            if re.search(rb"(WINWORD|EXCEL|POWERPNT)\.EXE", read(d + "/cmdline", "rb"), re.I) and ("WINEPREFIX=" + P).encode() in read(d + "/environ", "rb").split(b"\0"):
+            if re.search(("(%s)\\.EXE" % "|".join(x[2] for x in APPS)).encode(), read(d + "/cmdline", "rb"), re.I) and ("WINEPREFIX=" + P).encode() in read(d + "/environ", "rb").split(b"\0"):
                 return True
         except OSError:
             continue
@@ -281,10 +301,10 @@ import requests"""], capture_output=True, text=True)
     if not os.environ.get("DISPLAY"):
         die("STOP: run it in a terminal inside the XFCE desktop (the sign-in opens Chrome)")
     free = shutil.disk_usage(H).free / 1e9
-    if free < 14 and not installed():
-        die("STOP: about 14 GB of free space are needed (there are %.1f GB)" % free)
+    if free < 10 and not installed():
+        die("STOP: about 10 GB of free space are needed (there are %.1f GB)" % free)
     if is_open():
-        die("STOP: save and close Word, Excel and PowerPoint first")
+        die("STOP: save and close the Office apps first")
     check("packages, language and space", True, "%.0f GB free" % free)
 
 
@@ -391,7 +411,7 @@ def odt(asked):
         shutil.rmtree(t)
         if not src:
             die("STOP: %s is not the Office Deployment Tool" % a)
-    left_out = ("Access", "Bing", "Groove", "Lync", "OneDrive", "OneNote", "Outlook", "Publisher", "Teams")
+    left_out = sorted(["Bing", "Groove", "Lync", "OneDrive", "Teams"] + [x[1] for x in APPS if x[0] not in chosen()])
     write(d + "/configuration.xml", """<Configuration>
   <Add OfficeClientEdition="64" Channel="Current" Version="%s">
     <Product ID="O365HomePremRetail">
@@ -407,12 +427,24 @@ def odt(asked):
 
 
 def installed():
-    return all(os.path.exists(ROOT + "/Office16/" + a[2] + ".EXE") for a in APPS)
+    """The apps (rows of APPS) that are in the prefix; empty if there is no Office."""
+    return [a for a in APPS if os.path.exists(ROOT + "/Office16/" + a[2] + ".EXE")]
+
+
+def chosen():
+    return C.get("apps") or DEFAULT_APPS
+
+
+def complete():
+    return set(chosen()) <= {a[0] for a in installed()}
+
+
+def titles(rows):
+    t = [a[1] for a in rows]
+    return " and ".join(filter(None, (", ".join(t[:-1]), t[-1]))) if t else "Office"
 
 
 def office(odt_folder):
-    if installed():
-        return check("Word, Excel and PowerPoint", True, "already installed, version %s" % version())
     if os.path.exists(P + "/drive_c") and not os.path.exists(P + "/.office365"):
         die("STOP: %s already exists and was not created by this installer; use --prefix with another folder" % P)
     os.makedirs(P, exist_ok=True)
@@ -423,7 +455,8 @@ def office(odt_folder):
         close_wine()
     if not os.path.isdir(P + "/drive_c/windows/syswow64"):
         die("STOP: the prefix was not created properly in %s" % P)
-    say("== installing Office %s in %s (downloads about 3 GB; it took about 10 minutes on the author's tablet)" % (OFFICE_VERSION, C["language"]))
+    say("== installing %s %s in %s" % (titles([a for a in APPS if a[0] in chosen()]), OFFICE_VERSION, C["language"]))
+    say("   Up to 50% it downloads from Microsoft (about 3 GB; the time depends on your internet). The other half takes about 2 minutes")
     log, st = CACHE + "/install.log", {"n": "0", "t": time.time(), "end": False, "warned": False}
 
     def watch():
@@ -433,7 +466,7 @@ def office(odt_folder):
                 st["warned"] = True
                 say("  WARNING: stuck at %s%% for 30 min. If you want, cancel with Ctrl+C and run again" % st["n"])
     threading.Thread(target=watch, daemon=True).start()
-    p = subprocess.Popen(["bash", HERE + "/install-odt.sh", P, odt_folder, R], env=environment(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    p = subprocess.Popen(["bash", HERE + "/install-odt.sh", P, odt_folder, R, *[a[2] for a in APPS if a[0] in chosen()]], env=environment(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     try:
         with open(log, "a") as f:
             f.write("\n##### %s\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
@@ -454,9 +487,9 @@ def office(odt_folder):
         die("cancelled; run again to continue")
     st["end"] = True
     close_wine()
-    if not installed():
+    if not complete():
         die("STOP: Office did not finish installing; see %s" % log.replace(H, "~"))
-    check("Word, Excel and PowerPoint", True, "version %s" % version())
+    check(titles(installed()), True, "version %s" % version())
 
 
 def version():
@@ -538,7 +571,7 @@ def composition(which, only_items=False):
 
 def guard():
     """Our version.dll: works around a rare crash of AppV while opening. It is only turned on if Office's code is the known one and the test passes."""
-    apps = [a[2] + ".EXE" for a in APPS]
+    apps = [a[2] + ".EXE" for a in installed()]
     key = r"HKCU\Software\Wine\AppDefaults\%s\DllOverrides"
     ok = False
     for n in os.listdir(ROOT + "/Office16"):
@@ -567,6 +600,47 @@ def guard():
             wine("reg", "delete", key % a, "/v", "version", "/f")
         close_wine()
     check("guard against crashes while opening", good, "200 of 200 in the test" if good else "the test failed (code %s); turned off" % rc, required=False)
+
+
+# ------------------------------------------------------------------ first opening
+def addresses_ready():
+    """Did Office already store Microsoft's list of addresses? Without it, the Sign in button has nowhere to go and does nothing."""
+    return bool(re.search(r"WebServiceCache\\\\AllUsers\\\\officeclient\.microsoft\.com\\\\config16--lcid=", read(P + "/user.reg"), re.I))
+
+
+def first_opening():
+    """Opens an app once and closes it, so that Office fetches that list now. On the author's tablet the request timed out in the first
+    opening after the installation, and Sign in only worked the next time Word was opened (docs/11)."""
+    if addresses_ready():
+        return check("Office ready for the sign-in", True)
+    app = installed()[0]
+    folder = P + "/drive_c/users/*/AppData/Local/Microsoft/Office/16.0/WebServiceCache/AllUsers/officeclient.microsoft.com/*"
+    wait, flag = int(os.environ.get("OFFICE365_WAIT", "75")), CACHE + "/stopping"
+    say("== preparing the first opening: %s opens by itself and closes in about 1 minute. Do not use it yet" % app[1])
+    notify("%s opens by itself for a moment and closes. Do not use it yet" % app[1])
+    for attempt in range(3):
+        before = set(glob.glob(folder))
+        with open(CACHE + "/prepare.log", "a") as f:
+            p = subprocess.Popen(["bash", DIR + "/launcher/begin.sh", app[2]], stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
+        t = time.time()
+        while time.time() - t < wait and p.poll() is None and not any(os.path.getsize(x) > 50000 for x in set(glob.glob(folder)) - before):
+            time.sleep(1)
+        time.sleep(min(8, wait))      # lets it finish opening and write the registry
+        write(flag, "")               # the watchdog does not treat this as a crash
+        wine("taskkill", "/IM", app[2] + ".EXE", limit=20)
+        time.sleep(min(4, wait))
+        close_wine()
+        try:
+            p.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+        os.remove(flag)
+        if addresses_ready():
+            break
+        if attempt < 2:
+            say("   Microsoft's server did not answer %s; trying again..." % app[1])
+    good = addresses_ready()
+    check("Office ready for the sign-in", good, "" if good else "if Sign in does nothing in %s, close it and open it again" % app[1], required=False)
 
 
 # ------------------------------------------------------------------ account
@@ -704,7 +778,7 @@ def put_icons(name, app, extra):
             for t in good:
                 write(DATA + "/icons/hicolor/%dx%d/apps/office365-%s.png" % (t, t, name), ic[t], 0o644)
             return "office365-" + name
-    return "x-office-" + {"word": "document", "excel": "spreadsheet", "powerpoint": "presentation"}[name]
+    return {"word": "x-office-document", "excel": "x-office-spreadsheet", "powerpoint": "x-office-presentation"}.get(name, "applications-office")
 
 
 def menu():
@@ -712,14 +786,14 @@ def menu():
     if os.path.exists(other) and "office365-abrir" in read(other):
         return check("Office 365 menu", False, "there is already a menu of another installation (menu365.py); left as it is", required=False)
     lines = []
-    for name, title, app, extra, text in APPS:
+    for name, title, app, extra, text in installed():
         icon = put_icons(name, app, extra)
         base = "[Desktop Entry]\nType=Application\nVersion=1.0\nName=%s\nComment=%s\nExec=bash \"%s/launcher/%s\" %s%s\nIcon=%s\nTerminal=false\nStartupNotify=true\nStartupWMClass=%s.exe\n"
         write(DATA + "/applications/office365-%s.desktop" % name, base % (title, text, DIR, "open.sh", app, "", icon, app.lower()) + "Categories=X-Office365;\n", 0o644)
         write(DATA + "/applications/office365-open-%s.desktop" % name, base % (title, text, DIR, "open-file.sh", app, " %F", icon, app.lower())
               + "NoDisplay=true\nMimeType=%s;\n" % ";".join(TYPES[name][0] + TYPES[name][1]), 0o644)
         lines.append("            <Filename>office365-%s.desktop</Filename>" % name)
-    write(DATA + "/desktop-directories/office365.directory", "[Desktop Entry]\nType=Directory\nVersion=1.0\nName=Office 365\nComment=Word, Excel and PowerPoint\nIcon=applications-office\n", 0o644)
+    write(DATA + "/desktop-directories/office365.directory", "[Desktop Entry]\nType=Directory\nVersion=1.0\nName=Office 365\nComment=%s\nIcon=applications-office\n" % titles(installed()), 0o644)
     write(CONFIG + "/menus/applications-merged/office365.menu", """<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
   "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
 <Menu>
@@ -744,7 +818,7 @@ def menu():
 def defaults():
     """doc/docx, xls/xlsx and ppt/pptx open in Office with a double click."""
     f = CONFIG + "/mimeapps.list"
-    r, new = [[None, []]], {t: "office365-open-%s.desktop" % n for n, (ts, _) in TYPES.items() for t in ts}
+    r, new = [[None, []]], {t: "office365-open-%s.desktop" % a[0] for a in installed() for t in TYPES[a[0]][0]}
     for l in (read(f).splitlines() if os.path.exists(f) else []):
         m = re.match(r"\s*\[(.*)\]\s*$", l)
         if m:
@@ -922,19 +996,33 @@ def terms(a):
     save()
 
 
+def ask_apps():
+    """Which apps: only asked the first time, in a terminal, if --apps was not given."""
+    if installed() or C.get("apps") or not sys.stdin.isatty():
+        return
+    say("Which Office apps do you want?")
+    say("  " + "   ".join("%d %s" % (i, a[1]) for i, a in enumerate(APPS, 1)) + "     (4 to 7 were never tested here)")
+    try:
+        r = input("Numbers separated by commas [1,2,3]: ").strip()
+    except EOFError:
+        r = ""
+    C["apps"] = pick_apps(r or "1,2,3")
+
+
 def install(a):
     say("== Office 365 on Ubuntu ARM64: %s, prefix %s" % (C["language"], P.replace(H, "~")))
     C.setdefault("fonts", "all")
     folders()
+    ask_apps()
     terms(a)
     requirements()
     programs()
     runner(os.path.expanduser(a.runner) if a.runner else "")
     save()
-    if not installed():
+    if not complete():
         office(odt(a.odt))
     else:
-        check("Word, Excel and PowerPoint", True, "version %s" % version())
+        check(titles(installed()), True, "version %s" % version())
     close_wine()
     embedded_browser()
     settings()
@@ -942,9 +1030,13 @@ def install(a):
         menu()
         if not a.no_defaults:
             defaults()
+    first_opening()
     if not a.no_account:
         account()
-    say("The first time, open Word, click Sign in and use the same account (docs/10).")
+    for f in ("office365-setup.desktop", "office365-instalar.desktop"):  # done: the desktop does not need to open the installer again
+        if all(c for _, c in RES) and os.path.exists(H + "/.config/autostart/" + f):
+            os.remove(H + "/.config/autostart/" + f)
+    say("Now open Word from the Office 365 menu, click Sign in and type the same account: it is the last step (docs/10).")
     if C["fonts"] != "none":
         say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % C["fonts"])
     summary()
@@ -954,7 +1046,7 @@ def adjust(a):
     if not installed():
         die("STOP: Office is not installed in %s; use: office365 install" % P)
     if is_open():
-        die("STOP: save and close Word, Excel and PowerPoint first")
+        die("STOP: save and close the Office apps first")
     folders()
     programs()
     runner(os.path.expanduser(a.runner) if a.runner else "")
@@ -976,18 +1068,18 @@ def status():
     say("runner       %s" % (R.replace(H, "~") or "none"))
     if not installed():
         return say("Office       not installed; use: office365 install")
-    say("Office       %s, language %s, scale %d%%%s" % (version(), C["language"], int(C["dpi"]) * 100 // 96, ", open now" if is_open() else ""))
+    say("Office       %s, %s, language %s, scale %d%%%s" % (titles(installed()), version(), C["language"], int(C["dpi"]) * 100 // 96, ", open now" if is_open() else ""))
     say("composition  %s" % (value(r"HKLM\Software\Microsoft\WindowsRuntime\ActivatableClassId\Windows.UI.Composition.Compositor", "DllPath") or "?"))
-    say("guard        %s" % ("on" if value(r"HKCU\Software\Wine\AppDefaults\WINWORD.EXE\DllOverrides", "version") else "off"))
+    say("guard        %s" % ("on" if value(r"HKCU\Software\Wine\AppDefaults\%s.EXE\DllOverrides" % installed()[0][2], "version") else "off"))
     for name, text in (("opening-*.log", "openings recorded"), ("crash-*.log", "crashes while opening"), ("repair-*.txt", "openings in which the guard acted")):
         say("%-12s %d %s" % ("", len(glob.glob(CACHE + "/" + name)), text))
     say("logs in %s" % CACHE.replace(H, "~"))
 
 
 def open_app(app, files):
-    if not installed():
-        die("STOP: Office is not installed; use: office365 install")
     code = next(a[2] for a in APPS if a[0] == app)
+    if app not in [a[0] for a in installed()]:
+        die("STOP: %s is not installed; use: office365 install --apps %s" % (app, ",".join([a[0] for a in installed()] + [app])))
     if files:
         os.execvp("bash", ["bash", DIR + "/launcher/open-file.sh", code, *files])
     os.execvp("bash", ["bash", DIR + "/launcher/open.sh", code])
@@ -1023,7 +1115,7 @@ def main():
         open_app(cmd, rest)
     ap = argparse.ArgumentParser(prog="office365 " + cmd)
     if cmd in ("install", "adjust"):
-        for o in ("--language", "--odt", "--runner", "--prefix"):
+        for o in ("--language", "--odt", "--runner", "--prefix", "--apps"):
             ap.add_argument(o)
         ap.add_argument("--dpi", type=int, choices=(96, 120, 144, 168, 192))
         ap.add_argument("--fonts", choices=("all", "windows", "none"))

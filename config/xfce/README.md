@@ -1,7 +1,7 @@
 # XFCE configuration of the author's tablet
 
 Reproduces the XFCE setup of the author's Galaxy Tab S9 (2560x1600, **150% scaling = Xft DPI 144**).
-These are the **original files** from `~/.config/xfce4/xfconf/xfce-perchannel-xml/` (sent by the author on 2026-12-23), copied verbatim,
+These are the **original files** from `~/.config/xfce4/xfconf/xfce-perchannel-xml/` (sent by the author on 2026-12-23 and 24), copied as they are,
 plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean "XFCE default" and are kept as they are.
 
 | File | What it holds |
@@ -10,10 +10,12 @@ plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean
 | `xfce4-panel.xml` | one panel at the bottom, 49 px, 100% wide, locked: applications menu → Docklike → expanding separator → system tray → clock (`%d/%m/%Y`) |
 | `docklike-4.rc` | Docklike: pinned `google-chrome` and `thunar`, icon size 47, indicator style 1 |
 | `xfwm4.xml` | theme `Default-xhdpi`, buttons `O\|SHMC`, windows centered, compositor **off**, 1 workspace |
+| `xfce4-desktop.xml` | wallpaper: Ubuntu 26.04's *Resolute Raccoon* (dimmed), from the package `ubuntu-wallpapers-resolute`; the image is not in this repository |
+| `pointers.xml`, `keyboards.xml` | pointer acceleration 1.7 for Termux:X11's mouse; Num Lock on |
 | `thunar.xml` | compact view, hidden files shown, 32 px side-pane icons |
 
 Apply with `su -c "sh ~/ubuntu-chroot.sh xfce-config"` (desktop must be stopped; backups are kept as `*.bak-<date>`).
 The DPI is selectable there (96/120/144/168/192 = 100%…200%); panel and Docklike sizes were tuned for 144 and are not rescaled.
 
-Not versioned on purpose: the wallpaper path (`monitorbuiltin`) and the `zapfast` autostart (the tray `known-items` list still mentions it because
+The quick start applies it by default. Not versioned on purpose: the `zapfast` autostart (the tray `known-items` list still mentions it because
 the author's panel does). `thunar.xml` also carries the author's last window size.

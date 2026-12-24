@@ -298,16 +298,26 @@ bind_storage() {
   return 0
 }
 
-kill_chroot_procs() {
-  for sig in TERM KILL; do
+signal_chroot_procs() { # signal_chroot_procs <signal>: sends it to every process of the chroot; fails if there is none
+  found=1
+  for p in /proc/[0-9]*; do
+    [ "$($BB readlink "$p/root" 2>/dev/null)" = "$R" ] || continue
     found=0
-    for p in /proc/[0-9]*; do
-      [ "$($BB readlink "$p/root" 2>/dev/null)" = "$R" ] || continue
-      found=1
-      kill -"$sig" "${p#/proc/}" 2>/dev/null
-    done
-    [ "$found" = 1 ] && sleep 1
+    kill -"$1" "${p#/proc/}" 2>/dev/null
   done
+  return $found
+}
+
+kill_chroot_procs() {
+  signal_chroot_procs TERM || return 0
+  # up to 15 s for them to end by themselves: Wine writes its registry to the disk when it closes
+  n=0
+  while [ $n -lt 15 ]; do
+    sleep 1; n=$((n + 1))
+    signal_chroot_procs 0 || return 0
+  done
+  signal_chroot_procs KILL && sleep 1
+  return 0
 }
 
 do_umount() {
@@ -322,6 +332,34 @@ do_umount() {
 }
 
 busy() { grep -Eq " $R( |/)" /proc/mounts; }
+
+# is another terminal using Ubuntu? ('start root', 'start run ...', apps menu...)
+other_session() {
+  for p in /proc/[0-9]*; do
+    case "$(tr '\0' ' ' 2>/dev/null < "$p/cmdline")" in
+      *ubuntu-chroot.sh\ start*|*ubuntu-chroot.sh\ run*|*ubuntu-chroot.sh\ root*|*ubuntu-chroot.sh\ apps*|*ubuntu-chroot.sh\ office*|*ubuntu-chroot.sh\ desktop-install*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# after the desktop closes (log out in XFCE or Ctrl+C in Termux): unmounts everything, so that nothing stays mounted by accident
+leave_desktop() {
+  trap '' INT TERM HUP
+  perf_off
+  stop_bridge
+  stop_x
+  if [ "${KEEP_MOUNTED:-0}" = 1 ]; then
+    info "Ubuntu stays mounted (KEEP_MOUNTED=1). To unmount it: start stop"
+  elif other_session; then
+    info "another terminal is using Ubuntu, so it stays mounted. When you finish there: start stop"
+  else
+    info "closing Ubuntu's programs and unmounting it (a few seconds)..."
+    do_umount
+    if busy; then info "warning: something is still mounted. Run: start stop"
+    else info "Ubuntu is closed and unmounted. You can close Termux. To open it again: start"; fi
+  fi
+}
 
 # ---------------------------------------------------------------- enter
 enter() { # enter <user|root> <command...>
@@ -376,8 +414,10 @@ if [ "$phase" = base ]; then
     done
     useradd -m -s /bin/bash -G "${G#,}" "$U"
   fi
-  echo "Set the password of the user '$U':"
-  until passwd "$U"; do :; done
+  if [ "${4:-}" != given ]; then
+    echo "Set the password of the user '$U':"
+    until passwd "$U"; do :; done
+  fi
 fi
 
 if [ "$phase" = gpu-pre ]; then
@@ -391,6 +431,7 @@ if [ "$phase" = gpu-post ]; then
   ldconfig
   # keeps apt from overwriting the Mesa with KGSL
   apt-mark hold libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers
+  apt-get clean   # the packages already installed only take space
 fi
 INSIDE_EOF
   chmod 755 "$R/root/setup-inside.sh"
@@ -426,6 +467,9 @@ cmd_install() {
   avail=$(df -k /data 2>/dev/null | tail -n1 | tr -s ' ' | cut -d' ' -f4)
   case $avail in ''|*[!0-9]*) ;; *) [ "$avail" -ge 3000000 ] || die "less than 3 GB free in /data" ;; esac
   ask_user "${1:-}"
+  # install-all.sh asks for the password at the very beginning and sends it here through a pipe (never on a command line)
+  PW=
+  if [ "${PASS_STDIN:-0}" = 1 ]; then IFS= read -r PW || PW=; exec </dev/null; fi
 
   info "extracting the rootfs to $R"
   mkdir -p "$R" && chmod 755 "$ROOT_DIR" "$R"
@@ -450,7 +494,12 @@ KGSL_EOF
   do_mount
 
   info "installing the base packages"
-  enter root /bin/bash /root/setup-inside.sh base "$U" "$TAB_NAME" || { do_umount; die "base setup failed"; }
+  enter root /bin/bash /root/setup-inside.sh base "$U" "$TAB_NAME" "${PW:+given}" || { do_umount; die "base setup failed"; }
+  if [ -n "$PW" ]; then
+    printf '%s:%s\n' "$U" "$PW" | enter root /usr/sbin/chpasswd \
+      || info "warning: the password was not accepted. Set it later with: start run passwd $U"
+    PW=
+  fi
 
   info "installing Ubuntu's Mesa + the Mesa with KGSL on top"
   enter root /bin/bash /root/setup-inside.sh gpu-pre || { do_umount; die "gpu-pre failed"; }
@@ -491,6 +540,7 @@ apt-get update
 apt-get -y install --no-install-recommends xfce4 xfce4-terminal dbus-x11 xauth \
     x11-xserver-utils x11-utils x11-xkb-utils xkb-data xfonts-base fonts-dejavu-core \
     adwaita-icon-theme xdg-utils libpulse0 pulseaudio-utils
+apt-get clean
 DESKTOP_EOF
   chmod 755 "$R/root/setup-desktop.sh"
 }
@@ -611,7 +661,9 @@ cmd_desktop_install() {
   do_umount
   info "XFCE installed."
   # basic/optional apps (menu; default = all). Can be done later: su -c "sh $0 apps"
-  if [ -t 0 ] && [ -f "$FILES/chroot/tab-apps" ]; then
+  if [ "${ASSUME_YES:-0}" = 1 ] && [ -f "$FILES/chroot/tab-apps" ]; then
+    cmd_apps || info "warning: some apps failed (see above); try again later: su -c \"sh $0 apps\""
+  elif [ -t 0 ] && [ -f "$FILES/chroot/tab-apps" ]; then
     printf 'Install the basic/optional apps now (Chrome, Claude, Thunar, glmark2...)? [Y/n] '
     read -r r || r=n
     case "$r" in n|N) info "ok; to do it later: su -c \"sh $0 apps\"" ;; *) cmd_apps ;; esac
@@ -671,7 +723,8 @@ cmd_xfce_config()     { run_tab xfce-config; }
 # ---------------------------------------------------------------- Office 365 (Word, Excel, PowerPoint 2108)
 # As root: copies the office/ folder of the repository to the rootfs, installs the dependencies and leaves an autostart that,
 # when the desktop opens, runs 'office365 install' in a terminal (the sign-in needs Chrome and the session's keyring).
-# OFFICE_LANG=en-US changes Office's language (default pt-BR). OFFICE_AUTO=0 does not create the autostart.
+# OFFICE_LANG=en-US changes Office's language (default pt-BR). OFFICE_APPS=word,excel chooses the apps (default word,excel,powerpoint).
+# OFFICE_AUTO=0 does not create the autostart.
 cmd_office() {
   need_root office
   guard_path
@@ -681,10 +734,12 @@ cmd_office() {
   [ -f "$FILES/office/office365.py" ] || die "missing $FILES/office (run sh scripts/termux/install.sh from the repository)"
   of_i=${OFFICE_LANG:-pt-BR}
   case $of_i in [a-z][a-z]-[A-Z][A-Z]|[a-z][a-z][a-z]-[A-Z][A-Z]) ;; *) die "invalid OFFICE_LANG: $of_i (e.g. pt-BR, en-US)" ;; esac
+  of_a=${OFFICE_APPS:-}
+  case $of_a in *[!a-z,]*) die "invalid OFFICE_APPS: $of_a (e.g. word,excel,powerpoint)" ;; esac
   of_free=$(df -k "$R" | awk 'END {print $(NF-2)}')
   # with Office already installed this only updates the files: the space is not needed
-  [ ! -e "$R/home/$of_u/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE" ] || of_free=
-  case $of_free in ''|*[!0-9]*) ;; *) [ "$of_free" -ge 14000000 ] || die "Office needs about 14 GB free in /data" ;; esac
+  [ ! -d "$R/home/$of_u/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16" ] || of_free=
+  case $of_free in ''|*[!0-9]*) ;; *) [ "$of_free" -ge 10000000 ] || die "Office needs about 10 GB free in /data" ;; esac
   install_helpers || die "could not prepare the files of the repository"
   D=$R/usr/local/share/tab-chroot/office
   [ ! -d "$D" ] || rm -rf "${D:?}"
@@ -694,10 +749,10 @@ cmd_office() {
   info "installing the Office dependencies"
   enter root /bin/bash /usr/local/share/tab-chroot/office/dependencies.sh "$of_i" || die "the Office dependencies failed"
   if [ "${OFFICE_AUTO:-1}" = 1 ]; then
-    enter root /bin/bash /usr/local/share/tab-chroot/office/first-run.sh prepare "$of_u" "$of_i" || die "could not prepare the first run"
+    enter root /bin/bash /usr/local/share/tab-chroot/office/first-run.sh prepare "$of_u" "$of_i" "$of_a" || die "could not prepare the first run"
     info "done. Open the desktop with 'start': the Office installation begins by itself in a terminal"
   else
-    info "done. In a terminal of the desktop: python3 /usr/local/share/tab-chroot/office/office365.py install --language $of_i"
+    info "done. In a terminal of the desktop: python3 /usr/local/share/tab-chroot/office/office365.py install --language $of_i${of_a:+ --apps $of_a}"
   fi
 }
 
@@ -1063,14 +1118,12 @@ VK_EOF
   am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 \
     || info "warning: could not open the Termux:X11 app; open it by hand"
 
-  info "XFCE as '$u' (log out in XFCE or press Ctrl+C here to leave)"
-  trap 'perf_off; stop_bridge; stop_x; exit 130' INT TERM
+  info "XFCE as '$u'. To leave: log out in XFCE, or press Ctrl+C here. Ubuntu is unmounted by itself afterwards"
+  trap 'leave_desktop; exit 130' INT TERM HUP
   enter root /bin/su -l "$u" -c /usr/local/bin/start-desktop
-  trap - INT TERM
-  info "session closed; stopping the X server (the mounts stay; use 'stop' to unmount)"
-  perf_off
-  stop_bridge
-  stop_x
+  info "session closed"
+  leave_desktop
+  trap - INT TERM HUP
 }
 
 # commands as ROOT inside the chroot (apt etc). The chroot's own sudo is killed

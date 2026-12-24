@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Prepares a Wine prefix and runs Microsoft's Office Deployment Tool (Click-to-Run) in it.
-# usage: install-odt.sh PREFIX ODT_FOLDER RUNNER_FOLDER      (called by office365.py)
+# usage: install-odt.sh PREFIX ODT_FOLDER RUNNER_FOLDER PROGRAM...     (called by office365.py; PROGRAM: WINWORD EXCEL ...)
 # The components, the overrides and the service are those of the "office-runtime" dependency and of the Office
 # installer of Bottles (https://github.com/bottlesdevs/dependencies and /programs); here they are set up without Bottles.
 set -uo pipefail
 say()  { printf '==> %s\n' "$*"; }
 warn() { printf '[warning] %s\n' "$*"; }
 die()  { printf '[error] %s\n' "$*"; exit 1; }
-[ $# -eq 3 ] || die "usage: install-odt.sh PREFIX ODT_FOLDER RUNNER_FOLDER"
+[ $# -ge 4 ] || die "usage: install-odt.sh PREFIX ODT_FOLDER RUNNER_FOLDER PROGRAM..."
 export WINEPREFIX="$1"; ODT="$2"; RUNNER="$3"
 export WINEDEBUG=-all WINEDLLOVERRIDES="winemenubuilder=d" PATH="$RUNNER/bin:$PATH"
 W() { "$RUNNER/bin/wine" "$@"; }
@@ -76,11 +76,12 @@ cp -f "$ODT/setup.exe" "$RUN/setup.exe"; cp -f "$ODT/configuration.xml" "$RUN/of
 kill "$PROG" 2>/dev/null; PROG=""
 echo "setup.exe finished (code $rc)"
 sleep 5
-if [ ! -f "$OFFICE16/WINWORD.EXE" ]; then
+missing=""; for x in "${@:4}"; do [ -f "$OFFICE16/$x.EXE" ] || missing="$missing $x.EXE"; done
+if [ -n "$missing" ]; then
   for l in $(ls -t "$C"/users/*/AppData/Local/Temp/*-????????-????*.log 2>/dev/null | head -n3); do
     iconv -f UTF-16LE -t UTF-8 "$l" | grep -nE 'Task failure|Non Task Error|"Success": false' | head -n10
   done
-  die "WINWORD.EXE was not created (30088-45 = msxml6, 30117-47 = offreg)"
+  die "not created:$missing (30088-45 = msxml6, 30117-47 = offreg)"
 fi
 
 say "Final steps"

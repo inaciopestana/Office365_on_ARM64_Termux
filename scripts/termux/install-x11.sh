@@ -91,8 +91,7 @@ echo "When everything is installed you can revoke these Termux permissions in Se
 echo
 
 # ---------- choice ----------
-echo "=== 2/2  Which Termux:X11? ==="
-cat <<'EOF'
+[ -n "${X11_CHOICE:-}" ] || { echo "=== 2/2  Which Termux:X11? ==="; cat <<'EOF'
   1) normal   - OFFICIAL "nightly" build (termux/termux-x11), downloaded from GitHub now.
                 Gets whatever the project publishes. With the tablet's keyboard cover/touchpad,
                 the pinch gesture (2 fingers) on the touchpad ZOOMS the X11 screen.
@@ -105,6 +104,7 @@ cat <<'EOF'
                 (Older build, without those settings: X11_CHOICE=nopinch-plain.)
   3) skip     - it is already installed, or I will install it myself.
 EOF
+}
 CHOICE=${X11_CHOICE:-}
 if [ -z "$CHOICE" ]; then
   if [ "$INTERACTIVE" = 1 ]; then

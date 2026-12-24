@@ -4,6 +4,7 @@
 # start root            -> root shell in the chroot
 # start stop | status | perf on|off|status | start [user]  (passed on to ubuntu-chroot.sh)
 # WAKE=1 start          -> keeps Termux's wake lock while the desktop is open (optional)
+# KEEP_MOUNTED=1 start  -> does not unmount Ubuntu when the desktop closes (optional; the default is to unmount)
 #
 # Before any subcommand (except stop/status/perf) it starts Termux's PulseAudio,
 # if the chroot-audio script exists. Nothing needs to be opened when Termux starts.
@@ -16,8 +17,10 @@ case "$sub" in
 esac
 if [ "$sub" = desktop ] && [ "${WAKE:-0}" = 1 ]; then
   termux-wake-lock
-  su -c "sh $S desktop"
+  su -c "KEEP_MOUNTED=${KEEP_MOUNTED:-0} sh $S desktop"
   termux-wake-unlock
+elif [ "$sub" = desktop ]; then
+  su -c "KEEP_MOUNTED=${KEEP_MOUNTED:-0} sh $S desktop"
 else
   su -c "sh $S $sub $*"
 fi

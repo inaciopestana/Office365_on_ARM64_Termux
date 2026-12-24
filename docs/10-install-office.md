@@ -5,7 +5,7 @@
 - The desktop from the previous guides works: Ubuntu 26.04 in the chroot, XFCE, GPU, Chrome ([03](03-chroot-ubuntu-2604.md)–[08](08-keyring.md)).
 - **A Microsoft 365 subscription of your own, on a personal account** (outlook.com, hotmail.com…). Nothing here activates Office without
   one. Work or school accounts were not tested.
-- About **14 GB free** in `/data`; the download is about 3 GB.
+- About **10 GB free** in `/data`; the download is about 3 GB.
 - **Bottles does not need to be installed.** The parts of it that are used here come in this repository ([credits](#credits)).
 
 ## Install
@@ -36,6 +36,7 @@ connection takes longer. It does this:
 | Windows prefix | creates `~/.wine-office365` |
 | Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
 | Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
+| First opening | Word opens by itself and closes in about 1 minute, so that *Sign in* works the first time you use it ([why](11-office-internals.md#the-first-opening)). Do not use it yet |
 | Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files |
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 
@@ -74,7 +75,7 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 To update these scripts later, repeat steps 1 and 2: Office is not installed again.
 
 Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
-`--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefix FOLDER`, `--no-account`, `--no-menu`,
+`--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefix FOLDER`, `--apps word,excel,powerpoint` (also `outlook`, `onenote`, `access`, `publisher`, **never tested here**), `--no-account`, `--no-menu`,
 `--no-defaults`, `--fonts all|windows|none`, `--accept-terms` (you have read and accept the terms; skips the question).
 
 ## Good to know

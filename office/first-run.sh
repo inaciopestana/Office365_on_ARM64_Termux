@@ -1,13 +1,14 @@
 #!/bin/bash
 # Ties the Office installation to the first time the desktop opens.
-#   first-run.sh prepare USER LANGUAGE    (root, called by 'ubuntu-chroot.sh office')
-#   first-run.sh run LANGUAGE             (user, in a terminal opened by the autostart)
+#   first-run.sh prepare USER LANGUAGE [APPS]    (root, called by 'ubuntu-chroot.sh office')
+#   first-run.sh run LANGUAGE [APPS]             (user, in a terminal opened by the autostart)
+# APPS: word,excel,powerpoint (without it, the installer asks)
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 case "${1:-}" in
   prepare)
     [ "$(id -u)" = 0 ] || { echo "ERROR: run as root" >&2; exit 1; }
-    U="$2"; L="$3"; UH="$(getent passwd "$U" | cut -d: -f6)"
+    U="$2"; L="$3"; APPS="${4:-}"; UH="$(getent passwd "$U" | cut -d: -f6)"
     [ -n "$UH" ] || { echo "ERROR: the user $U does not exist" >&2; exit 1; }
     G="$(id -gn "$U")"; A="$UH/.config/autostart"
     install -d -o "$U" -g "$G" "$UH/.config" "$A"
@@ -20,25 +21,29 @@ case "${1:-}" in
 [Desktop Entry]
 Type=Application
 Name=Office 365 - first setup
-Exec=xfce4-terminal --title="Office 365" -x bash $HERE/first-run.sh run $L
+Exec=xfce4-terminal --title="Office 365" -x bash $HERE/first-run.sh run $L $APPS
 X-GNOME-Autostart-enabled=true
 EOT
     chown "$U:$G" "$A/office365-setup.desktop"
     ;;
   run)
     F="$HOME/.config/autostart/office365-setup.desktop"
-    echo "Office 365 will be installed now. First a question; then it downloads about 3 GB and can stay in the background."
+    set -- "${2:-pt-BR}" "${3:-}"
+    CMD=(python3 "$HERE/office365.py" install --language "$1" ${2:+--apps "$2"})
+    echo "Office 365 will be installed now. First a question; after it you can leave the tablet alone."
+    echo "It downloads about 3 GB (the time depends on your internet) and works for about 5 minutes besides that."
     echo "At the end, Chrome opens for you to sign in to your Microsoft account."
+    echo
     for _ in $(seq 30); do pgrep -u "$(id -u)" -x xfce4-panel >/dev/null && break; sleep 1; done
-    if python3 "$HERE/office365.py" install --language "${2:-pt-BR}"; then
+    if "${CMD[@]}"; then
       rm -f "$F"
     else
-      echo; echo "It did not finish. What was already done is kept. To continue: python3 $HERE/office365.py install --language ${2:-pt-BR}"
+      echo; echo "It did not finish. What was already done is kept. To continue: ${CMD[*]}"
       printf 'Try again by itself the next time the desktop opens? [Y/n] '
       read -r r || r=y
       case "$r" in n|N) rm -f "$F" ;; esac
     fi
     printf 'Press Enter to close this window. '; read -r _ || true
     ;;
-  *) sed -n '2,4p' "$0"; exit 1 ;;
+  *) sed -n '2,5p' "$0"; exit 1 ;;
 esac

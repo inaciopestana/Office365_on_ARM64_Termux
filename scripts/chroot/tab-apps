@@ -312,6 +312,7 @@ cmd_apps() {
   if installed xfce4-screenshooter; then install_session_autostart; fi
   # keyboard: if no choice has been saved yet, ask (default ABNT2)
   if [ ! -f "$CFG/kbd" ]; then cmd_keyboard; fi
+  apt-get clean      # the packages already installed only take space
   echo
   if [ -n "$failed" ]; then warn "items that failed:$failed (see the messages above)"; return 1; fi
   info "apps ready."
@@ -346,9 +347,13 @@ cmd_xfce_config() {
     printf 'DPI [144]: '; read -r x; dpi=${x:-144}
     case $dpi in 96|120|144|168|192) ;; *) die "invalid value" ;; esac
   fi
+  # what the look uses: dock, icons, dark theme and the wallpaper (one that Ubuntu itself ships)
+  apt_up && apt_missing xfce4-docklike-plugin papirus-icon-theme gnome-themes-extra ubuntu-wallpapers-resolute \
+    || warn "some packages of the look could not be installed; the settings are applied anyway"
+  apt-get clean
   ch=$UH/.config/xfce4/xfconf/xfce-perchannel-xml
   user_dir "$ch" "$UH/.config/xfce4/panel" "$UH/.config/autostart"
-  for x in xsettings xfce4-panel xfwm4 thunar; do
+  for x in xsettings xfce4-panel xfwm4 thunar xfce4-desktop pointers keyboards; do
     cur=$ch/$x.xml
     [ -f "$cur" ] && cp -p "$cur" "$cur.bak-$(date +%Y%m%d%H%M%S)"
     cp "$src/$x.xml" "$cur"
@@ -360,7 +365,11 @@ cmd_xfce_config() {
   cp "$src/docklike-4.rc" "$UH/.config/xfce4/panel/docklike-4.rc"
   # centred windows (xfconf sometimes reverts the placement at startup; this autostart applies it again)
   cp "$src/autostart/center-windows.desktop" "$UH/.config/autostart/center-windows.desktop"
-  own "$UH/.config/xfce4" "$UH/.config/autostart"
+  # GTK programs: same dark theme and icons. The mark keeps start-desktop from putting its own first-time theme on top of this one
+  user_dir "$UH/.config/gtk-3.0" "$CFG"
+  printf '[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus\ngtk-application-prefer-dark-theme=1\n' > "$UH/.config/gtk-3.0/settings.ini"
+  touch "$UH/.config/.dark-applied" "$CFG/look-applied"
+  own "$UH/.config/xfce4" "$UH/.config/autostart" "$UH/.config/gtk-3.0" "$UH/.config/.dark-applied" "$CFG"
   info "XFCE settings applied (DPI $dpi, cursor $cur_sz). Backups: *.bak-<date> beside the files. Open the desktop to see them."
 }
 

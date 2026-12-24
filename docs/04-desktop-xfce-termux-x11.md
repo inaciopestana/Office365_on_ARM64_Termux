@@ -7,10 +7,11 @@ start                 # desktop (starts PulseAudio, Termux:X11 and XFCE)
 WAKE=1 start          # keeps the Termux wake-lock while the desktop runs
 start run apt update  # root in the chroot
 start root            # root shell
-start stop            # unmounts everything
+start stop            # closes and unmounts everything (logging out of XFCE already does it)
 ```
 
-To leave: log out of XFCE, or `Ctrl+C` in Termux. The mounts stay; `start stop` unmounts them.
+To leave: log out of XFCE, or `Ctrl+C` in Termux. Then the X server stops, Ubuntu's programs are closed (they get up to 15 s to finish by themselves) and **everything is unmounted**, so nothing
+stays mounted by accident. If another Termux session is using Ubuntu, it stays mounted and the script says so. `KEEP_MOUNTED=1 start` never unmounts.
 
 ## What `desktop` does on every run
 
@@ -74,11 +75,12 @@ verified on the device. `glmark2` quick test: `glmark2-es2 --off-screen` or just
 
 ## The author's XFCE layout: `ubuntu-chroot.sh xfce-config`
 
-Optional. Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
+Applied by default by the [quick start](../README.md#quick-start) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
 Docklike, system tray and a `dd/mm/yyyy` clock; **150% scaling = Xft DPI 144**; dark theme with Papirus icons; windows centered;
-compositor off; Thunar compact view with hidden files). Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE
+compositor off; Thunar compact view with hidden files; Ubuntu 26.04's *Resolute Raccoon* wallpaper, from the package `ubuntu-wallpapers-resolute`).
+It also installs what the look needs: Docklike, Papirus, `gnome-themes-extra` and the wallpapers. Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE
 rewrites its settings on exit. Backups are kept as `*.bak-<date>`. DPI is selectable: `XFCE_DPI=96|120|144|168|192`
-(100–200%). The XML files are the author's originals, copied verbatim ([`config/xfce`](../config/xfce/README.md)).
+(100–200%). The XML files are the author's originals ([`config/xfce`](../config/xfce/README.md)).
 
 ## Tips (answered during development; **results not confirmed on the device**)
 

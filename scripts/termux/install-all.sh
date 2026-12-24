@@ -1,46 +1,49 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# From zero to Office 365, in order: Termux -> Ubuntu 26.04 -> XFCE -> apps -> Soda -> Word, Excel and PowerPoint.
-# Run it in Termux, WITHOUT su, with temporary root already active (docs/01) and Termux authorized in KernelSU:
+# Everything, in order: Termux -> Ubuntu 26.04 -> XFCE -> apps -> look -> Office's dependencies -> opens the desktop, where Office is
+# installed. setup.sh, at the root of the repository, calls this; it can also run by itself, in Termux, WITHOUT su:
 #     sh scripts/termux/install-all.sh
-# Finished stages are skipped; if something fails, run it again and it continues from there.
-#   UBUNTU_USER=maria      Ubuntu user name (without it, the script asks)
-#   MESA=latest            uses the newest Mesa from lfdevs instead of the build of this repository (docs/05)
-#   OFFICE_LANG=en-US      Office's language (default pt-BR)
-#   NO_OFFICE=1            stops before Office        SKIP_X11=1   leaves Termux:X11 alone
+# It asks everything at the beginning. Finished stages are skipped; if something fails, run it again and it continues from there.
+# To answer without questions (all optional):
+#   UBUNTU_USER=maria                  Ubuntu user name
+#   OFFICE_APPS=word,excel,powerpoint  also outlook, onenote, access, publisher (never tested here), or none
+#   OFFICE_LANG=en-US                  language of Office and Chrome (default pt-BR)
+#   KB=us                              keyboard (default br)          LOOK=plain   leaves XFCE as Ubuntu ships it
+#   XFCE_DPI=144                       scale: 96, 120, 144, 168, 192  APPS=all|none|list   other programs
+#   X11_CHOICE=nopinch|normal|skip     which Termux:X11               ASK=1        asks again what was answered before
+#   MESA=latest                        the newest Mesa from lfdevs instead of the build of this repository (docs/05)
+#   NO_START=1                         does not open the desktop at the end
 set -u
-case "${PREFIX:-}" in */com.termux/*) ;; *) echo "ERROR: run this inside Termux (without su)"; exit 1 ;; esac
-[ "$(id -u)" != 0 ] || { echo "ERROR: run it WITHOUT root; the script calls su when it needs to"; exit 1; }
 D=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$D/../.." && pwd); S=$HOME/ubuntu-chroot.sh
 R=/data/local/ubuntu/rootfs
-stop() { echo; echo "STOPPED: $*"; echo "Fix it and run again: sh $0"; exit 1; }
-stage() { echo; echo "######## $*"; }
-as_root() { su -c "$1"; }
-ready() { [ "$(as_root "[ -e /data/local/ubuntu/installed ] || [ -e $R/usr/bin/startxfce4 ] && echo yes")" = yes ]; }
+SETUP_LIB=1; . "$REPO/setup.sh"; unset SETUP_LIB
+check_place
+[ "${ANSWERED:-0}" = 1 ] || ask_all
+PW=${UBUNTU_PASS:-}; unset UBUNTU_PASS     # only this script needs it, once
+
+BEGIN=$(date +%s); T0=; LOG=$HOME/office365-setup.log
+stop() { echo; echo "STOPPED: $*"; echo "Fix it and run the same command again: it continues from here."; exit 1; }
+took() { [ -z "$T0" ] || { s=$(($(date +%s) - T0)); echo "        (this stage took $((s / 60)) min $((s % 60)) s)"; echo "$(date '+%Y-%m-%d %H:%M:%S') $NAME: ${s}s" >> "$LOG"; }; T0=; }
+stage() { # stage <title> [what to expect]
+  took; NAME=$1; T0=$(date +%s); echo; echo "######## $1"; [ -z "${2:-}" ] || echo "         $2"
+}
 exists() { [ "$(as_root "[ -e $R$1 ] && echo yes")" = yes ]; }
+echo
+echo "Installing. On the author's tablet everything takes about 8 minutes, plus the downloads (about 4 GB: 3 of them are Office)."
+echo "At the end it uses about 9 GB. You can leave the tablet alone until the desktop opens."
 
-stage "0/7 checking temporary root"
-[ "$(as_root 'id -u' 2>/dev/null)" = 0 ] || stop "no root: activate temporary root and authorize Termux in KernelSU (docs/01)"
-echo "ok"
-
-if ! ready; then   # asked now, so that nothing stops halfway waiting for an answer
-  N=${UBUNTU_USER:-}
-  until sh "$REPO/scripts/ubuntu-chroot.sh" valid-user "$N"; do
-    [ -z "$N" ] || echo "'$N' cannot be used: lowercase letters, digits, _ or -, starting with a letter, and not a system name."
-    printf 'Choose your user name for Ubuntu (lowercase, e.g. maria): '
-    read -r N || stop "no user name; you can also run: UBUNTU_USER=maria sh $0"
-  done
-  UBUNTU_USER=$N
-fi
-
-stage "1/7 Termux packages"
+stage "1/7 Termux packages" "less than 1 minute"
 if command -v curl >/dev/null && command -v tar >/dev/null && command -v busybox >/dev/null && command -v pulseaudio >/dev/null && command -v unzip >/dev/null; then echo "already installed"
 else sh "$D/bootstrap-termux.sh" || stop "Termux packages"; fi
 
-stage "2/7 Termux:X11 and commands"
-sh "$D/install.sh" || stop "install.sh"
+stage "2/7 Termux:X11 and commands" "a few seconds"
+export X11_CHOICE
+sh "$D/install.sh" </dev/null || stop "install.sh"
+[ -n "$(as_root 'pm path com.termux.x11' 2>/dev/null)" ] || stop "the Termux:X11 app is not installed. Run again with ASK=1 and choose one in item 6"
+[ "$X11_CHOICE" != normal ] || as_root "sh $S x11-prefs" || echo "warning: the recommended settings of Termux:X11 could not be written; see docs/02b"
+sed -i 's/X11_CHOICE:=[a-z-]*/X11_CHOICE:=skip/' "$ANSWERS"      # next time: it is already there
 
-stage "3/7 Ubuntu 26.04 and Mesa"
-if ready; then echo "Ubuntu is already installed"
+stage "3/7 Ubuntu 26.04 and the graphics driver (Mesa)" "about 1 minute, plus a small download"
+if ubuntu_ready; then echo "already installed"
 else
   if exists /etc; then
     stop "there is a half-finished Ubuntu installation in $R. Delete it with: su -c \"sh $S purge\" (type YES)"
@@ -51,26 +54,42 @@ else
       Z=mesa-for-android-container_27.0.0-devel-20261221_ubuntu_resolute_arm64
       ( cd "$REPO/mesa" && sha256sum -c SHA256SUMS && unzip -oq "$Z.zip" ) || stop "the Mesa of the repository is damaged"
       MESA_TARBALL="$REPO/mesa/$Z.tar.gz" MESA_SHA256=d3a3c239479ceff587c956b472716816a519d0608445fb7167fcf70ee01d6d81 sh "$S" fetch || stop "download"
+      rm -f "$REPO/mesa/$Z.tar.gz"      # a copy is in ~/ubuntu-dl
     fi
   fi
-  as_root "sh $S check"
-  as_root "sh $S install ${UBUNTU_USER:-}" || stop "Ubuntu installation"
-  ready || stop "Ubuntu installation"
+  if [ -n "$PW" ]; then printf '%s\n' "$PW" | as_root "PASS_STDIN=1 sh $S install $UBUNTU_USER" || stop "Ubuntu installation"
+  else as_root "sh $S install $UBUNTU_USER" || stop "Ubuntu installation"; fi
+  ubuntu_ready || stop "Ubuntu installation"
 fi
+PW=
+N=$(as_root "cat /data/local/ubuntu/user")
 
-stage "4/7 XFCE desktop and apps (Chrome and the others)"
+stage "4/7 XFCE desktop and the other programs" "about 3 minutes, plus the download (about 600 MB with everything)"
+V="ASSUME_YES=1 APPS=$APPS KB='$KB' CHROME_LANG=$OFFICE_LANG XFCE_DPI=$XFCE_DPI"
 if exists /usr/bin/startxfce4; then echo "XFCE is already installed"
-else as_root "sh $S desktop-install" || stop "XFCE installation"; exists /usr/bin/startxfce4 || stop "XFCE installation"; fi
-if ! exists /usr/bin/google-chrome-stable; then
-  echo "The Office sign-in needs Chrome; installing only Chrome."
-  as_root "APPS=chrome ASSUME_YES=1 sh $S apps" || stop "Chrome installation"
+else as_root "$V sh $S desktop-install" </dev/null || stop "XFCE installation"; exists /usr/bin/startxfce4 || stop "XFCE installation"; fi
+if [ "$OFFICE_APPS" != none ] && ! exists /usr/bin/google-chrome-stable; then
+  echo "The Office sign-in needs Chrome; installing it."
+  as_root "$V APPS=chrome sh $S apps" </dev/null || stop "Chrome installation"
 fi
+{ exists "/home/$N/.config/tab-chroot/kbd" && [ -z "${KB_CHANGED:-}" ]; } || as_root "$V sh $S keyboard" </dev/null || echo "warning: the keyboard layout was not saved"
 
-[ "${NO_OFFICE:-0}" != 1 ] || { echo; echo "Done, without Office. Open it with: start"; exit 0; }
-stage "5/7 Office dependencies"
-as_root "OFFICE_LANG=${OFFICE_LANG:-pt-BR} sh $S office" || stop "Office dependencies"
+stage "5/7 Look of the desktop" "about 1 minute"
+if [ "$LOOK" != author ]; then echo "left as Ubuntu ships it"
+elif [ -z "${LOOK_CHANGED:-}" ] && exists "/home/$N/.config/tab-chroot/look-applied"; then echo "already applied (to apply it again: su -c \"sh ~/ubuntu-chroot.sh xfce-config\")"
+else as_root "$V sh $S xfce-config" </dev/null || echo "warning: the look was not applied; the desktop works without it"; fi
 
-stage "6/7 and 7/7 Soda, Office and the Microsoft account"
-echo "These stages run inside the desktop, because the sign-in opens Chrome."
-echo "Now type:  start"
-echo "A terminal opens by itself in Ubuntu, asks whether you accept Microsoft's terms and installs the modified Soda, Word, Excel and PowerPoint."
+if [ "$OFFICE_APPS" = none ]; then took; echo; echo "Done, without Office."
+else
+  stage "6/7 What Office needs from Ubuntu" "less than 1 minute"
+  as_root "OFFICE_LANG=$OFFICE_LANG OFFICE_APPS=$OFFICE_APPS sh $S office" </dev/null || stop "Office dependencies"
+  took
+  echo; echo "######## 7/7 Office"
+  echo "         This stage runs inside the desktop, which opens now. A terminal there asks whether you accept Microsoft's terms"
+  echo "         and then installs: about 5 minutes, plus the download of about 3 GB. At the end, Chrome opens for you to sign in."
+fi
+s=$(($(date +%s) - BEGIN)); echo "$(date '+%Y-%m-%d %H:%M:%S') total until the desktop: ${s}s" >> "$LOG"
+echo; echo "Total until here: $((s / 60)) min. From now on, to open the desktop, just type:  start"
+[ "${NO_START:-0}" != 1 ] || exit 0
+sleep 3
+exec "$PREFIX/bin/start"

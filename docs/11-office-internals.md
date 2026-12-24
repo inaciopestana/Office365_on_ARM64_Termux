@@ -60,6 +60,14 @@ signing in again.**
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
 | `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening | Office downloads a list of experiments that turned menu animations off from the second opening on |
 
+### The first opening
+
+Before anything else, Office asks `officeclient.microsoft.com` for a list with the addresses of Microsoft's services, among them the sign-in page, and keeps it in
+`WebServiceCache`. In the first opening of Word after the clean installation of 2026-12-24 that request timed out after 30 s, twice, and without the list the *Sign in* button did
+nothing. The next time Word was opened, two minutes later, the server answered in 0.3 s and the sign-in worked. **Why it timed out is not known**: Microsoft's installer had obtained
+its own list from the same server, through the same Wine, half an hour earlier. So the installer now opens Word once by itself, waits for the list to be stored (up to three
+attempts) and closes it. Word's own log shows this as `Failed to load config service`; `sh scripts/termux/install-report.sh --sign-in` collects those lines.
+
 ### The crash guard (`version.dll`)
 
 Now and then Word crashed while opening, always at `AppVIsvSubsystems64.dll+0xC5574`: the register `rbx`, which had to hold an address on the

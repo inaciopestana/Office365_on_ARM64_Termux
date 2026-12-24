@@ -10,6 +10,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 |---|---|---|
 | **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
 | **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
+| | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
 What was really tested, and what was not, is in [Verification status](#verification-status).
 
@@ -45,84 +46,34 @@ More details, and how to collect yours: [docs/DEVICE.md](docs/DEVICE.md).
 
 ## Quick start
 
-### Everything, in one command
+You need the temporary root of step 0 active, Termux authorized in KernelSU, about **15 GB free** and a **Microsoft 365 subscription of your own**.
 
-With temporary root active and Termux authorized in KernelSU ([docs/01](docs/01-temporary-root-dfroot.md)), in Termux **without** `su`:
-
-```sh
-# 1. updates Termux and downloads this repository (each step runs only if the previous one worked)
-ln -sfn "$PREFIX/etc/termux/mirrors/default" "$PREFIX/etc/termux/chosen_mirrors" &&
-pkg --check-mirror upgrade -y -o Dpkg::Options::=--force-confold &&
-pkg install -y git &&
-git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux &&
-cd Office365_on_ARM64_Termux
-```
-
-The first line selects Termux's main mirror: otherwise `pkg` draws one at random, and some refuse the connection (`429 Too Many Requests`). The second updates
-everything: on a fresh Termux, a new `git` does not open with the old libraries (`CANNOT LINK EXECUTABLE`).
+**1.** Open Termux and paste this (without `su`):
 
 ```sh
-# 2. Ubuntu → XFCE → apps → Office dependencies; first asks the user name you want in Ubuntu, later its password and a few other questions
-sh scripts/termux/install-all.sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_on_ARM64_Termux/main/setup.sh)"
 ```
 
-```sh
-# 3. opens the desktop; a terminal asks whether you accept Microsoft's terms, installs Soda and Office, then Chrome asks for your account
-start
-```
+It asks your user name and password for Ubuntu and shows a list of what will be installed. **Enter** accepts it, or type a number to change something, such as which Office
+apps you want (Word, Excel and PowerPoint by default). Then you can leave the tablet alone until the desktop opens.
 
-You need about **20 GB free** and a Microsoft 365 subscription of your own. Most of the time goes into downloads (Office alone is about 3 GB). If a stage fails, run the
-same script again: it continues from there. Office in another language: `OFFICE_LANG=en-US sh scripts/termux/install-all.sh`.
-The terminal of the desktop shows `your-name@TabS9`.
+**2.** In the desktop, a window asks whether you accept Microsoft's terms and installs Office. At the end Chrome opens: sign in to your Microsoft account.
 
-### The same, stage by stage
+**3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account. Done.
 
-```sh
-# --- Termux (no root), inside the cloned folder ---
-sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio, unzip
-sh scripts/termux/install.sh                 # asks which Termux:X11 (official or no-pinch), installs it and
-                                             # ~/ubuntu-chroot.sh, start and chroot-audio
-sh scripts/termux/device-info.sh             # check build/kernel
-sh ~/ubuntu-chroot.sh fetch                  # Ubuntu 26.04 rootfs and KGSL Mesa (for the Mesa used with Office, see mesa/README.md)
+From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
 
-# --- with temporary root active and Termux authorized in KernelSU ---
-su -c "sh $HOME/ubuntu-chroot.sh check"
-su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for your user name and password
-su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (takes a while); offers the apps menu at the end
-su -c "sh $HOME/ubuntu-chroot.sh apps"               # optional apps menu (default: install all), see docs/04. Office needs Chrome
-su -c "sh $HOME/ubuntu-chroot.sh office"             # dependencies of Office; the rest runs in the desktop (docs/10)
-su -c "sh $HOME/ubuntu-chroot.sh xfce-config"        # optional: the author's XFCE layout (panel, Docklike, 150% scaling)
-su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"          # only if your Termux:X11 is not the "-defaults" build (see docs/02b)
+**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 9 GB in the end.
+If something fails, run the same command again: it continues from where it stopped.
 
-# --- daily use ---
-start                # opens the XFCE desktop in Termux:X11
-start run apt update # command as root inside the chroot
-start stop           # unmounts everything (do this before removing the SD card)
-```
-
-**Already have Ubuntu 26.04 ARM64 with a desktop, on another device?** Part 2 also works alone: `sudo bash office/dependencies.sh`, then
-`python3 office/office365.py install` in a terminal of the desktop. Chrome for ARM64 must be installed. Other devices were not tested.
-
-> **Installed with an earlier version?** Until 24 December 2026 the scripts were in Portuguese; file names, commands and options changed. `git pull` and
-> run `sh scripts/termux/install-all.sh` again: finished stages are skipped, nothing is reinstalled, and your settings are kept.
-
-> **Termux:X11 app:** `install.sh` asks whether you want the **official nightly** or the author's fork build that
-> disables touchpad pinch-zoom (the author uses the fork), grants Termux the permissions it needs and installs the APK —
-> see [docs/02b](docs/02b-termux-x11-no-pinch.md). **Termux:X11 must be configured as shown there** (keyboard, pointer,
-> fullscreen); the fork's `-defaults` APK already starts that way, and `x11-prefs` sets it on any other build.
-
-> **Defaults of the chroot desktop:** keyboard **pt_BR ABNT2** (other layouts selectable: `su -c "sh ~/ubuntu-chroot.sh keyboard"`),
-> Chrome interface language **pt-BR** (selectable: `chrome-language`), UI language English. See [docs/04](docs/04-desktop-xfce-termux-x11.md)
-> and [docs/07](docs/07-chrome-and-claude.md).
-
-Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
-[05 – GPU/Mesa](docs/05-gpu-mesa-kgsl.md) · [09 – Soda](docs/09-soda.md) · [10 – Office](docs/10-install-office.md) ·
-[11 – how the Office part works](docs/11-office-internals.md).
+Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
+[Troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Repository map
 
 | Path | What it is |
 |---|---|
+| [`setup.sh`](setup.sh) | The single command of the quick start |
 | [`docs/DEVICE.md`](docs/DEVICE.md) | Reference device (build, kernel) and how to collect yours |
 | [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: temporary root |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
@@ -136,15 +87,16 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`docs/09-soda.md`](docs/09-soda.md) | The modified Soda (Wine + FEX): what was fixed, download, how to build |
 | [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
 | [`docs/11-office-internals.md`](docs/11-office-internals.md) | How the launcher, the sign-in and each adjustment work |
+| [`docs/12-stage-by-stage.md`](docs/12-stage-by-stage.md) | The same installation by hand, answers without questions, updating, time and space measured |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
 | [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
 | [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (11 preference defaults) |
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
-| [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar): his original xfconf XML files |
+| [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
-| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh` |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
 | [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
@@ -164,18 +116,18 @@ animations, 150% scale.
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
   first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested separately.
 
-**From scratch on the author's tablet (2026-12-24, in progress):** with Termux reinstalled, `install-all.sh` went through Ubuntu, XFCE and the apps, and the desktop opened. The Office
-stage then stopped on a folder left with the wrong owner, which is fixed in this version; the rest of that test is not finished yet.
+**From scratch on the author's tablet (2026-12-24):** Termux reinstalled and a new Ubuntu: XFCE, the other programs, Soda, Office, the account in Chrome, **the first sign-in on a clean
+Office**, and opening a OneDrive document all worked. Two things needed help and were changed afterwards: a folder with the wrong owner stopped the Office stage once, and *Sign in* did nothing in
+the first opening of Word ([why](docs/11-office-internals.md#the-first-opening)). The cloud fonts were downloading by themselves from Microsoft's real server.
 
-**Simulated only:** the user-name question and the English version of the scripts, the keyboard and language choices, `x11-prefs`, the sound setting written by the script, the sign-in (real
-keyring, simulated server) and the automatic download of Office's cloud fonts (simulated server).
+**Simulated only (written after that test):** the single command and its questions, the look applied by default, unmounting at logout, the prepared first opening, the choice of Office
+apps, and the English version of the scripts. Also `x11-prefs` and the keyboard and language choices.
 
 **Never done yet:**
 
-- the complete sequence of this repository, up to Office, on a clean tablet, or any of it by someone other than the author;
-- **the first sign-in on a clean Office.** On the author's tablet the account and licence keys came from an earlier Office installation; here Office has
-  to create them when you click *Sign in*;
-- editing documents with the published Soda package: it joins, in one build, fixes that were confirmed on the tablet one by one;
+- the current single command, from beginning to end, on the tablet; and any of this by someone other than the author;
+- Outlook, OneNote, Access and Publisher;
+- long use of the published Soda package: it joins, in one build, fixes that were confirmed on the tablet one by one;
 - other models and firmwares, work or school accounts, the microphone.
 
 If you try it, please open an issue saying what worked.

@@ -22,4 +22,5 @@ if ! locale -a | grep -qi "^$LOC\.utf-\?8$"; then
   grep -q "^$LOC.UTF-8 " /etc/locale.gen 2>/dev/null || echo "$LOC.UTF-8 UTF-8" >> /etc/locale.gen
   locale-gen "$LOC.UTF-8"
 fi
+apt-get clean      # the packages already installed only take space
 echo "RESULT: ok, Office dependencies installed (language $LANG_TAG)"

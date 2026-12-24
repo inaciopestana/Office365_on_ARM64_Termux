@@ -2,8 +2,8 @@
 
 | Symptom | Cause / what to do |
 |---|---|
-| `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. Run the first block of the [quick start](../README.md#everything-in-one-command), which selects the main mirror, or choose one with `termux-change-repo` |
-| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. Run the first block of the [quick start](../README.md#everything-in-one-command) (or `pkg upgrade`) |
+| `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. The [quick-start command](../README.md#quick-start) selects the main mirror by itself; or choose one with `termux-change-repo` |
+| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. The [quick-start command](../README.md#quick-start) does it; or run `pkg upgrade` |
 | `su: not found` / `su -c id` does not show uid 0 | No root: redo [step 0](01-temporary-root-dfroot.md) (it disappears on every reboot) and authorize Termux in KernelSU |
 | `ERROR: must be root` | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
 | `ln: cannot create symbolic link … dev/fd/fd` | It was from the 2nd run; fixed with `ln -sfn` in the current script |
@@ -20,6 +20,7 @@
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
 | `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
+| `another terminal is using Ubuntu, so it stays mounted` after logging out | Close that terminal and run `start stop` |
 | Lost everything after a reboot | Root and the mounts disappear; the rootfs stays in `/data/local/ubuntu`. Redo root and run `start` |
 | I want to start over | `su -c "sh ~/ubuntu-chroot.sh purge"` (refuses if mounts exist; type YES) and redo `install` |
 
@@ -34,6 +35,7 @@ names can appear.
 | `PermissionError: … .local/share/office365`, or `STOP: these folders do not belong to your user` | the apps menu of an earlier version left `~/.local` owned by root. In a terminal of the desktop: `sudo chown "$USER": ~/.local ~/.local/share ~/.config`, and run the installation again. Current scripts create the folders with the right owner |
 | Office installer stops | run `office365 install` again. `30117-47` = `offreg.dll`, `30088-45` = `msxml6` (see `install.log`) |
 | `STOP: could not download the installer` | download the Office Deployment Tool in Chrome and run `office365 install --odt ~/Downloads/officedeploymenttool_….exe` |
+| *Sign in* does nothing in Word | Office had not received the list of Microsoft's addresses ([why](11-office-internals.md#the-first-opening)). Close Word and open it again; if needed, `office365 stop` and try once more |
 | Warning triangle on the account | close the apps, `office365 account`, open Word again |
 | Sign-in finishes in Chrome but nothing happens | Chrome must be allowed to open the `xdg-open` link; check `xdg-mime query default x-scheme-handler/ms-appx-web` → `office365-signin-callback.desktop` |
 | "This account does not have Office" | the account has no Microsoft 365 subscription, or the app was not opened through the launcher |

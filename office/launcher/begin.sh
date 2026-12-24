@@ -8,7 +8,7 @@ export IDENTITY_MSA_TICKET=1 GALLIUM_THREAD="${GALLIUM_THREAD:-0}" WINE_UI_SERIA
 export RES_OPTIONS="single-request-reopen timeout:1 attempts:4"
 export LC_ALL="$O365_LOCALE" LANG="$O365_LOCALE" LANGUAGE="$O365_LANGUAGE"
 var() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -n1; }
-for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT)\.EXE'); do
+for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.EXE'); do
   [ "$(var "$pid" WINEPREFIX)" = "$O365_PREFIX" ] || continue
   S="$(var "$pid" SODA_IDENTITY_BRIDGE_SOCKET)"
   if [ -n "$S" ]; then

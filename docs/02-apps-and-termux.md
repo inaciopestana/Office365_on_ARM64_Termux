@@ -48,4 +48,4 @@ su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, /dev/
 ```
 
 `check` must show `uid: 0` and a `/dev/kgsl-3d0`. `install` requires at least **3 GB free** in `/data`, and
-`office` another **14 GB**; plan for about 20 GB in all.
+`office` another **10 GB**; plan for about 15 GB in all (about 9 GB stay in use).

@@ -72,6 +72,7 @@ cp -r "$REPO/office" "$FILES/office" || exit 1
 
 echo "OK:"
 ls -l "$H/ubuntu-chroot.sh" "$P/start" "$P/chroot-audio"
+[ "${ANSWERED:-0}" != 1 ] || exit 0      # called by install-all.sh: it goes on by itself
 echo
 echo "Next steps:"
 echo "  (apps, keyboard and XFCE settings were copied to ~/tab-chroot-files)"
