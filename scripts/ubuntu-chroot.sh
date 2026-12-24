@@ -538,7 +538,7 @@ set -e
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 apt-get update
 apt-get -y install --no-install-recommends xfce4 xfce4-terminal dbus-x11 xauth \
-    x11-xserver-utils x11-utils x11-xkb-utils xkb-data xfonts-base fonts-dejavu-core \
+    x11-xserver-utils x11-utils x11-xkb-utils xkb-data xclip xfonts-base fonts-dejavu-core \
     adwaita-icon-theme xdg-utils libpulse0 pulseaudio-utils
 apt-get clean
 DESKTOP_EOF

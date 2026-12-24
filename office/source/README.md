@@ -11,6 +11,17 @@ cd guard && sh build.sh
 
 It writes `version.dll`, `AppVIsvSubsystems64.dll` and `guard-test.exe`. The committed files were built with llvm-mingw 20250709 (UCRT).
 
+## `names.so` (an address of Microsoft that answers)
+
+`names/names.c` replaces `getaddrinfo()` for one name, only in the Office processes; [docs/11](../../docs/11-office-internals.md#the-first-opening) says why. On an ARM64 Ubuntu with
+`gcc`, or elsewhere with `gcc-aarch64-linux-gnu`:
+
+```sh
+cd names && sh build.sh
+```
+
+The committed file was built with gcc 13.3 (Ubuntu 24.04, cross-compiled) and needs glibc 2.38 or newer.
+
 ## `office-symbols-arm64.ttf` (check mark of the AutoSave button)
 
 `symbols/make-font.py DejaVuSans.ttf output.ttf` (needs `fonttools`): a subset of DejaVu Sans with U+E10B drawn by us. The licence of

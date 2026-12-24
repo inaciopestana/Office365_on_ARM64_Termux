@@ -17,7 +17,7 @@ old libraries fails with `CANNOT LINK EXECUTABLE`), downloads this repository to
 | 4. XFCE and the other programs | 2 min (Papirus icons: 38 s, XFCE: 23 s) | about 450 MB with everything |
 | 5. Look of the desktop | not measured yet | 60 MB (Ubuntu's wallpapers) |
 | 6. What Office needs from Ubuntu | 5 s | small |
-| 7. Office, inside the desktop | about 5 min: Soda 23 s, Windows prefix 23 s, Windows components 1 min 25 s, Office 2 min 5 s, browser and settings 10 s, first opening about 1 min (not measured yet) | 230 MB (Soda) + about 3 GB (Office: 22 min on the author's connection) + 55 MB |
+| 7. Office, inside the desktop | about 5 min: Soda 23 s, Windows prefix 23 s, Windows components 1 min 25 s, Office 2 min 5 s, browser and settings 10 s, first opening less than 1 min | 230 MB (Soda) + about 3 GB (Office: 22 min on the author's connection) + 55 MB |
 
 Measured on 2026-12-24, from the logs of a clean installation on a Galaxy Tab S9 (Snapdragon 8 Gen 2). To measure yours: `sh scripts/termux/install-report.sh`.
 

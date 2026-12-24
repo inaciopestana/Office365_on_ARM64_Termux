@@ -19,6 +19,7 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 | `IDENTITY_MSA_TICKET=1` | turns on the personal-account part of the bridge |
 | `GALLIUM_THREAD=0`, `WINE_UI_SERIAL=1` | avoid the black window ([05](05-gpu-mesa-kgsl.md)) |
 | `RES_OPTIONS=single-request-reopen timeout:1 attempts:4` | name lookups took 10 s in the Android network; now 0.4 s for 10 addresses |
+| `OFFICE365_NAMES`, and `LD_PRELOAD` in `launch.sh` | an address of Microsoft that answers: [the first opening](#the-first-opening) |
 | `LC_ALL`, `LANG` | the Windows side takes its language and formats from here |
 
 ## Signing in
@@ -63,10 +64,23 @@ signing in again.**
 ### The first opening
 
 Before anything else, Office asks `officeclient.microsoft.com` for a list with the addresses of Microsoft's services, among them the sign-in page, and keeps it in
-`WebServiceCache`. In the first opening of Word after the clean installation of 2026-12-24 that request timed out after 30 s, twice, and without the list the *Sign in* button did
-nothing. The next time Word was opened, two minutes later, the server answered in 0.3 s and the sign-in worked. **Why it timed out is not known**: Microsoft's installer had obtained
-its own list from the same server, through the same Wine, half an hour earlier. So the installer now opens Word once by itself, waits for the list to be stored (up to three
-attempts) and closes it. Word's own log shows this as `Failed to load config service`; `sh scripts/termux/install-report.sh --sign-in` collects those lines.
+`WebServiceCache`. Without that list the *Sign in* button does nothing, or says to try again later.
+
+**The name sometimes leads to a server that does not answer.** On 2026-12-24, on the author's network, it alternated between `52.110.9.x`, which connected in 0.02 s every time, and
+`52.109.108.83`, which never answered: not to Word, not to Ubuntu outside Wine, and not to a machine at GitHub in the United States either. When Word gets the second one it waits
+30 s, gives up and asks again half a minute later, with the same luck. That is why the first clean installations only signed in on a later try. Neither Wine nor Office is at
+fault, and nothing in Wine's certificate checks (0.1 s) or in the desktop session matters.
+
+What the launcher does about it, at every opening:
+
+1. `launcher/names.py` asks this Ubuntu and each of its name servers for the address, connects to the answers and takes the first one that proves, with its certificate, that it is
+   Microsoft's. It takes about 0.1 s, in the background, and asks again if none answers.
+2. `data/names.so` (source in `office/source/names`), loaded with `LD_PRELOAD` only in the Office processes, gives that address to Office for this one name, for 15 minutes. All other
+   names, and this one if no address was found, go to the system as always.
+
+At the end of the installation Word also opens once by itself, to store the list, and closes. To see what your network says:
+`python3 ~/.local/share/office365/launcher/names.py --show`. Word's own log shows the failure as `Failed to load config service`
+(`sh scripts/termux/install-report.sh --sign-in` collects those lines).
 
 ### The crash guard (`version.dll`)
 

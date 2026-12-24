@@ -36,7 +36,7 @@ connection takes longer. It does this:
 | Windows prefix | creates `~/.wine-office365` |
 | Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
 | Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
-| First opening | Word opens by itself and closes in about 1 minute, so that *Sign in* works the first time you use it ([why](11-office-internals.md#the-first-opening)). Do not use it yet |
+| First opening | Word opens by itself and closes in less than 1 minute, so that *Sign in* works the first time you use it ([why](11-office-internals.md#the-first-opening)). Do not use it yet |
 | Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files |
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 

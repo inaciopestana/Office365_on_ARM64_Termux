@@ -329,7 +329,7 @@ def programs():
         shutil.copy2(src, DIR + "/data/chrome-launch")
     if not os.path.exists(CHROME):
         write(CHROME, read(DIR + "/data/chrome-launch"), 0o755)
-    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/bridge/bottles/backend/identity.py", "/data/version.dll")))
+    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so")))
 
 
 def runner(asked):
@@ -609,16 +609,19 @@ def addresses_ready():
 
 
 def first_opening():
-    """Opens an app once and closes it, so that Office fetches that list now. On the author's tablet the request timed out in the first
-    opening after the installation, and Sign in only worked the next time Word was opened (docs/11)."""
+    """Opens an app once and closes it, so that Office fetches that list now. The name of the server that gives it sometimes leads to one
+    that does not answer; then Word gave up after 30 s and Sign in did nothing. launcher/names.py finds one that answers first (docs/11)."""
     if addresses_ready():
         return check("Office ready for the sign-in", True)
     app = installed()[0]
     folder = P + "/drive_c/users/*/AppData/Local/Microsoft/Office/16.0/WebServiceCache/AllUsers/officeclient.microsoft.com/*"
     wait, flag = int(os.environ.get("OFFICE365_WAIT", "75")), CACHE + "/stopping"
-    say("== preparing the first opening: %s opens by itself and closes in about 1 minute. Do not use it yet" % app[1])
+    say("== preparing the first opening: %s opens by itself and closes in less than 1 minute. Do not use it yet" % app[1])
     notify("%s opens by itself for a moment and closes. Do not use it yet" % app[1])
     for attempt in range(3):
+        names = subprocess.run([sys.executable, DIR + "/launcher/names.py", "60"], env=environment(), stdin=subprocess.DEVNULL)
+        if names.returncode:
+            say("   no server of Microsoft's list answers now (is the network on?); trying anyway")
         before = set(glob.glob(folder))
         with open(CACHE + "/prepare.log", "a") as f:
             p = subprocess.Popen(["bash", DIR + "/launcher/begin.sh", app[2]], stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
@@ -638,7 +641,7 @@ def first_opening():
         if addresses_ready():
             break
         if attempt < 2:
-            say("   Microsoft's server did not answer %s; trying again..." % app[1])
+            say("   the list of addresses did not arrive; trying again...")
     good = addresses_ready()
     check("Office ready for the sign-in", good, "" if good else "if Sign in does nothing in %s, close it and open it again" % app[1], required=False)
 

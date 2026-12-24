@@ -35,7 +35,7 @@ names can appear.
 | `PermissionError: … .local/share/office365`, or `STOP: these folders do not belong to your user` | the apps menu of an earlier version left `~/.local` owned by root. In a terminal of the desktop: `sudo chown "$USER": ~/.local ~/.local/share ~/.config`, and run the installation again. Current scripts create the folders with the right owner |
 | Office installer stops | run `office365 install` again. `30117-47` = `offreg.dll`, `30088-45` = `msxml6` (see `install.log`) |
 | `STOP: could not download the installer` | download the Office Deployment Tool in Chrome and run `office365 install --odt ~/Downloads/officedeploymenttool_….exe` |
-| *Sign in* does nothing in Word | Office had not received the list of Microsoft's addresses ([why](11-office-internals.md#the-first-opening)). Close Word and open it again; if needed, `office365 stop` and try once more |
+| *Sign in* does nothing in Word, or says to try again later | Office had not received the list of Microsoft's addresses: the server it was sent to does not answer ([why](11-office-internals.md#the-first-opening)). Update the scripts ([12](12-stage-by-stage.md#update-or-add-an-office-app-later)), which now look for one that answers. `python3 ~/.local/share/office365/launcher/names.py --show` shows which ones do; if none does, check the network |
 | Warning triangle on the account | close the apps, `office365 account`, open Word again |
 | Sign-in finishes in Chrome but nothing happens | Chrome must be allowed to open the `xdg-open` link; check `xdg-mime query default x-scheme-handler/ms-appx-web` → `office365-signin-callback.desktop` |
 | "This account does not have Office" | the account has no Microsoft 365 subscription, or the app was not opened through the launcher |

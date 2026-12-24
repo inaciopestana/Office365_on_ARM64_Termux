@@ -118,14 +118,17 @@ animations, 150% scale.
 
 **From scratch on the author's tablet (2026-12-24):** Termux reinstalled and a new Ubuntu: XFCE, the other programs, Soda, Office, the account in Chrome, **the first sign-in on a clean
 Office**, and opening a OneDrive document all worked. Two things needed help and were changed afterwards: a folder with the wrong owner stopped the Office stage once, and *Sign in* did nothing in
-the first opening of Word ([why](docs/11-office-internals.md#the-first-opening)). The cloud fonts were downloading by themselves from Microsoft's real server.
+the first opening of Word. The cloud fonts were downloading by themselves from Microsoft's real server.
 
-**Simulated only (written after that test):** the single command and its questions, the look applied by default, unmounting at logout, the prepared first opening, the choice of Office
-apps, and the English version of the scripts. Also `x11-prefs` and the keyboard and language choices.
+**From scratch once more, with the single command, on the same day:** the questions, the English scripts and all the stages ran to the end without help, and the account signed in without
+leaving the desktop, but only on a later try. That led to the cause: [a server of Microsoft that does not answer](docs/11-office-internals.md#the-first-opening). The launcher now looks for one that
+does; this was checked with the published Soda on an ARM64 machine at GitHub.
+
+**Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, and the keyboard and language choices.
 
 **Never done yet:**
 
-- the current single command, from beginning to end, on the tablet; and any of this by someone other than the author;
+- any of this by someone other than the author;
 - Outlook, OneNote, Access and Publisher;
 - long use of the published Soda package: it joins, in one build, fixes that were confirmed on the tablet one by one;
 - other models and firmwares, work or school accounts, the microphone.
