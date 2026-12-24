@@ -31,6 +31,7 @@ DADOS = os.environ.get("XDG_DATA_HOME") or H + "/.local/share"
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or H + "/.config"
 VERSAO_OFFICE = "16.0.14326.20348"
 PAGINA_ODT = "https://www.microsoft.com/en-us/download/details.aspx?id=49117"
+CDN_ODT = "https://officecdn.microsoft.com/pr/wsus/setup.exe"  # setup.exe do ODT, atual
 ODT_USADO = "50facf295f357d8230b4d50678536148e32f34b4ac33387269d5a72c93ff810a"  # setup.exe usado no tablet do autor
 APPS = (("word", "Word", "WINWORD", "wordicon.exe", "Criar e editar documentos"),
         ("excel", "Excel", "EXCEL", "xlicons.exe", "Criar e editar planilhas"),
@@ -130,6 +131,8 @@ def baixar(url, destino, nome=""):
             if getattr(e, "code", None) == 416 and tem:
                 os.replace(parte, destino)
                 return
+            if 400 <= (getattr(e, "code", None) or 0) < 500 and e.code not in (408, 429):
+                raise OSError("%s respondeu %s" % (url, e))
             diz("  a conexao caiu (%s); tentando de novo..." % e)
             time.sleep(3 * (tentativa + 1))
     raise OSError("nao consegui baixar " + url)
@@ -322,22 +325,34 @@ def odt(pedido):
     if not (os.path.exists(d + "/setup.exe") and not pedido):
         achados = [pedido] if pedido else sorted(glob.glob(H + "/Downloads/officedeploymenttool*.exe"), key=os.path.getmtime)[-1:]
         if not achados:
-            diz("== baixando o Office Deployment Tool da Microsoft")
-            try:
-                with urllib.request.urlopen(urllib.request.Request(PAGINA_ODT, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
-                    m = re.search(r"https://download\.microsoft\.com/[^\"'\\<> ]+officedeploymenttool[^\"'\\<> ]*\.exe", r.read().decode("utf-8", "replace"))
-                if not m:
-                    raise OSError("a pagina mudou")
-                baixar(m[0], d + "/odt.exe", "ODT")
-                achados = [d + "/odt.exe"]
-            except OSError as e:
-                fim("PARE: nao consegui baixar o instalador (%s).\nBaixe pelo Chrome em %s e rode: office365 instalar --odt ~/Downloads/officedeploymenttool_....exe" % (e, PAGINA_ODT))
+            diz("== baixando o instalador do Office (Office Deployment Tool) da Microsoft")
+            erros = []
+            for origem in ("cdn", "pagina"):
+                try:
+                    if origem == "cdn":   # o mesmo servidor de onde o Office e baixado
+                        url, arq = CDN_ODT, d + "/setup-novo.exe"
+                    else:
+                        with urllib.request.urlopen(urllib.request.Request(PAGINA_ODT, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
+                            m = re.search(r"https://download\.microsoft\.com/[^\"'\\<> ]+officedeploymenttool[^\"'\\<> ]*\.exe", r.read().decode("utf-8", "replace"))
+                        if not m:
+                            raise OSError("a pagina mudou")
+                        url, arq = m[0], d + "/odt.exe"
+                    baixar(url, arq, "ODT")
+                    with open(arq, "rb") as f:
+                        if f.read(2) != b"MZ":
+                            raise OSError("o arquivo recebido nao e um programa")
+                    achados = [arq]
+                    break
+                except OSError as e:
+                    erros.append("%s: %s" % (origem, e))
+            if not achados:
+                fim("PARE: nao consegui baixar o instalador (%s).\nBaixe pelo Chrome em %s e rode: office365 instalar --odt ~/Downloads/officedeploymenttool_....exe" % ("; ".join(erros), PAGINA_ODT))
         a = os.path.expanduser(achados[0])
         if not os.path.exists(a):
             fim("PARE: nao achei %s" % a)
         t = tempfile.mkdtemp(prefix="odt-", dir=CACHE)
         subprocess.run(["cabextract", "-q", "-d", t, "-F", "setup.exe", a], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        fonte = t + "/setup.exe" if os.path.exists(t + "/setup.exe") else a if os.path.basename(a).lower() == "setup.exe" else ""
+        fonte = t + "/setup.exe" if os.path.exists(t + "/setup.exe") else a if os.path.basename(a).lower() in ("setup.exe", "setup-novo.exe") else ""
         if fonte:
             shutil.copy2(fonte, d + "/setup.exe")
         shutil.rmtree(t)
