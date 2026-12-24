@@ -164,7 +164,7 @@ If you try it, please open an issue saying what worked.
 
 - Mesa with KGSL for containers: [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container).
 - Termux:X11: [termux/termux-x11](https://github.com/termux/termux-x11).
-- Temporary root: [DFRoot](https://github.com/diabl0w/DFRoot); a related tool is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy);
+- Temporary root: [DFRoot](https://github.com/diabl0w/DFRoot) and [KernelSU for Samsung](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), both by diabl0w; a related tool is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy);
   third-party list: [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
 - **[Bottles](https://usebottles.com)** ([Soda](https://github.com/bottlesdevs/wine), the identity bridge and the recipe of Office
   dependencies): the base of part 2. It does not have to be installed; the parts used are included, with credit and licence, in
@@ -174,7 +174,8 @@ If you try it, please open an issue saying what worked.
 
 ## Licences
 
+This repository is licensed under the **[GNU General Public License v3.0](LICENSE)**, except for the third-party parts below, which keep their own licences:
+
 - `office/ponte/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/dados/simbolos-office-arm64.ttf`:
   Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
-- Everything else: not yet defined by the author.
 - **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription.

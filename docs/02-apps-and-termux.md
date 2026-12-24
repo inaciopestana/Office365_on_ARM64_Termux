@@ -6,7 +6,7 @@
 |---|---|---|
 | **Termux** | shell; runs `start` and `su` | the Termux project's GitHub/F-Droid (**not** the Play Store version, which is outdated) |
 | **Termux:X11** (APK, package `com.termux.x11`) | screen for the XFCE desktop | the author uses a **fork without touchpad pinch-zoom**: see [02b](02b-termux-x11-no-pinch.md). The stock app also works: [termux/termux-x11](https://github.com/termux/termux-x11) (releases) |
-| **KernelSU manager** | authorizing Termux's `su` | whichever the [step 0](01-temporary-root-dfroot.md) tool recommends |
+| **KernelSU manager** | authorizing Termux's `su` | KernelSU for Samsung [`samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), used by the author; see [step 0](01-temporary-root-dfroot.md) |
 | *(optional)* Termux:API | only to try the microphone ([06](06-storage-and-audio.md)) | same source as Termux |
 
 The X server used is **the one inside the Termux:X11 APK**: `ubuntu-chroot.sh` starts it as root through

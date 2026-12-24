@@ -9,19 +9,34 @@
 
 ## The tool: DFRoot
 
-**[DFRoot](https://github.com/diabl0w/DFRoot)** (DirtyFrag, CVE-2026-43284) is what the author uses. In its README you
-choose the root manager (KernelSU; a Samsung fork is recommended by the guides) and tap *Run exploit*.
+**[DFRoot](https://github.com/diabl0w/DFRoot)** (DirtyFrag, CVE-2026-43284) is what the author uses. It works together with a
+root manager; for Samsung, its README points to a KernelSU fork by the same developer.
+
+**What the author uses on the SM-X710:**
+
+| Part | Version | File |
+|---|---|---|
+| KernelSU for Samsung | **[`samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2)** (2026-10-15, commit `b38f4096`) | `KernelSU_samsung-v2.2_32687-release.apk` |
+| DFRoot | from its [releases](https://github.com/diabl0w/DFRoot/releases); the newest tag on 2026-12-24 is `v4.7` | the DFRoot APK |
+
+SHA-256 of the KernelSU APK, as shown on the release page:
+
+```
+761dffad54ae080a4977971db7b04e2fc65c2d9b5e2336accca4a85661290a69
+```
+
+Only the APK is needed; the other files of that release (`ksud`, `lkm-…`) are not installed by hand.
 
 A related tool from the same family is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy)
 (GhostLock, CVE-2026-43499). The public list
 [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root/blob/main/docs/devices/samsung.md)
 shows the **SM-X710 `X710XXS6EZF1` (kernel 5.15.189)** as *Tested* with Root My Galaxy; use it as a fallback.
-> ✏️ *To confirm by the author:* the exact DFRoot version and KernelSU manager version used.
 
 ## Procedure (summary; follow the README of the tool)
 
-1. Install the **tool's app** and the **KernelSU manager** it recommends.
+1. Install the **DFRoot** app and then the **KernelSU `samsung-v2.2`** APK from the table above.
 2. Open the tool, choose the manager (KernelSU) and run the exploit. If it fails, **try again** (it is probabilistic).
+   If the log says *SUCCESS* but there is no root, DFRoot's README suggests turning off *Auto Soft Reboot* in its settings.
 3. When KernelSU shows "root active", go to *Superuser* and **authorize Termux** (and only Termux).
 4. In Termux, test:
    ```sh
