@@ -3,7 +3,7 @@
 the program onedrive-folder; then Chrome opens and you sign in to your account there. `undo` turns the folder off. Nothing is deleted in the cloud."""
 import hashlib, os, shutil, subprocess, sys, tempfile, urllib.request
 
-HERE = "@HERE@"
+HERE = "ff1d9d9e4ce7ef66d547e220dc33f5d95ccb0ba3"
 RAW = "https://raw.githubusercontent.com/inaciopestana/"
 FILES = {"onedrive-folder": "4eb2362b2cab655849a783c26646ee76fbd28304e611231b4cecd0ded6a1fa49", "open-file.sh": "3ad131aad02cbbee3a18eccf95816db60be63981ab9236a3aa538d2154c82b75"}
 RCLONE = ("https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-arm64.deb", "9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163")
