@@ -123,7 +123,7 @@ glxinfo -B | grep -i -E 'renderer|version'
 
 ## Updating Mesa (manual)
 
-1. In Termux (no root): `rm ~/ubuntu-dl/mesa.tar.gz && sh ~/ubuntu-chroot.sh fetch` (downloads both again; the rootfs is checked again).
+1. In Termux (no root): `rm -f ~/ubuntu-dl/mesa.tar.gz && sh ~/ubuntu-chroot.sh fetch` (downloads both again; the rootfs is checked again).
 2. In the chroot (as root, `start run bash`): `apt-mark unhold <the packages>`, reinstall them from Ubuntu (`apt-get install --reinstall …`),
    extract the new tarball over it (`tar -xzp -C / -f …`), `ldconfig`, `apt-mark hold …`.
    *(Procedure derived from `install`; there is no `mesa-update` subcommand yet — to do.)*

@@ -61,6 +61,9 @@ else
   else as_root "sh $S install $UBUNTU_USER" || stop "Ubuntu installation"; fi
   ubuntu_ready || stop "Ubuntu installation"
 fi
+# they were only needed to install; 'ubuntu-chroot.sh fetch' downloads them again
+rm -f "$HOME/ubuntu-dl/rootfs.tar.gz" "$HOME/ubuntu-dl/mesa.tar.gz"
+rmdir "$HOME/ubuntu-dl" 2>/dev/null
 PW=
 N=$(as_root "cat /data/local/ubuntu/user")
 

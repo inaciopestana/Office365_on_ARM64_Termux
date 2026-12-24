@@ -7,6 +7,7 @@
   office365 status              shows what is installed and what is missing
   office365 adjust              redoes only the settings, without reinstalling Office
   office365 fonts status|windows|all     downloads Office's cloud fonts all at once
+  office365 clean               deletes what was only needed to install, and shows the space that each part uses
   office365 stop                stops Office, Wine and the sign-in bridge of this prefix
   office365 composition 2108|new         which windows.ui Office uses (default 2108)
   office365 log on|off          Office's own detailed log, for diagnosis
@@ -349,16 +350,87 @@ def programs():
     check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so")))
 
 
+def size(*paths):
+    """Bytes used on the disk; a file with two names counts once"""
+    seen = {}
+    for p in paths:
+        for q in [p] + [os.path.join(d, n) for d, ds, fs in os.walk(p) for n in ds + fs]:
+            try:
+                i = os.lstat(q)
+                seen[i.st_dev, i.st_ino] = i.st_blocks * 512
+            except OSError:
+                pass
+    return sum(seen.values())
+
+
+def mb(n):
+    return "%.1f GB" % (n / 1e9) if n >= 1e9 else "%d MB" % round(n / 1e6)
+
+
+def old_runners():
+    """Sodas that this installer put in its own folder and that a newer one replaced"""
+    d = H + "/.local/share/office365/runners/"
+    return [d + n for n in json.loads(read(HERE + "/runner.json")).get("previous", ()) if os.path.isdir(d + n) and not os.path.islink(d + n) and R and os.path.realpath(R) != os.path.realpath(d + n)]
+
+
+def in_use(folders):
+    for c in glob.glob("/proc/[0-9]*/cmdline"):
+        try:
+            t = read(c, "rb")
+        except OSError:
+            continue
+        if any((x + "/").encode() in t for x in folders):
+            return True
+    return False
+
+
+def clean():
+    """Deletes what was only needed to install. Everything here can be downloaded again; files that the person gave (--odt, --runner) are not touched."""
+    wine_cache = (os.environ.get("XDG_CACHE_HOME") or H + "/.cache") + "/wine/"
+    paths = [CACHE + "/odt", CACHE + "/components", CACHE + "/componentes", P + "/drive_c/windows/temp/office-deployment-tool", wine_cache + GECKO[0]]
+    paths += [x for n in ("soda-office365-*.zip*", "runner-*", "odt-*") for x in glob.glob(CACHE + "/" + n)]
+    paths = [x for x in paths if os.path.lexists(x)]
+    n = size(*paths)
+    for x in paths:
+        shutil.rmtree(x, ignore_errors=True) if os.path.isdir(x) and not os.path.islink(x) else os.remove(x)
+    check("installation files", True, "%s deleted" % mb(n) if paths else "none left")
+    old = old_runners()
+    if not old:
+        return
+    n, names = size(*old), " and ".join(os.path.basename(x) for x in old)
+    if in_use(old):
+        return say("  the previous Soda is still in use; to delete it later: office365 clean")
+    try:
+        a = input("Delete the previous Soda, which is not used any more (%s, %s)? [Y/n] " % (names, mb(n))).strip().lower() if sys.stdin.isatty() else "no"
+    except EOFError:
+        a = "no"
+    if a in ("", "y", "yes"):
+        for x in old:
+            shutil.rmtree(x)
+        check("previous Soda", True, "%s deleted" % mb(n))
+    else:
+        say("  the previous Soda (%s) stays. To delete it: office365 clean" % mb(n))
+
+
+def space():
+    office_dir, c = P + "/drive_c/Program Files/Microsoft Office", P + "/drive_c"
+    fonts_dir = glob.glob(c + "/users/*/AppData/Local/Microsoft/FontCache")
+    for name, paths in (("Office's Windows (everything)", [P]), ("  Word, Excel, PowerPoint", [office_dir + "/root"]), ("  Office's updates folder", [office_dir + "/Updates"]),
+                        ("  Office installer's own folder", [c + "/ProgramData/Microsoft/ClickToRun", c + "/Program Files/Common Files/Microsoft Shared/ClickToRun"]),
+                        ("  cloud fonts", fonts_dir), ("  temporary files", glob.glob(c + "/users/*/AppData/Local/Temp") + glob.glob(c + "/users/*/Temp") + [c + "/windows/temp"]),
+                        ("Soda", [R]), ("logs", [CACHE])):
+        say("  %-34s %9s" % (name, mb(size(*paths))))
+
+
 def runner(asked):
     info = json.loads(read(HERE + "/runner.json"))
     global R
     if asked and os.path.isdir(asked):
         R = C["runner"] = os.path.abspath(asked)
-    old = ""
     if not asked and os.path.basename(R or "") in info.get("previous", ()):  # one that this installer put there; a chosen runner stays
         say("== there is a newer Soda than the installed one")
         close_wine()
-        old, R = R, ""
+        R = ""
     if not (R and os.path.exists(R + "/bin/wine")) or (asked and os.path.isfile(asked)):
         R = ""
         for d in (H + "/.local/share/bottles/runners/", H + "/.local/share/office365/runners/"):
@@ -388,8 +460,6 @@ def runner(asked):
     check("Soda (Wine + FEX)", v.startswith("wine-"), "%s, %s" % (os.path.basename(R), v))
     if not v.startswith("wine-"):
         die("STOP: Wine did not start. Run: %s/bin/wine --version" % R)
-    if old:
-        say("the previous Soda is not used any more. To free 1.4 GB: rm -r '%s'" % old)
     done = CACHE + "/" + info["file"]
     if os.path.exists(done):   # already installed; it would only take space
         os.remove(done)
@@ -1229,6 +1299,8 @@ def install(a):
     say("Now open Word from the Office 365 menu, click Sign in and type the same account: it is the last step (docs/10).")
     if C["fonts"] != "none":
         say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % C["fonts"])
+    if all(c for _, c in RES):
+        clean()
     summary()
 
 
@@ -1251,6 +1323,8 @@ def adjust(a):
             defaults()
     if not a.no_account:
         account(sign_in=False)
+    if all(c for _, c in RES):
+        clean()
     summary()
 
 
@@ -1314,7 +1388,7 @@ def main():
             ap.add_argument(o, action="store_true")
     elif cmd in ("fonts", "composition", "log"):
         ap.add_argument("which")
-    elif cmd not in ("account", "status", "stop"):
+    elif cmd not in ("account", "status", "stop", "clean"):
         die("unknown command: %s\n%s" % (cmd, __doc__ % ()))
     a = ap.parse_args(rest)
     load(a)
@@ -1323,6 +1397,11 @@ def main():
     elif cmd == "account":
         account()
         summary("the account is stored")
+    elif cmd == "clean":
+        if not complete():
+            die("STOP: the installation has not finished; it still needs these files")
+        clean()
+        space()
     elif cmd in ("fonts", "composition", "log"):
         if not installed():
             die("STOP: Office is not installed; use: office365 install")

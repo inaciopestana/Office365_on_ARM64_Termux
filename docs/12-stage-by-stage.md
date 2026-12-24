@@ -22,7 +22,7 @@ old libraries fails with `CANNOT LINK EXECUTABLE`), downloads this repository to
 Measured on 2026-12-24, from the logs of a clean installation on a Galaxy Tab S9 (Snapdragon 8 Gen 2). To measure yours: `sh scripts/termux/install-report.sh`.
 
 Space at the end of that installation: **9.2 GB** (Office and its Windows prefix 4.0, Soda 1.4, Ubuntu and its programs 3.0, Termux 0.4, the rest is cache). The current scripts
-delete 0.6 GB of packages already installed, and Office's cloud fonts, still downloading at that moment, add some hundreds of MB.
+delete what is only needed to install (0.6 GB of Ubuntu packages, and the packages of Ubuntu, Mesa, Soda, Gecko and of Microsoft's installer: about 0.4 GB), and Office's cloud fonts, still downloading at that moment, add some hundreds of MB.
 
 ## Answers without questions
 
@@ -73,8 +73,8 @@ Close the desktop and run the quick-start command again, or:
 cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-all.sh
 ```
 
-Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one, and the script shows
-how to remove the old one. Programs that joined the default list later (xclip, ZapFast, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
+Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one, and at the end the script asks
+whether to delete the old one (1.4 GB). Programs that joined the default list later (xclip, ZapFast, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
 Nothing is ever removed by unticking it. Until 24 December 2026 the scripts were in Portuguese: an installation made with them is converted by itself.
 
 ## Only Office, on an Ubuntu 26.04 ARM64 that you already have

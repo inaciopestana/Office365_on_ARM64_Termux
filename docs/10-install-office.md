@@ -70,6 +70,7 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 account` | checks the account and signs in again if needed |
 | `office365 adjust` | redoes the adjustments without reinstalling |
 | `office365 stop` | ends Office, Wine and the sign-in bridge |
+| `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
 | `office365 fonts status`, `windows` or `all` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
 | `office365 composition new` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
 | `office365 log on` / `off` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |

@@ -1194,7 +1194,7 @@ cmd_purge() {
   [ "$ans" = YES ] || die "cancelled"
   rm -rf "${R:?}" "${ROOT_DIR:?}/user" "${ROOT_DIR:?}/installed" "${ROOT_DIR:?}/name.done" \
          "${ROOT_DIR:?}/theme.tried" "${ROOT_DIR:?}/x11.log" "${ROOT_DIR:?}/instalado"      # the last one: older versions
-  info "rootfs removed. (The downloads in $DL were kept.)"
+  info "rootfs removed. (Downloads that are still in $DL were kept.)"
 }
 
 # ---------------------------------------------------------------- main
