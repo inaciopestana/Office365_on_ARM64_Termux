@@ -162,7 +162,7 @@ for p in glob.glob(H + "/.config/autostart/office365*"): print("  autostart stil
 PYEOF
 )
 PY2=$(cat <<'PYEOF'
-import glob, os, re, sys
+import glob, os, re, sys, time
 C = sys.argv[1] + "/.wine-office365/drive_c"
 def mask(v):
     v = re.sub(r"[\w.+-]+(@|%40)[\w.-]+", "<email>", v)
@@ -179,6 +179,10 @@ for p in sorted(glob.glob(C + "/users/*/AppData/Local/Temp/*-????????-????*.log"
     for r in rows:
         for n in re.findall(r"Office\.[A-Za-z]+(?:\.[A-Za-z0-9]+)+", "\t".join(r)): names[n] = names.get(n, 0) + 1
     print("\n== %s: %d lines, %s -> %s" % (p.split("/")[-2] if "Diagnostics" in p else "Temp", len(rows), rows[0][0][11:19] if rows else "", rows[-1][0][11:19] if rows else ""))
+    http = [r for r in rows if re.search(r"LastMileHttpTimings|sendInternal|ErrorCode|unreachable|Config ?Service|ServiceUrlStatus|FetchConfigs|EcsFetch|TmsGetMessageWebCall|Win32Prompt|HrdLoad|SignInDialog|BootSummary", " ".join(r[4:]))]
+    print("  network and sign-in lines (%d):" % len(http))
+    for r in http[:90]: print("    %s %s" % (r[0][11:23], mask(re.sub(r'"(?:Flags|InternalSequenceNumber|Contract|Activity\.(?:CV|Count|AggMode))":"?[^,]*"?,', "", " ".join(x.strip() for x in r[4:])))[:420]))
+    if "--short" in sys.argv: continue
     print("  events: " + ", ".join("%s x%d" % (k, v) if v > 1 else k for k, v in names.items()))
     seen = {}; n = 0
     for r in rows:
@@ -187,11 +191,23 @@ for p in sorted(glob.glob(C + "/users/*/AppData/Local/Temp/*-????????-????*.log"
         k = re.sub(r"[0-9A-Fa-f-]{8,}|\d+", "#", m)[:120]; seen[k] = seen.get(k, 0) + 1
         if seen[k] > 2 or n > 140: continue
         n += 1; print("  %s %s" % (r[0][11:19], mask(m)[:330]))
+f_ = lambda t: time.strftime("%d/%m %H:%M:%S", time.localtime(t))
+print("\n== files of Office's address list")
+for d, _, fs in os.walk(sys.argv[1] + "/.wine-office365/drive_c/users"):
+    if "WebServiceCache" in d or "/OTele" in d:
+        for x in fs: s = os.stat(os.path.join(d, x)); print("  %s %8d  %s" % (f_(s.st_mtime), s.st_size, mask(os.path.join(d, x).split("/Local/")[-1])[:150]))
+for hive in ("user.reg", "system.reg"):
+    t = open(sys.argv[1] + "/.wine-office365/" + hive, encoding="utf-8", errors="replace").read()
+    for pat in (r"Common\\\\Internet", r"Common\\\\ServicesManagerCache", r"SystemCertificates\\\\Root\\\\Certificates", r"NetworkList", r"Common\\\\Identity", r"FirstRun", r"Common\\\\ClientTelemetry"):
+        ks = re.findall(r"(?mi)^\[([^\]]*%s[^\]]*)\] (\d+)" % pat, t)
+        if ks: print("  %s %-34s %3d keys, %s -> %s" % (hive, pat.replace("\\\\", "/"), len(ks), f_(min(int(k[1]) for k in ks)), f_(max(int(k[1]) for k in ks))))
+        if "Internet" in pat:
+            for k, s in ks[:14]: print("      %s %s" % (f_(int(s)), mask(re.sub(r"\\+", "/", k))[-120:]))
 PYEOF
 )
 if [ "${2:-}" = --sign-in ]; then
   OUT=$DEST/sign-in-report.txt
-  "$BB" chroot "$R" /usr/bin/env -i LANG=C.UTF-8 PATH=/usr/bin:/bin /usr/bin/python3 -I -c "$PY2" "$UH" > "$OUT" 2>&1
+  "$BB" chroot "$R" /usr/bin/env -i LANG=C.UTF-8 PATH=/usr/bin:/bin /usr/bin/python3 -I -c "$PY2" "$UH" --short > "$OUT" 2>&1
   chmod 664 "$OUT"; echo "Saved in $OUT ($(wc -c < "$OUT") bytes)"; ls -l "$DEST/xfce-look.tar.gz" 2>/dev/null; exit 0
 fi
 report() {
