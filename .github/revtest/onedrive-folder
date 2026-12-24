@@ -23,6 +23,7 @@ RCONF, SETTINGS = CONF + "/rclone.conf", CONF + "/settings.json"
 DATA = H + "/.local/share/onedrive-folder"
 CACHE = H + "/.cache/onedrive-folder"
 LOG = CACHE + "/rclone.log"
+MOUNT = DATA + "/OneDrive"              # ~/OneDrive is a link to it: file managers do not list a drive that is inside a hidden folder
 REMOTE = "onedrive"
 BRIDGE = "/run/rootbridge/req"          # sudo of ubuntu-chroot.sh: Samsung kills setuid programs such as fusermount3
 KEEP_FREE = "4G"                        # with less than this free on the disk, the copies used longest ago are dropped
@@ -98,7 +99,7 @@ def fusermount():
         out.sendmsg([b"\0"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", fds))])
 
 
-UTAB = "/run/mount/utab"                # options for the file managers: not in the list of drives, and no .Trash folder in the cloud
+UTAB = "/run/mount/utab"                # option for the file managers: no .Trash folder in the cloud
 
 
 def utab(d, add):
@@ -109,7 +110,7 @@ def utab(d, add):
     except OSError:
         ls = []
     if add:
-        ls.append("SRC=OneDrive TARGET=%s ROOT=/ OPTS=x-gvfs-hide,x-gvfs-notrash\n" % enc)
+        ls.append("SRC=OneDrive TARGET=%s ROOT=/ OPTS=x-gvfs-notrash\n" % enc)
     os.makedirs(os.path.dirname(UTAB), exist_ok=True)
     with open(UTAB + ".new", "w") as f:
         f.writelines(ls)
@@ -249,14 +250,29 @@ def rclone_version():
         return None
 
 
-def no_thumbnails(d):
+def link():
+    """~/OneDrive -> the place where rclone puts the files"""
+    d = settings()["folder"]
+    if os.path.islink(d) and os.readlink(d) == MOUNT:
+        return d
+    if os.path.lexists(d):
+        try:
+            os.rmdir(d)
+        except OSError:
+            die("%s already exists and is not empty; rename it first" % d)
+    os.symlink(MOUNT, d)
+    return d
+
+
+def no_thumbnails():
     """Thumbnails would download the files of every folder that you look at: the thumbnail service (tumbler), if it is installed, skips this one."""
     for src in (H + "/.config/tumbler/tumbler.rc", "/etc/xdg/tumbler/tumbler.rc"):
         if not os.path.exists(src):
             continue
         with open(src) as f:
             t = f.read()
-        new = re.sub(r"(?m)^Excludes=(.*)$", lambda m: m[0] if d in m[1].split(";") else "Excludes=%s" % ";".join([x for x in m[1].split(";") if x] + [d]), t)
+        mine = [settings()["folder"], MOUNT]
+        new = re.sub(r"(?m)^Excludes=(.*)$", lambda m: "Excludes=" + ";".join([x for x in m[1].split(";") if x and x not in mine] + mine), t)
         if new != t:
             write(H + "/.config/tumbler/tumbler.rc", new, 0o644)
         return
@@ -272,7 +288,6 @@ def run():
     except OSError:
         return
     lock.seek(0); lock.truncate(); lock.write("%d\n" % os.getpid()); lock.flush()
-    d = settings()["folder"]
     env, bridge = dict(os.environ), False
     if os.path.isdir("/run/rootbridge") or os.environ.get("ONEDRIVE_SUDO"):
         bridge = True
@@ -293,23 +308,23 @@ def run():
                 child[0].wait(12)
             except subprocess.TimeoutExpired:
                 child[0].kill()
-        unmount(d)
+        unmount(MOUNT)
         os._exit(0)
     signal.signal(signal.SIGTERM, leave)
     signal.signal(signal.SIGINT, leave)
     pause, tried, told = 3, {}, False
     while True:
-        unmount(d)                      # left behind by a crash
-        os.makedirs(d, exist_ok=True)
-        if bridge and not mounted(d):
-            os.chmod(d, 0o500)          # without the cloud in it, nothing can be saved in the empty folder by mistake
-        no_thumbnails(d)
+        unmount(MOUNT)                      # left behind by a crash
+        os.makedirs(MOUNT, exist_ok=True)
+        if bridge and not mounted(MOUNT):
+            os.chmod(MOUNT, 0o500)          # without the cloud in it, nothing can be saved in the empty folder by mistake
+        no_thumbnails()
         if os.path.exists(LOG) and os.path.getsize(LOG) > 2 << 20:
             os.replace(LOG, LOG + ".1")
         prune()
         begin = time.time()
         at = os.path.getsize(LOG) if os.path.exists(LOG) else 0
-        child[0] = subprocess.Popen(["rclone", "mount", REMOTE + ":", d, "--config", RCONF, "--cache-dir", CACHE, "--log-file", LOG, "--log-level", os.environ.get("ONEDRIVE_LOG", "NOTICE"),
+        child[0] = subprocess.Popen(["rclone", "mount", REMOTE + ":", MOUNT, "--config", RCONF, "--cache-dir", CACHE, "--log-file", LOG, "--log-level", os.environ.get("ONEDRIVE_LOG", "NOTICE"),
                                      "--vfs-cache-mode", "full", "--vfs-cache-max-age", "87600h", "--vfs-cache-min-free-space", KEEP_FREE, "--vfs-write-back", "5s",
                                      "--dir-cache-time", "2m", "--poll-interval", os.environ.get("ONEDRIVE_POLL", "30s"), "--buffer-size", "4M",
                                      "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive"] + os.environ.get("ONEDRIVE_EXTRA", "").split(),
@@ -317,9 +332,9 @@ def run():
         last = time.time()
         while child[0].poll() is None:
             time.sleep(1)
-            if time.time() - last > float(os.environ.get("ONEDRIVE_CHECK", 180)) and mounted(d):
+            if time.time() - last > float(os.environ.get("ONEDRIVE_CHECK", 180)) and mounted(MOUNT):
                 try:
-                    keep_fresh(d, tried)
+                    keep_fresh(MOUNT, tried)
                 except OSError:
                     pass
                 last = time.time()
@@ -347,15 +362,13 @@ def pid():
 
 
 def start(quiet=False):
-    d = settings()["folder"]
     if not os.path.exists(RCONF):
         die("not signed in yet; run: onedrive-folder setup")
+    d = link()
     if not pid():
-        if os.path.isdir(d) and not mounted(d) and os.listdir(d):
-            die("%s already has files of its own; rename that folder first" % d)
         subprocess.Popen([sys.executable, ME, "run"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(80):
-        if mounted(d):
+        if mounted(MOUNT):
             if not quiet:
                 say("OneDrive is in %s" % d)
             return True
@@ -382,12 +395,12 @@ def stop():
             if not pid():
                 break
             time.sleep(0.5)
-    unmount(settings()["folder"])
+    unmount(MOUNT)
 
 
 def status():
     d = settings()["folder"]
-    say("folder        %s, %s" % (d, "on" if mounted(d) else "trying to connect" if pid() else "off"))
+    say("folder        %s, %s" % (d, "on" if mounted(MOUNT) else "trying to connect" if pid() else "off"))
     n = size = 0
     todo = []
     for rel, info, _, copy in copies():
@@ -405,12 +418,11 @@ def status():
 
 
 def free():
-    d = settings()["folder"]
     busy = set()
     for f in glob.glob("/proc/[0-9]*/fd/*"):
         try:
-            if os.readlink(f).startswith(d + "/"):
-                busy.add(os.readlink(f)[len(d) + 1:])
+            if os.readlink(f).startswith(MOUNT + "/"):
+                busy.add(os.readlink(f)[len(MOUNT) + 1:])
         except OSError:
             pass
     if busy:
@@ -438,9 +450,9 @@ def cloud_address():
 def url(p):
     """Address in the cloud of an Office file of the folder, or nothing: then it is opened as a common file."""
     s = settings()
-    d, p, base = os.path.realpath(s["folder"]), os.path.realpath(p), cloud_address()
-    rel = os.path.relpath(p, d)
-    if s["office"] != "cloud" or not base or rel.startswith("..") or not mounted(d) or p.rsplit(".", 1)[-1].lower() not in CLOUD_TYPES or not os.path.isfile(p):
+    p, base = os.path.realpath(p), cloud_address()
+    rel = os.path.relpath(p, os.path.realpath(MOUNT))
+    if s["office"] != "cloud" or not base or rel.startswith("..") or not mounted(MOUNT) or p.rsplit(".", 1)[-1].lower() not in CLOUD_TYPES or not os.path.isfile(p):
         return ""
     for r, info, _, _ in copies():
         if r == rel and info.get("Dirty"):
@@ -482,9 +494,7 @@ def setup():
     v = rclone_version()
     if not v or v < (1, 75, 1):
         die("rclone 1.75.1 or newer is needed (found: %s)" % (".".join(map(str, v)) if v else "none"))
-    d = settings()["folder"]
-    if not mounted(d) and os.path.isdir(d) and os.listdir(d):
-        die("%s already has files of its own; rename that folder first" % d)
+    d = link()
     say("OneDrive as a folder: the files stay in the cloud and are only downloaded when you open them.")
     token = sign_in()
     # rclone's own questions fail for some personal accounts: the drive is asked for here
@@ -504,7 +514,6 @@ def setup():
     write(RCONF, "[%s]\ntype = onedrive\ntoken = %s\ndrive_id = %s\ndrive_type = %s\n" % (REMOTE, json.dumps(token), drive["id"], drive["driveType"]))
     quota = drive.get("quota") or {}
     settings(folder=d, cid=cid)
-    os.makedirs(d, exist_ok=True)
     bookmark(d, True)
     exe = "/usr/local/bin/onedrive-folder" if os.path.realpath("/usr/local/bin/onedrive-folder") == ME else ME
     entry = "[Desktop Entry]\nType=Application\nVersion=1.0\nName=OneDrive\nComment=%s\nExec=%s %s\nIcon=folder-onedrive\nTerminal=false\n%s\n"
@@ -551,7 +560,7 @@ def remove():
         die("still to be uploaded: %s. Run 'onedrive-folder start' and wait, or there would be a loss" % ", ".join(todo[:5]))
     d = settings()["folder"]
     stop()
-    if mounted(d):
+    if mounted(MOUNT):
         die("the folder is still in use; close what is open in it")
     bookmark(d, False)
     for f in (H + "/.config/autostart/onedrive-folder.desktop", H + "/.local/share/applications/onedrive-folder.desktop", RCONF, SETTINGS):
@@ -559,8 +568,10 @@ def remove():
             os.remove(f)
     for x in ("vfs", "vfsMeta"):        # copies of files that are in the cloud
         shutil.rmtree(CACHE + "/" + x, ignore_errors=True)
-    if os.path.isdir(d) and not os.listdir(d):
-        os.rmdir(d)
+    if os.path.islink(d):
+        os.remove(d)
+    if os.path.isdir(MOUNT):
+        os.rmdir(MOUNT)
     say("Done. To remove the permission too: https://account.live.com/consent/Manage")
 
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test only: OneDrive as a folder on Ubuntu 26.04 arm64, with the sudo bridge of ubuntu-chroot.sh and a stand-in for Microsoft's servers
 set -u; export DEBIAN_FRONTEND=noninteractive; W=$PWD
-apt-get install -y -qq --no-install-recommends xvfb dbus-x11 xfce4-settings xfwm4 xfconf thunar gvfs tumbler papirus-icon-theme adwaita-icon-theme librsvg2-common imagemagick xdotool x11-utils fonts-dejavu-core procps bubblewrap at-spi2-core python3 fuse3 libglib2.0-bin util-linux >/dev/null 2>&1
+apt-get install -y -qq --no-install-recommends xvfb dbus-x11 xfce4-settings xfwm4 xfconf thunar gvfs tumbler papirus-icon-theme adwaita-icon-theme librsvg2-common imagemagick xdotool x11-utils fonts-dejavu-core procps bubblewrap at-spi2-core python3 fuse3 openssl libglib2.0-bin util-linux >/dev/null 2>&1
 sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 curl -fsSL -o /tmp/rclone.deb https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-arm64.deb; echo "9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163  /tmp/rclone.deb" | sha256sum -c && dpkg -i /tmp/rclone.deb | tail -1
 install -m 755 .github/revtest/onedrive-folder /usr/local/bin/
@@ -12,8 +12,9 @@ s=open("scripts/ubuntu-chroot.sh").read(); a=s.index("write_bridge_files() {"); 
 open("/tmp/bridge.sh","w").write('R=; BR=/run/rootbridge; BB=; info() { echo "$@"; }; enter() { shift; "$@"; }\n'+s[a:b]+'\nwrite_bridge_files; install_bridge_sudo; start_bridge "$1"; cat /run/bridge.pid\n')
 P
 bash /tmp/bridge.sh "$(id -u tab)"
-echo "127.0.0.1 graph.microsoft.com login.microsoftonline.com" >> /etc/hosts; cp .github/revtest/od/ca.pem /tmp/ca.pem; chmod a+r /tmp/ca.pem
-python3 .github/revtest/od/graph.py .github/revtest/od/s.pem .github/revtest/od/s.key 8099 >/tmp/graph.log 2>&1 & sleep 1
+echo "127.0.0.1 graph.microsoft.com login.microsoftonline.com" >> /etc/hosts; (cd /tmp; openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 3 -subj "/CN=test only" -addext "keyUsage=critical,keyCertSign,cRLSign"
+openssl req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj "/CN=graph.microsoft.com"; printf 'subjectAltName=DNS:graph.microsoft.com,DNS:login.microsoftonline.com' > ext; openssl x509 -req -in s.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 3 -extfile ext -out s.pem) 2>/dev/null; chmod a+r /tmp/ca.pem
+python3 .github/revtest/od/graph.py /tmp/s.pem /tmp/s.key 8099 >/tmp/graph.log 2>&1 & sleep 1
 for f in "Dados/relatorio ç ã.docx" "Dados/planilha.xlsx" "Aulas/aula 7.pptx" "Fotos/foto.jpg" "leia.txt"; do echo "conteudo de $f" | curl -s -X POST --data-binary @- "localhost:8099/put?path=/$(python3 -c 'import sys,urllib.parse as u; print(u.quote(sys.argv[1]))' "$f")" >/dev/null; done
 convert -size 1200x900 plasma: /tmp/f.jpg; curl -s -X POST --data-binary @/tmp/f.jpg "localhost:8099/put?path=/Fotos/foto.jpg"; echo
 cat > /tmp/u.sh <<'U'
@@ -28,10 +29,10 @@ curl -s -X POST localhost:8099/reqs > /dev/null
 xfconf-query -c thunar -p /misc-thumbnail-mode -n -t string -s THUNAR_THUMBNAIL_MODE_ALWAYS
 thunar ~/OneDrive/Fotos & sleep 8; import -window root a.png; echo "@@ downloads caused by looking at a folder of pictures with thumbnails on:"; curl -s -X POST localhost:8099/reqs | grep content; grep -n Excludes ~/.config/tumbler/tumbler.rc | sort | uniq -c | head -3
 thunar -q; sleep 1; thunar ~/OneDrive & sleep 6; import -window root b.png
-echo "@@ delete"; xdotool search --name "OneDrive" windowactivate; sleep 1; xdotool key ctrl+a; sleep 1; import -window root c.png
-gio trash ~/OneDrive/leia.txt
+echo "@@ delete"; xdotool search --name "OneDrive" windowactivate; sleep 1; xdotool mousemove 244 240 click 1; sleep 1; xdotool key Delete; sleep 3; import -window root c.png
+gio trash ~/OneDrive/leia.txt; xdotool key Escape; sleep 1
 echo "@@ url"; onedrive-folder url ~/OneDrive/Dados/relat*.docx
-echo "@@ status"; cat ~/OneDrive/leia.txt; onedrive-folder status
+echo "@@ status"; cat ~/OneDrive/leia.txt; onedrive-folder status; ls -la ~ | grep OneDrive; cat ~/.config/gtk-3.0/bookmarks
 thunar -q; echo "@@ log out: programs get TERM, as in ubuntu-chroot.sh"; pkill -TERM -u tab -x python3; pkill -TERM -u tab -x rclone; sleep 5; grep OneDrive /proc/self/mounts; ps -u tab -o comm= | sort | uniq -c
 echo "@@ again"; onedrive-folder start; ls ~/OneDrive; onedrive-folder stop; stat -c '%a %n' ~/OneDrive; touch ~/OneDrive/x
 S
