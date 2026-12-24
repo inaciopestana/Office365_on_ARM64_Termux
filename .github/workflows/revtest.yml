@@ -1,0 +1,27 @@
+name: revtest
+on:
+  push:
+    branches: [test/revocation]
+permissions:
+  contents: read
+jobs:
+  revtest:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    container:
+      image: ubuntu:26.04
+      options: --shm-size=2g --security-opt seccomp=unconfined
+    steps:
+      - run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update; apt-get install -y --no-install-recommends git ca-certificates sudo xvfb xauth openssl
+          useradd -m -s /bin/bash tab
+      - uses: actions/checkout@v7
+      - run: bash office/dependencies.sh pt-BR
+      - name: revocation test
+        run: cp -r .github/revtest /usr/local/share/revtest && chmod -R a+rX /usr/local/share && sudo -u tab -H bash /usr/local/share/revtest/run.sh
+      - name: the same addresses without Wine
+        run: |
+          for h in officeclient.microsoft.com ecs.office.com odc.officeapps.live.com login.live.com fs.microsoft.com; do echo "== $h"
+            openssl s_client -connect $h:443 -servername $h -showcerts </dev/null 2>/dev/null | awk '/BEGIN CERT/{n++} /BEGIN CERT/,/END CERT/{print > ("/tmp/c" n ".pem")}'
+            for c in /tmp/c*.pem; do openssl x509 -in $c -noout -subject -enddate; openssl x509 -in $c -noout -text | grep -E "URI:" | sed 's/^ *//'; for u in $(openssl x509 -in $c -noout -text | grep -A6 "CRL Distribution" | grep -oE "http://[^ ]+\.crl"); do curl -s -o /tmp/x.crl -w "   %{http_code} %{size_download} bytes %{time_total}s  $u\n" "$u"; openssl crl -inform DER -in /tmp/x.crl -noout -text 2>/dev/null | grep -c "Serial Number" | sed 's/^/   revoked entries: /'; done; done; rm -f /tmp/c*.pem; done
