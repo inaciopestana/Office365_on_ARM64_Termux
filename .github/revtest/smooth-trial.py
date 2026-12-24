@@ -4,7 +4,7 @@ menus and gives them Segoe UI, from the cloud fonts that Office already download
 .r1, and `undo` puts everything back. Office must be closed. Documents and the rest of the prefix are not touched."""
 import glob, hashlib, importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.request
 
-COMMIT, HERE, NEW = "5094f82edeade682f00bdbd138aaed740af7688e", "@HERE@", "23928ddfb71ddf87e763f0a0fec1809f311ac94859a05605888b0a663a7d28f4"
+COMMIT, HERE, NEW = "5094f82edeade682f00bdbd138aaed740af7688e", "f0f1b6924a4b070ba64f452bd0acc466e1d67aa4", "23928ddfb71ddf87e763f0a0fec1809f311ac94859a05605888b0a663a7d28f4"
 FILES = {
     "lib/wine/aarch64-windows/dxgi.dll": "076363f327d98da35d35ccdbd9a5d33c59d9b8dff9c8d5c0472f7c9a93c7bae8",
     "lib/wine/x86_64-windows/dxgi.dll": "f2f09fee871719fb2b6bb4c6ee75af5d162e2e121a7b48c20c9abd1fefe9d97f",
