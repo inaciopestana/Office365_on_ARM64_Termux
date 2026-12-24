@@ -6,7 +6,7 @@ sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 mkdir -p /usr/local/share/tab-chroot; install -m 755 .github/revtest/onedrive-folder /usr/local/share/tab-chroot/; install -m 755 .github/revtest/tab-apps /usr/local/bin/tab-apps
 export TAB_USER=tab ASSUME_YES=1 KB=br
 APPS=onedrive bash /usr/local/bin/tab-apps apps 2>&1 | tail -12; echo "rc $?"; dpkg-query -W rclone; echo "@@ twice"; APPS=onedrive bash /usr/local/bin/tab-apps apps 2>&1 | tail -4
-find /home/tab -not -user tab; ls -la /home/tab /home/tab/OneDrive/; cat /home/tab/.config/gtk-3.0/bookmarks
+find /home/tab -not -user tab; ls -la /home/tab /home/tab/OneDrive/; cat /home/tab/.config/gtk-3.0/bookmarks /home/tab/.config/mimeapps.list
 chmod u-s /usr/bin/fusermount3 /usr/bin/sudo* /usr/lib/cargo/bin/sudo 2>/dev/null; rm -f /dev/fuse
 python3 - <<'P'
 s=open("scripts/ubuntu-chroot.sh").read(); a=s.index("write_bridge_files() {"); b=s.index("# ---- performance",a)
@@ -24,7 +24,7 @@ printf '#!/bin/sh\ncurl -sL --cacert /tmp/ca.pem -o /dev/null "$1" &\n' > .local
 cat > s.sh <<'S'
 xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s Papirus; xfsettingsd & sleep 1; xfwm4 & sleep 2
 thunar ~ & sleep 6; import -window root a.png; xdotool mousemove 80 214 click 1; sleep 3; import -window root b.png
-xdotool mousemove 244 140 click --repeat 2 --delay 120 1; sleep 3; import -window root c.png; sleep 9; import -window root d.png
+xdotool mousemove 244 140 click --repeat 2 --delay 120 1; sleep 3; import -window root c.png; echo '@@ from the file:'; ps -u tab -o args | grep onedrive | cut -c1-150; sleep 12; import -window root d.png
 xdotool search --name . getwindowname %@ 2>/dev/null | sort | uniq -c | head; onedrive-folder status
 S
 dbus-run-session -- bash s.sh 2>&1 | grep -v "dbind\|dbus-daemon\|WARNING\|^$" | head -60

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test only: an installation with the first published Soda is updated to the second one
+# Test only: an installation with the second published Soda is updated to the third one
 set -u; export DEBIAN_FRONTEND=noninteractive
 bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils >/dev/null 2>&1
 mkdir -p /tmp/fo; tar -C /tmp/fo -xJf .github/revtest/fake-office.tar.xz; cp -r office /home/tab/office; chmod -R a+rX /tmp/fo; chown -R tab: /home/tab
@@ -7,7 +7,7 @@ cp scripts/chroot/chrome-launch /home/tab/chrome-launch; chown tab: /home/tab/ch
 cat > /tmp/u.sh <<'U'
 cd ~; export XDG_CURRENT_DESKTOP=XFCE DISPLAY=:9 XDG_RUNTIME_DIR=$HOME/run LANG=C.UTF-8; mkdir -p -m 700 run
 (Xvfb :9 -screen 0 1280x800x24 >/dev/null 2>&1 &); sleep 2
-curl -fsSL -o r1.zip https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r1/soda-office365-arm64.zip; mkdir z; (cd z; unzip -q ../r1.zip); R=$(bash z/*/install.sh | grep -oE '^RESULT(ADO)?: .*' | grep -oE '/[^ ]+' | head -1); echo "old runner: $R"
+curl -fsSL -o r1.zip https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r2/soda-office365-arm64.zip; mkdir z; (cd z; unzip -q ../r1.zip); R=$(bash z/*/install.sh | grep -oE '^RESULT(ADO)?: .*' | grep -oE '/[^ ]+' | head -1); echo "old runner: $R"
 export FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu WINEDEBUG=-all WINEPREFIX=$HOME/.wine-office365
 WINEDLLOVERRIDES="winemenubuilder=d;mscoree=d;mshtml=d" $R/bin/wine wineboot -u >/dev/null 2>&1; $R/bin/wineserver -w; cp -r /tmp/fo/drive_c/. "$WINEPREFIX/drive_c/"
 python3 - <<'P'

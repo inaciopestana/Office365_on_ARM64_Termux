@@ -524,21 +524,44 @@ def entry(name, about, sobre, command, more):
     return ENTRY % (name, about, sobre, exe, command, more)
 
 
+DOOR = MOUNT + "/Open OneDrive"
+TYPE = "application/x-onedrive-folder"
+
+
 def door():
-    """While the cloud is not in it, the folder only has a launcher that opens it (and signs in the first time). Nothing else can be saved there by
-    mistake: it would stay on the disk, hidden by the cloud."""
+    """While the cloud is not in it, the folder only has a file that opens it with a double click (and signs in the first time). Nothing else can be
+    saved there by mistake: it would stay on the disk, hidden by the cloud."""
     if mounted(MOUNT):
         return
     os.makedirs(MOUNT, exist_ok=True)
     os.chmod(MOUNT, 0o700)
-    write(MOUNT + "/onedrive.desktop", entry("Open OneDrive\nName[pt_BR]=Abrir o OneDrive", "Signs in the first time", "Na primeira vez, entra na conta", "open", ""), 0o755)
+    write(DOOR, "OneDrive is off. Open this file, or OneDrive in the menu, to see your files here. The first time it asks you to sign in.\n", 0o644)
     if os.path.isdir("/run/rootbridge") or os.environ.get("ONEDRIVE_SUDO"):    # the real fusermount3 needs to be able to write in it
         os.chmod(MOUNT, 0o500)
 
 
 def in_menu():
-    write(H + "/.local/share/applications/onedrive-folder.desktop",
-          entry("OneDrive", "Files of OneDrive, downloaded when you open them", "Arquivos do OneDrive, baixados quando você abre", "open", "Categories=Network;FileTransfer;"), 0o644)
+    """The entry in the menu, which is also the program that opens the file of door(): a launcher in that folder would be refused as untrusted"""
+    share = H + "/.local/share/"
+    write(share + "applications/onedrive-folder.desktop",
+          entry("OneDrive", "Files of OneDrive, downloaded when you open them", "Arquivos do OneDrive, baixados quando você abre", "open",
+                "Categories=Network;FileTransfer;\nMimeType=%s;" % TYPE), 0o644)
+    write(share + "mime/packages/onedrive-folder.xml", """<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+ <mime-type type="%s"><comment>OneDrive</comment><icon name="folder-onedrive"/><generic-icon name="folder-remote"/><glob pattern="%s" weight="80"/></mime-type>
+</mime-info>
+""" % (TYPE, os.path.basename(DOOR)), 0o644)
+    if shutil.which("update-mime-database"):
+        subprocess.run(["update-mime-database", share + "mime"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    f, line = H + "/.config/mimeapps.list", TYPE + "=onedrive-folder.desktop"
+    try:
+        with open(f) as h:
+            t = h.read()
+    except OSError:
+        t = ""
+    if TYPE + "=" not in t:
+        head = "[Default Applications]\n"
+        write(f, t.replace(head, head + line + "\n", 1) if head in t else t + ("\n" if t and not t.endswith("\n") else "") + head + line + "\n", 0o644)
 
 
 def prepare():
@@ -678,7 +701,8 @@ def stop():
 
 def status():
     d = settings()["folder"]
-    say("folder        %s, %s" % (d, "on" if mounted(MOUNT) else "trying to connect" if pid() else "off"))
+    say("folder        %s, %s" % (d, "not signed in yet" if not os.path.exists(RCONF) else "the sign-in expired; open it from the menu to sign in again" if os.path.exists(EXPIRED)
+                                   else "on" if mounted(MOUNT) else "trying to connect" if pid() else "off"))
     n = size = 0
     todo = []
     for rel, info, _, copy in copies():
@@ -848,7 +872,7 @@ def remove():
     bookmark(d, False)
     if os.path.isdir(MOUNT):
         os.chmod(MOUNT, 0o700)
-    for f in (H + "/.config/autostart/onedrive-folder.desktop", RCONF, EXPIRED, MOUNT + "/onedrive.desktop"):
+    for f in (H + "/.config/autostart/onedrive-folder.desktop", RCONF, EXPIRED, DOOR):
         if os.path.exists(f):
             os.remove(f)
     for x in ("vfs", "vfsMeta"):        # copies of files that are in the cloud
@@ -873,6 +897,8 @@ def main():
         return root_unmount(a[1], len(a) == 3)
     if os.geteuid() == 0 and not os.environ.get("ONEDRIVE_TEST"):
         die("run it as the desktop user, without sudo")
+    if a[0] == "open":                  # the file manager adds the file of door()
+        a = a[:1]
     if a[0] == "office" and a[1:] in (["cloud"], ["local"]):
         settings(office=a[1])
         return status()

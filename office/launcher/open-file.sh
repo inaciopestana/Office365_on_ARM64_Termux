@@ -13,7 +13,12 @@ for f in "$@"; do
   p="$(realpath -s -- "$f")"
   [ -f "$p" ] || fail "File not found: $f"
   case "$p" in *[:\*\?\"\<\>\|\\]*|*$'\n'*) fail "The name or the folder has a character that Office does not accept ( : * ? \" < > | \\ ). Rename it and try again: $p" ;; esac
-  OFFICE_FILES+="Z:${p//\//\\}"$'\n'
+  # a file of the OneDrive folder is opened from the cloud, like in Windows: AutoSave and versions (docs/13)
+  if command -v onedrive-folder >/dev/null && u="$(onedrive-folder url "$p" 2>/dev/null)" && [ -n "$u" ]; then
+    OFFICE_FILES+="$u"$'\n'
+  else
+    OFFICE_FILES+="Z:${p//\//\\}"$'\n'
+  fi
 done
 export OFFICE_FILES
 exec bash "$O365_DIR/launcher/open.sh" "$APP"

@@ -351,7 +351,7 @@ item_onedrive() {
     rm -rf "${d:?}"
   fi
   install -m 755 /usr/local/share/tab-chroot/onedrive-folder /usr/local/bin/onedrive-folder || return 1
-  # the menu, the bookmark in Thunar and a launcher inside the folder, as the user
+  # the menu, the bookmark in Thunar and a file inside the folder that opens it, as the user
   user_dir "$UH/.config" "$UH/.cache" "$UH/.local/share/applications"
   setpriv --reuid="$U" --regid="$(id -g "$U")" --init-groups env -i HOME="$UH" USER="$U" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin onedrive-folder prepare
 }
