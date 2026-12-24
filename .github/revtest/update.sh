@@ -19,6 +19,9 @@ mkdir -p .config/office365; printf '{"prefix": "%s", "runner": "%s", "language":
 unset FEX_APP_CONFIG FEX_APP_CONFIG_LOCATION WINEDEBUG WINEPREFIX
 echo "@@ adjust"; python3 office/office365.py adjust --no-account --fonts none 2>&1 | tail -60
 echo "@@ again"; python3 office/office365.py adjust --no-account --fonts none 2>&1 | grep -i "soda\|runner\|STOP\|Error\|icons\|appear"
+O=.local/bin/office365
+echo "@@ clean"; du -sh .cache .wine-office365 .local/share/office365/runners; printf '\n' | script -qec "$O clean" /dev/null; du -sh .cache .local/share/office365/runners; find .cache -type f -size +100k
+echo "@@ adjust after cleaning"; python3 office/office365.py adjust --no-account --fonts none 2>&1 | grep -v "^  Soda *[0-9]" | tail -22; find .cache -type f -size +100k
 cat .config/office365/config.json; ls .local/share/office365/runners; python3 - <<'P'
 import json,os,hashlib
 R=json.load(open("/home/tab/.config/office365/config.json"))["runner"]; print(os.path.basename(R))
