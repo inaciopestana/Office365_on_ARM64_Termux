@@ -9,7 +9,6 @@ sys.dont_write_bytecode = True
 import office365 as o
 
 APP = os.environ.get("APP", "POWERPNT")
-SHOTS = os.environ.get("SHOTS", "/mnt/sdcard/Download" if os.access("/mnt/sdcard/Download", os.W_OK) else H)
 o.load()
 say, P, CACHE = o.say, o.P, o.CACHE
 hm = lambda t: time.strftime("%H:%M:%S", time.localtime(t)) + ".%03d" % (t % 1 * 1000)
@@ -85,8 +84,6 @@ while p.poll() is None or o.is_open():
             shows.append((n, time.time()))
             time.sleep(6)
             tree(i)
-            out("xfce4-screenshooter", "-f", "-s", "%s/slideshow-%d.png" % (SHOTS, n))
-            say("   picture: slideshow-%d.png" % n)
     time.sleep(0.5)
 o.close_wine()
 logs = [x for x in glob.glob(CACHE + "/opening-*.log") + glob.glob(CACHE + "/crash-*.log") if os.path.getmtime(x) >= t0]
