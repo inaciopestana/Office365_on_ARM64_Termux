@@ -838,6 +838,21 @@ def theme_folders(theme):
     return [(d, num(p, "size") * (num(p, "scale") or 1) if p.get("type", "").lower() != "scalable" else 0) for d, p in r]
 
 
+def reload_icons():
+    """Programs that are open read the icons again when the theme changes: goes to another one and comes back."""
+    q = ["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName"]
+    if not os.environ.get("DISPLAY") or not shutil.which(q[0]):
+        return
+    now = subprocess.run(q, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
+    if now:
+        time.sleep(6)       # they only look for new file types every 5 s
+        try:
+            subprocess.run(q + ["-s", "Adwaita" if now != "Adwaita" else "hicolor"], stderr=subprocess.DEVNULL)
+            time.sleep(1)
+        finally:
+            subprocess.run(q + ["-s", now], stderr=subprocess.DEVNULL)
+
+
 def file_icons():
     """doc, docx, xls, xlsx, ppt, pptx (and the macro, template and slide show variants) get in Thunar, on the desktop and in every program the icons
     that Windows shows. They come out of the installed Office. The desktop asks its icon theme first, and only then the common folder, so each
@@ -892,10 +907,12 @@ def file_icons():
                     os.symlink(os.path.relpath(source, os.path.dirname(link)), link + end)
             done.append(ext)
             xml.append('  <mime-type type="%s">\n    <icon name="%s"/>\n  </mime-type>\n' % (mime, icon))
-    if xml:
-        write(DATA + "/mime/packages/office365-icons.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n%s</mime-info>\n'
-              % "".join(xml), 0o644)
+    f = DATA + "/mime/packages/office365-icons.xml"
+    text = '<?xml version="1.0" encoding="UTF-8"?>\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n%s</mime-info>\n' % "".join(xml)
+    if xml and not (os.path.exists(f) and read(f) == text):
+        write(f, text, 0o644)
         subprocess.run(["update-mime-database", DATA + "/mime"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        reload_icons()
     wanted = [f[0] for a in installed() for f in FILES.get(a[0], ()) if f[3] is not None]
     check("Office icons on doc, xls and ppt files", set(wanted) <= set(done), ", ".join(done) or "none found in the installed Office", required=False)
 
