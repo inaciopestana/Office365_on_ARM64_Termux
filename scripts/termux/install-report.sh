@@ -7,6 +7,8 @@
 #                                                     Ubuntu folder found in /data/local into Download/xfce-look.tar.gz
 #     sh scripts/termux/install-report.sh --sign-in   only what Office wrote about signing in, opening by opening, to
 #                                                     Download/sign-in-report.txt (e-mails, names and ids are removed)
+#     sh scripts/termux/install-report.sh --network   for one minute, asks for and connects to the servers Word needs to sign in; says
+#                                                     which addresses do not answer, to Download/network-report.txt
 set -u
 TBIN=/data/data/com.termux/files/usr/bin; TH=/data/data/com.termux/files
 ROOT_DIR=/data/local/ubuntu; R=$ROOT_DIR/rootfs
@@ -218,6 +220,13 @@ for hive in ("user.reg", "system.reg"):
             for k, s in ks[:14]: print("      %s %s" % (f_(int(s)), mask(re.sub(r"\\+", "/", k))[-120:]))
 PYEOF
 )
+if [ "${2:-}" = --network ]; then
+  OUT=$DEST/network-report.txt; ME=$(cd "$(dirname "$0")" && pwd)
+  echo "Trying Microsoft's servers for about 1 minute..."
+  "$BB" chroot "$R" /bin/su "$U" -c 'exec python3 -I -u -' < "$ME/network-check.py" 2>&1 | "$TBIN/tee" "$OUT"
+  chmod 664 "$OUT" 2>/dev/null; echo; echo "Report saved in $OUT"
+  exit 0
+fi
 if [ "${2:-}" = --sign-in ]; then
   OUT=$DEST/sign-in-report.txt
   "$BB" chroot "$R" /usr/bin/env -i LANG=C.UTF-8 PATH=/usr/bin:/bin /usr/bin/python3 -I -c "$PY2" "$UH" --short > "$OUT" 2>&1
