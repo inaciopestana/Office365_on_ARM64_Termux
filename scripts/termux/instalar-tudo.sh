@@ -62,4 +62,4 @@ raiz "OFFICE_IDIOMA=${OFFICE_IDIOMA:-pt-BR} sh $S office" || morre "dependencias
 etapa "6/7 e 7/7 Soda, Office e conta Microsoft"
 echo "Essas etapas rodam dentro do desktop, porque o login abre o Chrome."
 echo "Agora digite:  start"
-echo "Um terminal abre sozinho no Ubuntu e instala o Soda modificado, o Word, o Excel e o PowerPoint."
+echo "Um terminal abre sozinho no Ubuntu, pergunta se voce aceita os termos da Microsoft e instala o Soda modificado, o Word, o Excel e o PowerPoint."

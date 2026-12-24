@@ -62,7 +62,8 @@ signing in again.**
 ### The crash guard (`version.dll`)
 
 Now and then Word crashed while opening, always at `AppVIsvSubsystems64.dll+0xC5574`: the register `rbx`, which had to hold an address on the
-stack, came back as zero from a call. **Why it is lost is still unknown** (Wine, FEX and Office's own hooks are all involved). The guard is a
+stack, came back as zero from a call. It is not specific to the tablet: on clean ARM64 machines at GitHub, with no GPU, the guard had to act
+3 times in 9 openings, and no app closed. **Why the value is lost is still unknown** (Wine, FEX and Office's own hooks are all involved). The guard is a
 small DLL of ours that forwards everything to the real one and, when that exact instruction fails and the surrounding bytes are
 the expected ones, puts the right value back. It changes no file of Office. The installer runs a simulation first (200 failures in a
 row) and leaves it off if the simulation fails. Source: [`office/fonte/protecao/`](../office/fonte/protecao/).

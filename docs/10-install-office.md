@@ -25,13 +25,14 @@ su -c "OFFICE_IDIOMA=en-US sh $HOME/ubuntu-chroot.sh office"         # or in ano
 start
 ```
 
-A terminal titled *Office 365* opens by itself and runs `office365 instalar`. The Office stage took about 10 minutes on the author's tablet; a slower
+A terminal titled *Office 365* opens by itself and runs `office365 instalar`. It first asks whether you accept
+[Microsoft's terms](https://www.microsoft.com/useterms) (`s` = yes), because Microsoft's own installer then runs without a window. The Office stage took about 10 minutes on the author's tablet; a slower
 connection takes longer. It does this:
 
 | Stage | What happens |
 |---|---|
 | Soda | downloads the modified runner (~230 MB, SHA-256 checked) |
-| Office Deployment Tool | downloads Microsoft's installer from microsoft.com |
+| Office Deployment Tool | downloads Microsoft's installer from Office's own server (or from microsoft.com) |
 | Windows prefix | creates `~/.wine-office365` |
 | Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
 | Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
@@ -42,7 +43,8 @@ If something fails or you close the terminal, run `office365 instalar` again: fi
 
 ### 3. First time in Word
 
-Open **Applications menu → Office 365 → Word**, click **Sign in** and use the **same account**. Office then loads the licence and
+Open **Applications menu → Office 365 → Word**, click **Sign in** and use the **same account**. Office also asks which data you agree to
+send to Microsoft; answer as you prefer. Office then loads the licence and
 OneDrive. If the account shows a triangle, close Word and open it again.
 
 ## Daily use
@@ -61,7 +63,7 @@ The commands and messages are in Portuguese, like the other scripts of this repo
 
 Options of `office365 instalar`: `--idioma en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
 `--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefixo FOLDER`, `--sem-conta`, `--sem-menu`,
-`--sem-padrao`.
+`--sem-padrao`, `--aceito-termos` (you have read and accept the terms; skips the question).
 
 ## Good to know
 

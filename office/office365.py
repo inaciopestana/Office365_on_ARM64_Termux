@@ -18,6 +18,7 @@ Opcoes do instalar:
   --runner PASTA|ZIP    runner ja instalado, ou o soda-office365-arm64.zip ja baixado
   --prefixo PASTA       pasta do Wine (padrao ~/.wine-office365)
   --sem-conta --sem-menu --sem-padrao    pula essas etapas
+  --aceito-termos       voce ja leu e aceita os termos da Microsoft (sem isso, o instalador pergunta)
 Nenhuma senha, ticket ou e-mail aparece na tela. Precisa de uma assinatura do Microsoft 365 sua."""
 import argparse, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
 
@@ -835,8 +836,25 @@ def resumo(ok="abra pelo menu Office 365 ou: office365 word"):
     sys.exit(1 if ruins else 0)
 
 
+def termos(a):
+    """O instalador da Microsoft roda sem janela; quem aceita os termos e a pessoa, aqui."""
+    if instalado() or a.aceito_termos or C.get("termos"):
+        return
+    diz("O Office e da Microsoft e precisa da sua assinatura do Microsoft 365.")
+    diz("Termos: https://www.microsoft.com/useterms")
+    try:
+        r = input("Voce leu e aceita os termos da Microsoft para o Office? [s/N] ").strip().lower() if sys.stdin.isatty() else ""
+    except EOFError:
+        r = ""
+    if r not in ("s", "sim", "y", "yes"):
+        fim("PARE: sem aceitar os termos o Office nao e instalado. Para responder, rode num terminal: python3 %s instalar" % os.path.realpath(__file__).replace(H, "~"))
+    C["termos"] = time.strftime("%Y-%m-%d")
+    salva()
+
+
 def instalar(a):
     diz("== Office 365 no Ubuntu ARM64: %s, prefixo %s" % (C["idioma"], P.replace(H, "~")))
+    termos(a)
     requisitos()
     programas()
     runner(os.path.expanduser(a.runner) if a.runner else "")
@@ -853,7 +871,7 @@ def instalar(a):
             padrao()
     if not a.sem_conta:
         conta()
-    diz("Na primeira vez, abra o Word, clique em Entrar e use a mesma conta (docs/11).")
+    diz("Na primeira vez, abra o Word, clique em Entrar e use a mesma conta (docs/10).")
     resumo()
 
 
@@ -931,7 +949,7 @@ def main():
         for o in ("--idioma", "--odt", "--runner", "--prefixo"):
             ap.add_argument(o)
         ap.add_argument("--dpi", type=int, choices=(96, 120, 144, 168, 192))
-        for o in ("--sem-conta", "--sem-menu", "--sem-padrao"):
+        for o in ("--sem-conta", "--sem-menu", "--sem-padrao", "--aceito-termos"):
             ap.add_argument(o, action="store_true")
     elif cmd in ("fontes", "composicao", "registro"):
         ap.add_argument("qual")

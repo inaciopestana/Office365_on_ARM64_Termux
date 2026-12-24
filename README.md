@@ -54,7 +54,7 @@ pkg update -y && pkg install -y git
 git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux
 cd Office365_on_ARM64_Termux
 sh scripts/termux/instalar-tudo.sh      # Ubuntu → XFCE → apps → Office dependencies; asks for the user's password on the way
-start                                   # opens the desktop; Soda and Office install themselves in a terminal, then Chrome asks for your account
+start                                   # opens the desktop; a terminal asks whether you accept Microsoft's terms, installs Soda and Office, then Chrome asks for your account
 ```
 
 You need about **20 GB free** and a Microsoft 365 subscription of your own. Most of the time goes into downloads (Office alone is about 3 GB). If a stage fails, run the
@@ -138,10 +138,16 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
 animations, 150% scale.
 
-**Checked automatically on ARM64 machines, not on a tablet:** the published Soda package (Soda's own tests plus the Office fixes, in
-[the build that published it](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r1)).
+**Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
-**Simulated only:** the one-command installer in Termux (`instalar-tudo.sh`, with stand-ins for `su`, downloads and the chroot), the apps menu, the
+- the published Soda package: Soda's own tests plus the Office fixes, before
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r1);
+- **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
+  Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
+  ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
+  first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested separately.
+
+**Simulated only:** the parts that need the tablet: the one-command installer in Termux (`instalar-tudo.sh`, with stand-ins for `su`, downloads and the chroot), the apps menu, the
 keyboard and language choices, `x11-prefs`, and the sign-in (real keyring, simulated server).
 
 **Never done yet:**
@@ -149,7 +155,7 @@ keyboard and language choices, `x11-prefs`, and the sign-in (real keyring, simul
 - the complete sequence of this repository on a clean tablet, or by anyone other than the author;
 - **the first sign-in on a clean Office.** On the author's tablet the account and licence keys came from an earlier Office installation; here Office has
   to create them when you click *Sign in*;
-- the published Soda package on the tablet: it joins, in one build, fixes that were confirmed there one by one;
+- editing documents with the published Soda package: it joins, in one build, fixes that were confirmed on the tablet one by one;
 - other models and firmwares, work or school accounts, the microphone.
 
 If you try it, please open an issue saying what worked.

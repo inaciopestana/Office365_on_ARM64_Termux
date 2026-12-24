@@ -22,7 +22,7 @@ EOT
     ;;
   rodar)
     F="$HOME/.config/autostart/office365-instalar.desktop"
-    echo "Vou instalar o Office 365 agora. Baixa uns 3 GB; pode ficar em segundo plano."
+    echo "Vou instalar o Office 365 agora. Primeiro uma pergunta; depois ele baixa uns 3 GB e pode ficar em segundo plano."
     echo "No fim, o Chrome abre para voce entrar na sua conta Microsoft."
     for _ in $(seq 30); do pgrep -u "$(id -u)" -x xfce4-panel >/dev/null && break; sleep 1; done
     if python3 "$AQUI/office365.py" instalar --idioma "${2:-pt-BR}"; then

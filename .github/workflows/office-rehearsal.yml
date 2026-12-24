@@ -1,5 +1,6 @@
 # Installs Office from scratch on a clean Ubuntu 26.04 arm64 container, exactly with the scripts of this repository,
-# and opens Word, Excel and PowerPoint. There is no Microsoft account here, so sign-in is not tested.
+# and opens Word, Excel and PowerPoint. There is no Microsoft account here, so sign-in is not tested, and it stops at
+# Office's own privacy question: that choice belongs to a person.
 name: office-rehearsal
 on:
   workflow_dispatch:
@@ -8,10 +9,15 @@ on:
         description: 'Office language'
         default: 'pt-BR'
         type: string
+      accept_terms:
+        description: "I have read and accept Microsoft's licence terms for Office (microsoft.com/useterms)"
+        default: false
+        type: boolean
 permissions:
   contents: read
 jobs:
   rehearsal:
+    if: inputs.accept_terms
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     container:
