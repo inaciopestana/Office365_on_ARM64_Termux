@@ -18,6 +18,7 @@ Opcoes do instalar:
   --runner PASTA|ZIP    runner ja instalado, ou o soda-office365-arm64.zip ja baixado
   --prefixo PASTA       pasta do Wine (padrao ~/.wine-office365)
   --sem-conta --sem-menu --sem-padrao    pula essas etapas
+  --fontes tudo         fontes na nuvem do Office, baixadas sozinhas quando o primeiro app for fechado: tudo (padrao), windows ou nao
   --aceito-termos       voce ja leu e aceita os termos da Microsoft (sem isso, o instalador pergunta)
 Nenhuma senha, ticket ou e-mail aparece na tela. Precisa de uma assinatura do Microsoft 365 sua."""
 import argparse, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
@@ -148,6 +149,8 @@ def carrega(a=None):
         v = getattr(a, k, None)
         if v:
             C[k] = os.path.abspath(os.path.expanduser(v)) if k == "prefixo" else v
+    if getattr(a, "fontes", None):
+        C["fontes"] = a.fontes
     if not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}", C["idioma"]):
         fim("PARE: idioma invalido: %s (use a forma pt-BR, en-US, es-ES...)" % C["idioma"])
     global P, R, RAIZ, S32
@@ -757,8 +760,31 @@ def fonte_valida(d):
     return all(sum(struct.unpack_from(">II", d, 12 + 16 * i + 8)) <= len(d) for i in range(struct.unpack_from(">H", d, 4)[0]))
 
 
-def fontes(qual):
+def avisa(texto):
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-i", "applications-office", "Office 365", texto], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def fontes_auto():
+    """Chamado pelo vigia quando um app fecha: baixa uma vez as fontes escolhidas na instalacao (--fontes)."""
+    import fcntl
+    qual, marca = C.get("fontes"), PASTA + "/fontes-prontas"
+    if qual not in ("windows", "tudo") or os.path.exists(marca) and ler(marca).strip() in (qual, "tudo"):
+        return
+    os.makedirs(CACHE, exist_ok=True)
+    trava = open(CACHE + "/fontes.trava", "w")
+    try:
+        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return diz("ja estou baixando as fontes")
+    fontes(qual, auto=True)
+    grava(marca, qual + "\n")
+
+
+def fontes(qual, auto=False):
     import concurrent.futures as cf
+    if qual == "auto":
+        return fontes_auto()
     if qual not in ("ver", "windows", "tudo"):
         fim("use: office365 fontes ver|windows|tudo")
     pastas = [d for d in glob.glob(P + "/drive_c/users/*/AppData/Local/Microsoft/FontCache/*") if re.search(r"/\d+$", d) and os.path.isdir(d)]
@@ -788,7 +814,7 @@ def fontes(qual):
     caminho = lambda f: "%s/CloudFonts/%s/%s.%s" % (b, f[0], f[1], f[2])
     disco = [f for f in glob.glob(b + "/CloudFonts/*/*.*") if re.search(r"/\d{8,14}\.(ttf|ttc|otf)$", f, re.I)]
     batem = [f for f in disco if f.lower() in {caminho(x).lower() for x in todas.values()}]
-    if not re.fullmatch(r"\d+\.\d+", v) or len(batem) < 3 or len(batem) < len(disco) * 0.6:
+    if not re.fullmatch(r"\d+\.\d+", v) or len(batem) < len(disco) * 0.6 or len(batem) < 3 and os.path.basename(b) != "4":  # FontCache/4: o lugar visto na 2108
         fim("PARE: preciso ver onde o Office guarda as fontes: use no Word umas 3 fontes com o icone de nuvem e rode de novo (versao %s, %d no disco, %d reconhecidas)" % (v, len(disco), len(batem)))
     win = [f for f in todas.values() if f[0].lower() in WINDOWS10 or f[3].lower() in WINDOWS10]
     for nome, fs in (("windows", win), ("tudo", list(todas.values()))):
@@ -807,26 +833,44 @@ def fontes(qual):
                 if n == 3:
                     raise
                 time.sleep(1 + 2 * n)
-    pequena = min(batem, key=os.path.getsize)
-    if pega(re.search(r"(\d+)\.\w+$", pequena)[1]) != ler(pequena, "rb"):
-        fim("PARE: a fonte de prova veio diferente da que o Office guardou; nada foi baixado")
+    if falta and batem:
+        pequena = min(batem, key=os.path.getsize)
+        try:
+            prova = pega(re.search(r"(\d+)\.\w+$", pequena)[1])
+        except OSError as e:
+            fim("PARE: o servidor de fontes da Microsoft nao respondeu (%s)" % e)
+        if prova != ler(pequena, "rb"):
+            fim("PARE: a fonte de prova veio diferente da que o Office guardou; nada foi baixado")
+    if falta and auto:
+        avisa("Baixando %d fontes do Office em segundo plano" % len(falta))
 
     def uma(f):
+        if parou:
+            raise OSError(parou[0])
+        if shutil.disk_usage(b).free < 2 << 30:
+            parou.append("menos de 2 GB livres")
+            raise OSError(parou[0])
         x = pega(f[1])
         if not fonte_valida(x):
             raise OSError("nao e uma fonte")
         grava(caminho(f), x, 0o644)
-    ruins, n, t = [], 0, time.time()
+    ruins, parou, n, t = [], [], 0, time.time()
     with cf.ThreadPoolExecutor(6) as ex:
         ts = {ex.submit(uma, f): f for f in falta}
         for x in cf.as_completed(ts):
             n += 1
             if x.exception():
                 ruins.append(ts[x][3])
+                if len(ruins) == n == 12 and not parou:
+                    parou.append("o servidor de fontes da Microsoft nao respondeu")
             if time.time() - t > 5 or n == len(falta):
                 t = time.time()
                 diz("  %d de %d" % (n, len(falta)))
-    diz("RESULTADO: %s. Feche e abra o Word" % ("ok" if not ruins else "nao vieram %d (%s); rode de novo" % (len(ruins), ", ".join(ruins[:6]))))
+    if ruins:
+        fim("RESULTADO: nao vieram %d (%s). %s" % (len(ruins), parou[0] if parou else ", ".join(ruins[:6]), "Tento de novo quando um app for fechado" if auto else "Rode de novo"))
+    diz("RESULTADO: ok. Feche e abra o Word")
+    if falta and auto:
+        avisa("Fontes prontas: aparecem na proxima vez que voce abrir o Word")
 
 
 # ------------------------------------------------------------------ comandos
@@ -854,10 +898,12 @@ def termos(a):
 
 def instalar(a):
     diz("== Office 365 no Ubuntu ARM64: %s, prefixo %s" % (C["idioma"], P.replace(H, "~")))
+    C.setdefault("fontes", "tudo")
     termos(a)
     requisitos()
     programas()
     runner(os.path.expanduser(a.runner) if a.runner else "")
+    salva()
     if not instalado():
         office(odt(a.odt))
     else:
@@ -872,6 +918,8 @@ def instalar(a):
     if not a.sem_conta:
         conta()
     diz("Na primeira vez, abra o Word, clique em Entrar e use a mesma conta (docs/10).")
+    if C["fontes"] != "nao":
+        diz("As fontes na nuvem do Office (%s) baixam sozinhas depois que voce fechar o primeiro app." % C["fontes"])
     resumo()
 
 
@@ -882,6 +930,7 @@ def ajustar(a):
         fim("PARE: salve e feche o Word, o Excel e o PowerPoint antes")
     programas()
     runner(os.path.expanduser(a.runner) if a.runner else "")
+    salva()
     fechar()
     navegador()
     ajustes()
@@ -949,6 +998,7 @@ def main():
         for o in ("--idioma", "--odt", "--runner", "--prefixo"):
             ap.add_argument(o)
         ap.add_argument("--dpi", type=int, choices=(96, 120, 144, 168, 192))
+        ap.add_argument("--fontes", choices=("tudo", "windows", "nao"))
         for o in ("--sem-conta", "--sem-menu", "--sem-padrao", "--aceito-termos"):
             ap.add_argument(o, action="store_true")
     elif cmd in ("fontes", "composicao", "registro"):

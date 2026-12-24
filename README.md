@@ -148,7 +148,8 @@ animations, 150% scale.
   first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested separately.
 
 **Simulated only:** the parts that need the tablet: the one-command installer in Termux (`instalar-tudo.sh`, with stand-ins for `su`, downloads and the chroot), the apps menu, the
-keyboard and language choices, `x11-prefs`, and the sign-in (real keyring, simulated server).
+keyboard and language choices, `x11-prefs`, the sign-in (real keyring, simulated server)
+and the automatic download of Office's cloud fonts (simulated server).
 
 **Never done yet:**
 

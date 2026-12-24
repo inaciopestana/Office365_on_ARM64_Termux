@@ -99,6 +99,9 @@ if evitadas:
     print("a protecao evitou %d queda(s) nesta abertura" % evitadas, flush=True)
 if not caiu:
     anota(texto)
+    if not mandado:   # fontes na nuvem: uma vez so, em segundo plano (office365.py, fontes_auto)
+        with open(D + "/fontes.log", "a") as f:
+            subprocess.Popen([sys.executable, PASTA + "/office365.py", "fontes", "auto"], stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
     sys.exit(rc)
 queda = log.replace("/abertura-", "/queda-")
 with open(log, "a") as f:

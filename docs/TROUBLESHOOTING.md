@@ -36,7 +36,7 @@ names can appear.
 | Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 parar` |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/queda-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
-| Square instead of a symbol | `office365 ajustar`; for other fonts, `office365 fontes windows` |
+| Square instead of a symbol | `office365 ajustar`; for other fonts, `office365 fontes tudo` |
 | Text too small or too big | `office365 ajustar --dpi 120` (96, 120, 144, 168 or 192) |
 | Very slow name lookups, OneDrive takes 10 s | the app was opened without the launcher (`RES_OPTIONS`) |
 

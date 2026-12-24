@@ -36,7 +36,7 @@ connection takes longer. It does this:
 | Windows prefix | creates `~/.wine-office365` |
 | Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
 | Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
-| Menu and files | *Office 365* menu; `.docx`, `.xlsx`, `.pptx` and the older formats open with a double click |
+| Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files |
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 
 If something fails or you close the terminal, run `office365 instalar` again: finished stages are skipped.
@@ -47,6 +47,16 @@ Open **Applications menu → Office 365 → Word**, click **Sign in** and use th
 send to Microsoft; answer as you prefer. Office then loads the licence and
 OneDrive. If the account shows a triangle, close Word and open it again.
 
+### 4. Fonts (automatic)
+
+Office lists hundreds of fonts with a small cloud and downloads each one only when you use it. After you close the first app, the launcher
+downloads **all of them at once** in the background, including the Windows 10 ones, from the same Microsoft server and into the same
+folder that Office uses. They appear the next time you open Word. It happens once; if it fails, it tries again the next time an app closes.
+
+- Office itself brings the list of fonts. If nothing was downloaded, open Word's font list, choose a font that has the cloud and close Word.
+- `--fontes windows` on `office365 instalar` or `ajustar` limits it to the Windows 10 fonts, and `--fontes nao` turns it off. It stops if there
+  are less than 2 GB free. The log is `~/.cache/office365/fontes.log`.
+
 ## Daily use
 
 | Command | What it does |
@@ -56,14 +66,14 @@ OneDrive. If the account shows a triangle, close Word and open it again.
 | `office365 conta` | checks the account and signs in again if needed |
 | `office365 ajustar` | redoes the adjustments without reinstalling |
 | `office365 parar` | ends Office, Wine and the sign-in bridge |
-| `office365 fontes ver`, then `windows` or `tudo` | downloads Office's cloud fonts in one go |
+| `office365 fontes ver`, `windows` or `tudo` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
 | `office365 composicao nova` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
 
 The commands and messages are in Portuguese, like the other scripts of this repository.
 
 Options of `office365 instalar`: `--idioma en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
 `--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefixo FOLDER`, `--sem-conta`, `--sem-menu`,
-`--sem-padrao`, `--aceito-termos` (you have read and accept the terms; skips the question).
+`--sem-padrao`, `--fontes tudo|windows|nao`, `--aceito-termos` (you have read and accept the terms; skips the question).
 
 ## Good to know
 
