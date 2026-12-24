@@ -1,6 +1,6 @@
 """A stand-in for Microsoft Graph with one personal OneDrive in memory, for tests. usage: graph.py CERT KEY CONTROL_PORT"""
 import http.server, json, ssl, sys, threading, time, urllib.parse as up, datetime, re, os
-L=threading.RLock(); items={}; log=[]; reqs=[]; n=[0]; parts={}
+LIFE=int(os.environ.get("LIFE",3600)); PAGE=int(os.environ.get("PAGE",3)); L=threading.RLock(); items={}; log=[]; reqs=[]; n=[0]; parts={}; down=[0]
 def now(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 def new(name,parent,data=None,mt=None):
     n[0]+=1; i="0123456789ABCDEF!%d"%(100+n[0]); items[i]=dict(id=i,name=name,parent=parent,data=data,mt=mt or now(),v=1); log.append(i); return i
@@ -11,6 +11,8 @@ def js(i):
     if x["parent"] is None: r["root"]={}; r["folder"]={"childCount":1}; del r["parentReference"]["path"]
     elif x["data"] is None: r["folder"]={"childCount":len(kids(i))}
     else: r["file"]={"mimeType":"application/octet-stream","hashes":{"quickXorHash":qxh(x["data"])}}
+    if x.get("remote"): y=items[x["remote"]]; r.pop("file",0); r["remoteItem"]={"id":y["id"],"name":y["name"],"folder":{"childCount":1},"parentReference":{"driveId":"fedcba9876543210","driveType":"personal","id":"FEDCBA9876543210!1"},"lastModifiedDateTime":y["mt"],"createdDateTime":y["mt"]}
+    if x.get("note"): r["package"]={"type":"oneNote"}; r.pop("folder",0); r.pop("file",0)
     if x.get("gone"): r["deleted"]={"state":"deleted"}
     return r
 import base64, functools
@@ -43,10 +45,13 @@ class H(http.server.BaseHTTPRequestHandler):
     def body(s): return s.rfile.read(int(s.headers.get("Content-Length") or 0))
     def go(s):
         u=up.urlparse(s.path); q=dict(up.parse_qsl(u.query)); p=up.unquote(u.path); b=s.body(); m=s.command
+        if time.time()<down[0]: s.connection.close(); return
         with L:
             reqs.append("%s %s %s"%(m,p,s.headers.get("Range") or ""))
             if p.endswith("/oauth2/v2.0/authorize"): return s.out(302,None,{"Location":q["redirect_uri"]+"?"+up.urlencode({"code":"C0DE","state":q["state"]})})
-            if p.endswith("/oauth2/v2.0/token"): return s.out(200,{"access_token":"tok.%d"%time.time(),"refresh_token":"ref","token_type":"Bearer","expires_in":3600})
+            if p.endswith("/oauth2/v2.0/token"): return s.out(200,{"access_token":"tok.%d"%time.time(),"refresh_token":"ref","token_type":"Bearer","expires_in":LIFE})
+            a=re.match(r"[Bb]earer tok\.(\d+)$",s.headers.get("Authorization") or "")
+            if p.startswith("/v1.0/") and (not a or time.time()-int(a[1])>LIFE-6): reqs.append("401"); return s.out(401,{"error":{"code":"InvalidAuthenticationToken","message":"Lifetime validation failed, the token is expired."}})
             if p=="/v1.0/me/drive": return s.out(200,{"id":"0123456789ABCDEF","driveType":"personal","owner":{"user":{"id":"0123456789abcdef"}},"quota":{"used":5<<30,"total":1<<40,"remaining":1<<39}})
             if p=="/v1.0/me/drives": return s.out(403,{"error":{"code":"accessDenied","message":"no"}})
             if u.path.startswith("/up/"):
@@ -60,9 +65,17 @@ class H(http.server.BaseHTTPRequestHandler):
             r=re.match(r"/v1\.0/drives/[^/]+(.*)$",p); rest=r[1] if r else None
             if rest is None: return s.out(404,{"error":{"code":"itemNotFound","message":p}})
             if rest=="": return s.out(200,{"id":"0123456789ABCDEF","driveType":"personal","quota":{"used":5<<30,"total":1<<40,"remaining":1<<39,"deleted":0}})
-            if rest.startswith("/root/delta"):
-                t=q.get("token",""); base="https://graph.microsoft.com/v1.0/drives/x/root/delta?token=%d"%len(log)
-                return s.out(200,{"value":[] if t=="latest" else [js(i) for i in dict.fromkeys(log[int(t or 0):])],"@odata.deltaLink":base})
+            g=re.match(r"/(?:root|items/([^/]+))/delta$",rest)
+            if g:          # like the documentation says: no paths, almost nothing about deleted items; here in pages of 3
+                t=q.get("token",""); base="https://graph.microsoft.com/v1.0/drives/x/root/delta?token="
+                ids=[] if t=="latest" else [i for i in dict.fromkeys(log[int(t.split("-")[0] or 0):]) if not items[i].get("other")]; k=int(t.split("-")[1]) if "-" in t else 0; v=[]
+                if not t: ids=[i for i in ids if not items[i].get("gone")]
+                if os.environ.get("REVERSE") and not t.split("-")[0].strip("0"): ids.reverse()
+                for i in ids[k:k+PAGE]:
+                    x=js(i); x.get("parentReference",{}).pop("path",None)
+                    v.append({"id":i,"deleted":{"state":"deleted"}} if "deleted" in x else x)
+                if k+PAGE<len(ids): return s.out(200,{"value":v,"@odata.nextLink":base+"%s-%d"%(t.split("-")[0] or 0,k+PAGE)})
+                return s.out(200,{"value":v,"@odata.deltaLink":base+"%d"%len(log)})
             r=re.match(r"/(?:root|items/([^/:]+))(?::/(.*?):?)?(?:/(children|content|createUploadSession))?$",rest)
             if not r: return s.out(404,{"error":{"code":"itemNotFound","message":rest}})
             i=root if r[1] in (None,"root") else r[1]; sub,act=r[2],r[3]
@@ -106,7 +119,17 @@ class C(http.server.BaseHTTPRequestHandler):          # what "another computer" 
                 k=child(par,leaf)
                 if k: items[k]["data"]=b; items[k]["mt"]=now(); touch(k)
                 else: new(leaf,par,b)
+            elif a=="/share": k=new("de outra pessoa",None); items[k]["other"]=1; j=new("dentro.txt",k,b"xx"); items[j]["other"]=1; j=new(p.strip("/"),root,b""); items[j]["remote"]=k
+            elif a=="/more": j=new(q["name"],items[walk(root,p)]["remote"],b"yy"); items[j]["other"]=1
+            elif a=="/down": down[0]=time.time()+int(q["s"])
+            elif a=="/note": j=new(p.strip("/"),root,b"n"); items[j]["note"]=1
+            elif a=="/many":
+                for x in range(int(q["n"])):
+                    d=new("pasta %04d"%x,walk(root,p))
+                    for y in range(10): new("arquivo %02d.txt"%y,d,b"z")
+            elif a=="/mkdir": d,_,leaf=p.strip("/").rpartition("/"); new(leaf,walk(root,d))
             elif a=="/del": k=walk(root,p); items[k]["gone"]=True; log.append(k)
+            elif a=="/mv": k=walk(root,p); d,_,leaf=q["to"].strip("/").rpartition("/"); items[k]["parent"]=walk(root,d); items[k]["name"]=leaf; touch(k)
             elif a=="/get": k=walk(root,p); o=items[k]["data"] if k else b"<none>"
             elif a=="/ls": o="\n".join(sorted(path(k)+("" if items[k]["data"] is None else " %d"%len(items[k]["data"])) for k in items if k!=root and not items[k].get("gone") )).encode()
             elif a=="/reqs": o="\n".join(reqs).encode(); reqs.clear()

@@ -18,7 +18,7 @@ python3 .github/revtest/od/graph.py /tmp/s.pem /tmp/s.key 8099 >/tmp/graph.log 2
 for f in "Dados/relatorio ç ã.docx" "Dados/planilha.xlsx" "Aulas/aula 7.pptx" "Fotos/foto.jpg" "leia.txt"; do echo "conteudo de $f" | curl -s -X POST --data-binary @- "localhost:8099/put?path=/$(python3 -c 'import sys,urllib.parse as u; print(u.quote(sys.argv[1]))' "$f")" >/dev/null; done
 convert -size 1200x900 plasma: /tmp/f.jpg; curl -s -X POST --data-binary @/tmp/f.jpg "localhost:8099/put?path=/Fotos/foto.jpg"; echo
 cat > /tmp/u.sh <<'U'
-cd ~; export RCLONE_CA_CERT=/tmp/ca.pem SSL_CERT_FILE=/tmp/ca.pem XDG_CURRENT_DESKTOP=XFCE DISPLAY=:9 XDG_RUNTIME_DIR=$HOME/run ONEDRIVE_POLL=3s ONEDRIVE_CHECK=5; mkdir -p -m 700 run; mkdir -p .local/bin
+cd ~; export RCLONE_CA_CERT=/tmp/ca.pem SSL_CERT_FILE=/tmp/ca.pem XDG_CURRENT_DESKTOP=XFCE DISPLAY=:9 XDG_RUNTIME_DIR=$HOME/run ONEDRIVE_POLL=3 ONEDRIVE_CHECK=5; mkdir -p -m 700 run; mkdir -p .local/bin
 printf '#!/bin/sh\ncurl -sL --cacert /tmp/ca.pem -o /dev/null "$1" &\n' > .local/bin/chrome-launch; chmod +x .local/bin/chrome-launch
 (Xvfb :9 -screen 0 1100x700x24 >/dev/null 2>&1 &); sleep 2
 cat > s.sh <<'S'
@@ -29,14 +29,17 @@ curl -s -X POST localhost:8099/reqs > /dev/null
 xfconf-query -c thunar -p /misc-thumbnail-mode -n -t string -s THUNAR_THUMBNAIL_MODE_ALWAYS
 thunar ~/OneDrive/Fotos & sleep 8; import -window root a.png; echo "@@ downloads caused by looking at a folder of pictures with thumbnails on:"; curl -s -X POST localhost:8099/reqs | grep content; grep -n Excludes ~/.config/tumbler/tumbler.rc | sort | uniq -c | head -3
 thunar -q; sleep 1; thunar ~/OneDrive & sleep 6; import -window root b.png
+echo "@@ changes with the window open"; curl -s -X POST localhost:8099/reqs >/dev/null; ls -lR ~/OneDrive >/dev/null; curl -s -X POST localhost:8099/reqs | grep -v /delta
+curl -s -X POST --data-binary novo "localhost:8099/put?path=/chegou-agora.txt"; curl -s -X POST "localhost:8099/del?path=/leia.txt"; curl -s -X POST "localhost:8099/mv?path=/Aulas&to=/Aulas-2027"; sleep 7; import -window root d.png; ls ~/OneDrive
+curl -s -X POST --data-binary "conteudo de leia.txt" "localhost:8099/put?path=/leia.txt"; sleep 6
 echo "@@ delete"; xdotool search --name "OneDrive" windowactivate; sleep 1; xdotool mousemove 244 240 click 1; sleep 1; xdotool key Delete; sleep 3; import -window root c.png
 gio trash ~/OneDrive/leia.txt; xdotool key Escape; sleep 1
 echo "@@ url"; onedrive-folder url ~/OneDrive/Dados/relat*.docx
 echo "@@ status"; cat ~/OneDrive/leia.txt; onedrive-folder status; ls -la ~ | grep OneDrive; cat ~/.config/gtk-3.0/bookmarks
 thunar -q; echo "@@ log out: programs get TERM, as in ubuntu-chroot.sh"; pkill -TERM -u tab -x python3; pkill -TERM -u tab -x rclone; sleep 5; grep OneDrive /proc/self/mounts; ps -u tab -o comm= | sort | uniq -c
-echo "@@ again"; onedrive-folder start; ls ~/OneDrive; onedrive-folder stop; stat -c '%a %n' ~/OneDrive; touch ~/OneDrive/x
+echo "@@ again"; onedrive-folder start; tail -4 ~/.cache/onedrive-folder/rclone.log; ls ~/OneDrive; onedrive-folder stop; stat -c '%a %n' ~/OneDrive; touch ~/OneDrive/x
 S
 dbus-run-session -- bash s.sh 2>&1 | grep -v "dbind\|dbus-daemon\|WARNING\|^$" | head -120
-for f in a b c; do convert $f.png -quality 80 $f.jpg; echo "@@@ $f"; base64 -w 3000 $f.jpg; echo "@@@ end"; done
+for f in a b c d; do convert $f.png -quality 80 $f.jpg; echo "@@@ $f"; base64 -w 3000 $f.jpg; echo "@@@ end"; done
 U
 chmod 755 /tmp/u.sh; su tab -c "bash /tmp/u.sh"; tail -5 /run/rootbridge/log

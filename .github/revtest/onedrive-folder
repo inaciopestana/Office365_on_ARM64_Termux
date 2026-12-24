@@ -14,7 +14,7 @@ A file that you opened stays on the disk. When it changes in the cloud, the copy
 leaves the disk the next time the desktop opens.
 Based on rclone (https://rclone.org, MIT). It never deletes anything in the cloud by itself, but the folder IS the cloud: what you delete
 in it is deleted in OneDrive (and goes to OneDrive's recycle bin)."""
-import array, calendar, ctypes, fcntl, glob, json, os, re, shutil, signal, socket, stat, subprocess, sys, time, urllib.parse, urllib.request
+import array, calendar, ctypes, fcntl, glob, http.client, json, os, re, shutil, signal, socket, sqlite3, stat, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 H = os.path.expanduser("~")
 ME = os.path.realpath(__file__)
@@ -23,6 +23,7 @@ RCONF, SETTINGS = CONF + "/rclone.conf", CONF + "/settings.json"
 DATA = H + "/.local/share/onedrive-folder"
 CACHE = H + "/.cache/onedrive-folder"
 LOG = CACHE + "/rclone.log"
+RC = CACHE + "/rclone.sock"
 MOUNT = DATA + "/OneDrive"              # ~/OneDrive is a link to it: file managers do not list a drive that is inside a hidden folder
 REMOTE = "onedrive"
 BRIDGE = "/run/rootbridge/req"          # sudo of ubuntu-chroot.sh: Samsung kills setuid programs such as fusermount3
@@ -241,6 +242,228 @@ def keep_fresh(d, tried):
         write(GONE, json.dumps(gone))
 
 
+# ------------------------------------------------------------------ the lists of the folders
+# rclone keeps the list of a folder in memory and here it never expires. What renews it is Microsoft's list of changes (delta): a small question every
+# 30 s, "what changed since the last time?". The changes come with the ids of the item and of its folder, not with a path, so the names are kept here.
+class Unix(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(RC)
+
+
+def rc(command, timeout=60, **args):
+    c = Unix("localhost", timeout=timeout)
+    try:
+        c.request("POST", "/" + command, json.dumps(args), {"Content-Type": "application/json"})
+        return json.loads(c.getresponse().read())
+    finally:
+        c.close()
+
+
+FOLDER, SHARED, NOTEBOOK = 1, 2, 3          # shared: a folder of someone else; notebook: of OneNote, which rclone does not show
+OTHERS = int(os.environ.get("ONEDRIVE_OTHERS", 300))
+
+
+class Changes:
+    def __init__(self):
+        self.db = sqlite3.connect(CACHE + "/names.db", check_same_thread=False)
+        self.db.executescript("CREATE TABLE IF NOT EXISTS item (id TEXT PRIMARY KEY, parent TEXT, name TEXT, kind INT) WITHOUT ROWID;"
+                              "CREATE INDEX IF NOT EXISTS parents ON item (parent); CREATE TABLE IF NOT EXISTS memo (k TEXT PRIMARY KEY, v TEXT);")
+        with open(RCONF) as f:
+            self.drive = re.search(r"(?m)^drive_id = (.+)$", f.read())[1]
+        if self.memo("drive") != self.drive:
+            self.forget()
+
+    def memo(self, k, v=None):
+        if v is not None:
+            self.db.execute("INSERT OR REPLACE INTO memo VALUES (?, ?)", (k, v))
+        x = self.db.execute("SELECT v FROM memo WHERE k = ?", (k,)).fetchone()
+        return x[0] if x else ""
+
+    def forget(self):
+        with self.db:
+            self.db.execute("DELETE FROM item")
+            self.db.execute("DELETE FROM memo")
+            self.memo("drive", self.drive)
+
+    def count(self):
+        return self.db.execute("SELECT count(*) FROM item").fetchone()[0]
+
+    def get(self, u, again=True):
+        with open(RCONF) as f:              # rclone renews the permission and writes it here
+            token = json.loads(re.search(r"(?m)^token = (.+)$", f.read())[1])["access_token"]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": "Bearer " + token}), timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code != 401 or not again:
+                raise
+        rc("vfs/refresh")                   # rclone only renews the permission (every hour) when it needs it: gives it a reason
+        return self.get(u, False)
+
+    def ask(self):
+        """{id of the folder: names in it that changed, came or went}; None if there is nothing to compare with (the first time)"""
+        old = self.memo("link")
+        u = old or "https://graph.microsoft.com/v1.0/drives/%s/root/delta" % self.drive
+        found, first = {}, not old
+        try:
+            with self.db:                   # everything or nothing
+                while u:
+                    d = self.get(u)
+                    for i in d.get("value", ()):
+                        self.item(i, found)
+                    u = d.get("@odata.nextLink", "")
+                self.memo("link", d["@odata.deltaLink"])
+        except urllib.error.HTTPError as e:
+            if e.code == 410 and old:       # Microsoft forgot where we were: from the beginning
+                self.forget()
+                self.ask()
+                return None
+            raise
+        return None if first else found
+
+    def item(self, i, found):
+        me, up = i["id"].upper(), ((i.get("parentReference") or {}).get("id") or "").upper()
+        was = self.db.execute("SELECT parent, name FROM item WHERE id = ?", (me,)).fetchone()
+        name = (i.get("remoteItem") or {}).get("name") or i.get("name", "")
+        if "deleted" in i:
+            self.db.execute("DELETE FROM item WHERE id = ?", (me,))
+            if up:
+                found.setdefault(up, set())
+            if was and was[0]:
+                found.setdefault(was[0], set()).add(was[1])
+            return
+        if "root" in i or not up:
+            up = ""
+        elif was and was[0] and was != (up, name):
+            found.setdefault(was[0], set()).add(was[1])
+        kind = NOTEBOOK if "package" in i else SHARED if "remoteItem" in i else FOLDER if "folder" in i or "root" in i else 0
+        self.db.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?)", (me, up, name, kind))
+        if up:
+            found.setdefault(up, set()).add(name)
+
+    def path(self, i):
+        """Path of a folder inside OneDrive, or None if it is not known"""
+        names = []
+        for _ in range(100):
+            x = self.db.execute("SELECT parent, name FROM item WHERE id = ?", (i,)).fetchone()
+            if not x:
+                return None
+            if not x[0]:
+                return "/".join(reversed(names))
+            names.append(x[1])
+            i = x[0]
+        return None
+
+
+def renew(p):
+    """Asks for the list of one folder now; if that is not possible, for the next time somebody opens it"""
+    if any(v != "OK" for v in (rc("vfs/refresh", **({"dir": p} if p else {})).get("result") or {}).values()):
+        rc("vfs/forget", **({"dir": p} if p else {}))
+
+
+def tell(found, changes):
+    """Renews in rclone the lists of the folders that changed, and makes the windows of the file manager that show them notice it."""
+    paths = {changes.path(i): names for i, names in found.items()}
+    if None in paths or len(paths) > 40:
+        rc("vfs/forget")
+    known = sorted((p, n) for p, n in paths.items() if p is not None)
+    for p, names in known[:40]:
+        seen, places = [], {os.path.join(MOUNT, p, n) for n in sorted(names)[:50]}
+        for x in places:                    # a file that is gone cannot be found any more: takes hold of it before
+            try:
+                seen.append(os.open(x, os.O_PATH | os.O_NOFOLLOW))
+            except OSError:
+                pass
+        renew(p)
+        # rclone ignores the mode, but the kernel announces "attributes changed" to whoever is watching
+        for x in ["/proc/self/fd/%d" % f for f in seen] + sorted(places) + [os.path.join(MOUNT, p)]:
+            try:
+                os.chmod(x, stat.S_IMODE(os.stat(x).st_mode))
+            except OSError:
+                pass
+        for f in seen:
+            os.close(f)
+
+
+def preload(changes):
+    """Brings the lists of all folders at once, so that not even the first click waits. Only names, sizes and dates."""
+    if not 0 < changes.count() <= 100000:
+        return
+    r = rc("vfs/refresh", timeout=1800, recursive="true").get("result") or {}
+    # rclone trusts the order in which Microsoft sends the items, which is not promised: checks folder by folder with the names kept here
+    folders = {i: changes.path(i) for i, in changes.db.execute("SELECT id FROM item WHERE kind = ?", (FOLDER,)).fetchall()}
+    folders = sorted((p.count("/") + bool(p), p, i) for i, p in folders.items() if p is not None)
+    for _, p, i in folders if r.get("") == "OK" else folders[:300]:
+        want = {n for n, in changes.db.execute("SELECT name FROM item WHERE parent = ? AND kind != ?", (i, NOTEBOOK))}
+        try:
+            missing = want - set(os.listdir(os.path.join(MOUNT, p)))
+        except OSError:
+            p, missing = os.path.dirname(p), True
+        if missing:
+            renew(p)
+
+
+def ask_for_whole_lists():
+    """rclone may list everything with a single request. As an option of the command line it would change the folder where rclone keeps the copies."""
+    with open(RCONF) as f:
+        t = f.read()
+    if not re.search(r"(?m)^delta = ", t):
+        with open(RCONF + ".new", "w", opener=lambda n, f: os.open(n, f, 0o600)) as f:
+            f.write(re.sub(r"(?m)^(type = onedrive)$", r"\1\ndelta = true", t, count=1))
+        os.replace(RCONF + ".new", RCONF)
+
+
+def watch(alive):
+    """Runs beside rclone: asks for the changes and passes them on. If it cannot, the lists are renewed every 5 minutes, as if there were no notice."""
+    changes, tried, fresh, others, more, failed, loaded = None, {}, 0, 0, 0, 0, False
+    every = float(os.environ.get("ONEDRIVE_POLL", 30))
+    while alive():
+        if mounted(MOUNT):
+            try:
+                changes = changes or Changes()
+                found = changes.ask()
+                failed = 0
+                if found is None and loaded:
+                    rc("vfs/forget")
+                if found:
+                    tell(found, changes)
+                if not loaded:
+                    loaded = True
+                    preload(changes)
+                if time.time() - others > OTHERS:    # changes in the folders of other people are not announced here
+                    others = time.time()
+                    for i, in changes.db.execute("SELECT id FROM item WHERE kind = ?", (SHARED,)).fetchall():
+                        if changes.path(i):
+                            rc("vfs/forget", dir=changes.path(i))
+                if found:
+                    more = 4            # a download may fail, or the file be in use: looks again in the next rounds
+                    time.sleep(1.5)     # what the kernel knows about a file is good for 1 s
+                if more or time.time() - fresh > 600:
+                    more = max(0, more - 1)
+                    keep_fresh(MOUNT, tried)
+                    fresh = time.time()
+            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, http.client.HTTPException) as e:
+                now = time.time()
+                if not failed:
+                    failed = now
+                    note("changes: %s %s" % (type(e).__name__, e))
+                if now - failed > 300:
+                    failed = now
+                    try:
+                        rc("vfs/forget")
+                        keep_fresh(MOUNT, tried)
+                    except (OSError, ValueError, http.client.HTTPException):
+                        pass
+        time.sleep(every)
+
+
+def note(t):
+    with open(LOG, "a") as f:
+        f.write(time.strftime("%Y/%m/%d %H:%M:%S ") + t[:300] + "\n")
+
+
 # ------------------------------------------------------------------ the folder
 def rclone_version():
     try:
@@ -312,36 +535,33 @@ def run():
         os._exit(0)
     signal.signal(signal.SIGTERM, leave)
     signal.signal(signal.SIGINT, leave)
-    pause, tried, told = 3, {}, False
+    pause, told = 3, False
     while True:
-        unmount(MOUNT)                      # left behind by a crash
+        unmount(MOUNT)                  # left behind by a crash
         os.makedirs(MOUNT, exist_ok=True)
         if bridge and not mounted(MOUNT):
-            os.chmod(MOUNT, 0o500)          # without the cloud in it, nothing can be saved in the empty folder by mistake
+            os.chmod(MOUNT, 0o500)      # without the cloud in it, nothing can be saved in the empty folder by mistake
         no_thumbnails()
         if os.path.exists(LOG) and os.path.getsize(LOG) > 2 << 20:
             os.replace(LOG, LOG + ".1")
+        if os.path.exists(RC):
+            os.remove(RC)
         prune()
+        ask_for_whole_lists()
         begin = time.time()
         at = os.path.getsize(LOG) if os.path.exists(LOG) else 0
-        child[0] = subprocess.Popen(["rclone", "mount", REMOTE + ":", MOUNT, "--config", RCONF, "--cache-dir", CACHE, "--log-file", LOG, "--log-level", os.environ.get("ONEDRIVE_LOG", "NOTICE"),
-                                     "--vfs-cache-mode", "full", "--vfs-cache-max-age", "87600h", "--vfs-cache-min-free-space", KEEP_FREE, "--vfs-write-back", "5s",
-                                     "--dir-cache-time", "2m", "--poll-interval", os.environ.get("ONEDRIVE_POLL", "30s"), "--buffer-size", "4M",
-                                     "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive"] + os.environ.get("ONEDRIVE_EXTRA", "").split(),
-                                    env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        last = time.time()
-        while child[0].poll() is None:
-            time.sleep(1)
-            if time.time() - last > float(os.environ.get("ONEDRIVE_CHECK", 180)) and mounted(MOUNT):
-                try:
-                    keep_fresh(MOUNT, tried)
-                except OSError:
-                    pass
-                last = time.time()
+        child[0] = p = subprocess.Popen(["rclone", "mount", REMOTE + ":", MOUNT, "--config", RCONF, "--cache-dir", CACHE, "--log-file", LOG,
+                                         "--log-level", os.environ.get("ONEDRIVE_LOG", "NOTICE"), "--rc", "--rc-addr", "unix://" + RC, "--rc-no-auth",
+                                         "--vfs-cache-mode", "full", "--vfs-cache-max-age", "87600h", "--vfs-cache-min-free-space", KEEP_FREE,
+                                         "--vfs-write-back", "5s", "--dir-cache-time", "87600h", "--poll-interval", "0", "--buffer-size", "4M",
+                                         "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive"],
+                                        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Thread(target=watch, args=(lambda: p.poll() is None and child[0] is p,), daemon=True).start()
+        p.wait()
         with open(LOG, errors="replace") as f:
             f.seek(at)
             t = f.read()
-        if re.search(r"invalid_grant|token expired and there's no refresh token|InvalidAuthenticationToken|couldn't fetch token", t) and "invalid_grant" in t and not told:
+        if "invalid_grant" in t and not told:
             told = True
             if shutil.which("notify-send"):
                 subprocess.run(["notify-send", "-i", "dialog-warning", "OneDrive", "The sign-in expired. Open OneDrive in the menu to sign in again."])
@@ -412,6 +632,11 @@ def status():
         if info.get("Dirty"):
             todo.append(rel)
     say("on the disk   %d files opened before, %.1f MB (the rest is only in the cloud)" % (n, size / 1e6))
+    try:
+        with sqlite3.connect("file:%s/names.db?mode=ro" % CACHE, uri=True) as db:
+            say("lists         %d files and folders; renewed when Microsoft says that something changed" % max(0, db.execute("SELECT count(*) FROM item").fetchone()[0] - 1))
+    except sqlite3.Error:
+        pass
     say("to upload     %s" % (", ".join(todo[:5]) + (" and %d more" % (len(todo) - 5) if len(todo) > 5 else "") if todo else "nothing"))
     say("Office files  %s" % ("open straight from the cloud" if cloud_address() and settings()["office"] == "cloud" else "open through the folder"))
     say("messages\n" + tail())
@@ -568,6 +793,8 @@ def remove():
             os.remove(f)
     for x in ("vfs", "vfsMeta"):        # copies of files that are in the cloud
         shutil.rmtree(CACHE + "/" + x, ignore_errors=True)
+    if os.path.exists(CACHE + "/names.db"):
+        os.remove(CACHE + "/names.db")
     if os.path.islink(d):
         os.remove(d)
     if os.path.isdir(MOUNT):
