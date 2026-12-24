@@ -13,10 +13,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/*.sources
           apt-get update -qq; apt-get install -y -qq --no-install-recommends curl ca-certificates dpkg-dev jq file libimage-exiftool-perl >/dev/null
-          UA='Office365_on_ARM64_Termux-installer/1.0 (https://github.com/inaciopestana/Office365_on_ARM64_Termux)'
-          echo "@@@ commons"
-          curl -sS -A "$UA" 'https://commons.wikimedia.org/w/api.php?action=query&titles=File:Microsoft_365_(2022).svg&prop=imageinfo&iiprop=url%7Csize%7Csha1%7Cmime%7Cextmetadata&format=json' | jq '.query.pages[] | {title, info: (.imageinfo[0] | {url,size,width,height,sha1,mime, meta: (.extmetadata | {LicenseShortName, UsageTerms, Restrictions, Artist, Credit, Copyrighted, ObjectName, Categories})})}'
-          curl -sS -L -A "$UA" -D /tmp/h -o /tmp/m365.svg 'https://commons.wikimedia.org/wiki/Special:FilePath/Microsoft_365_(2022).svg'; grep -i "^HTTP\|^location\|content-type" /tmp/h; ls -l /tmp/m365.svg; sha256sum /tmp/m365.svg; sha1sum /tmp/m365.svg; file /tmp/m365.svg
-          echo "@@@ svg"; base64 -w 3000 /tmp/m365.svg; echo "@@@ end"
-          cd /tmp; apt-get source -qq xfce4-docklike-plugin 2>&1 | tail -2; ls; dpkg-query -W xfce4-docklike-plugin 2>/dev/null; apt-cache policy xfce4-docklike-plugin thunar papirus-icon-theme | grep -B2 Candidate
-          tar czf /tmp/dl.tgz --exclude='*.po' --exclude=po --exclude='*.m4' --exclude=m4 $(ls -d xfce4-docklike-plugin-*/); echo "@@@ src"; base64 -w 3000 /tmp/dl.tgz; echo "@@@ end"
+          cd /tmp; apt-get source -qq xfce4-docklike-plugin 2>&1 | tail -2
+          apt-cache policy xfce4-docklike-plugin thunar papirus-icon-theme xclip | grep -A2 "^[a-z]" || true
+          (cd xfce4-docklike-plugin-*/ && ls -R . | head -80 && tar czf /tmp/dl.tgz src 2>/dev/null || tar czf /tmp/dl.tgz panel-plugin); ls -l /tmp/dl.tgz
+          echo "@@@ src"; base64 -w 3000 /tmp/dl.tgz; echo "@@@ end"
