@@ -7,14 +7,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq dnsutils netcat-openbsd >/dev/null
-          echo "== who owns the address that does not answer"; whois 52.109.108.83 2>/dev/null | head -3 || true
-          for ip in 52.109.108.83 52.110.9.144; do for i in 1 2 3; do if nc -zw5 $ip 443; then echo "$ip answers"; else echo "$ip NO ANSWER"; fi; done; done
-          timeout 10 openssl s_client -connect 52.109.108.83:443 -servername officeclient.microsoft.com </dev/null 2>/dev/null | openssl x509 -noout -subject -enddate || true
-          curl -m 10 -s -o /dev/null -w 'http %{http_code} connect %{time_connect}\n' --resolve officeclient.microsoft.com:443:52.109.108.83 'https://officeclient.microsoft.com/config16?lcid=1046&syslcid=1046&uilcid=1046&build=16.0.14326&crev=3' || true
-          echo "== chains"
-          for ns in 1.1.1.1 8.8.8.8 9.9.9.9; do echo "-- $ns"; dig @$ns officeclient.microsoft.com A +noall +answer; done
-          echo "== as asked from Brazil (Google passes the network on)"
-          for n in $(seq 12); do for net in 200.160.2.0/24 189.6.0.0/24 177.32.0.0/24 187.10.0.0/24; do dig @8.8.8.8 officeclient.microsoft.com A +subnet=$net +noall +answer | awk '{printf "%s:%s:%s ", $2,$4,$5} END{print ""}'; done; sleep 4; done | sed -E 's/52\.110\.([0-9]+)\.[0-9]+/52.110.\1.x/g' | sed -E 's/[0-9]+:(CNAME|A)/\1/g' | sort | uniq -c | sort -rn | cut -c1-420
-          echo "== authoritative, step by step"
-          dig officeclient.microsoft.com +trace +nodnssec A 2>/dev/null | tail -12
+          sudo apt-get update -qq; sudo apt-get install -y -qq dnsutils >/dev/null
+          Z=config-prod-weightedww.trafficmanager.net
+          dig trafficmanager.net NS +short
+          for ns in $(dig trafficmanager.net NS +short | head -4); do echo "== $ns asked 150 times"; for i in $(seq 150); do dig @$ns $Z A +short +noedns | head -1; done | sort | uniq -c | sort -rn; dig @$ns $Z +noall +answer; done
+          echo "== with a Brazilian network"; NS=$(dig trafficmanager.net NS +short | head -1); for i in $(seq 150); do dig @$NS $Z A +short +subnet=200.160.2.0/24 | head -1; done | sort | uniq -c
+          for n in $(dig @$NS $Z A +short | grep -v 'atm.office'); do echo "$n -> $(dig +short $n | tr '\n' ' ')"; done
