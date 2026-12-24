@@ -5,6 +5,8 @@
 # The report goes to the screen and to Download/install-report.txt (no names, e-mails or document names in it).
 #     sh scripts/termux/install-report.sh --look      also packs the XFCE look (panel, wallpaper, scale, shortcuts) of any OTHER
 #                                                     Ubuntu folder found in /data/local into Download/xfce-look.tar.gz
+#     sh scripts/termux/install-report.sh --sign-in   only what Office wrote about signing in, opening by opening, to
+#                                                     Download/sign-in-report.txt (e-mails, names and ids are removed)
 set -u
 TBIN=/data/data/com.termux/files/usr/bin; TH=/data/data/com.termux/files
 ROOT_DIR=/data/local/ubuntu; R=$ROOT_DIR/rootfs
@@ -74,6 +76,7 @@ def apt(text, title):
         try: a, z = (D.strptime(g[k], "%Y-%m-%d  %H:%M:%S").timestamp() for k in ("Start-Date", "End-Date"))
         except (KeyError, ValueError): continue
         cmd = " ".join(w for w in g.get("Commandline", "").split() if not w.startswith("-") and w not in ("apt-get", "install", "apt"))
+        if image and a < image: continue   # packages that came inside Ubuntu's image
         n = sum(len(re.findall(r"\([^)]*\)", g.get(k, ""))) for k in ("Install", "Upgrade", "Reinstall"))
         kind = next((v for k, v in kinds if k in " " + g.get("Commandline", "") + " "), "apps/other")
         print("  %s %8s  idle before %8s  %4d pkgs  %-20s %s" % (time.strftime("%d/%m ", time.localtime(a)) + f_(a), d_(z - a), d_(a - last) if last else "-", n, kind, mask(cmd)[:70]))
@@ -87,7 +90,9 @@ def span(root, limit=400000):
             except OSError: continue
             n += 1; lo = min(lo or c, c); hi = max(hi, c)
     return lo, hi, n
+image = 0
 if facts.get("termux"): apt(facts["termux"], "TERMUX PACKAGES")
+image = int(facts.get("user", 0)) - 86400 if facts.get("user", "0").isdigit() else 0
 apt(rd("/var/log/apt/history.log"), "UBUNTU PACKAGES")
 print("\n== OTHER STEPS (from file dates)")
 F = {k: int(v) for k, v in facts.items() if v.isdigit()}
@@ -156,6 +161,39 @@ lo, hi, n = span(next(iter(glob.glob(C + "/users/*/AppData/Local/Microsoft/FontC
 for p in glob.glob(H + "/.config/autostart/office365*"): print("  autostart still there: " + os.path.basename(p))
 PYEOF
 )
+PY2=$(cat <<'PYEOF'
+import glob, os, re, sys
+C = sys.argv[1] + "/.wine-office365/drive_c"
+def mask(v):
+    v = re.sub(r"[\w.+-]+(@|%40)[\w.-]+", "<email>", v)
+    v = re.sub(r"\b[0-9A-Fa-f]{16}\b", "<id>", v)
+    v = re.sub(r"(?i)(users[\\/]+)[^\\/\s\"]+", r"\1<user>", v)
+    v = re.sub(r"(?i)(\"?\w*(?:name|user|email|login|title|account|cid|puid|path|file|url)\w*\"?\s*[:=]\s*\"?)(?!Office\.|https://[\w.]+/?[\"\s])[^\",;}\t]{3,}", r"\1<x>", v)
+    return re.sub(r"[A-Za-z0-9+/=_%!*$~-]{44,}", "<long>", v)
+want = re.compile(r"(?i)identity|sign.?in|auth|hrd|\bsso|licens|browser|mshtml|catalog|servicemanager|onlineid|wam|connectiv|offline|dialog|error|fail")
+for p in sorted(glob.glob(C + "/users/*/AppData/Local/Temp/*-????????-????*.log") + glob.glob(C + "/users/*/AppData/Local/Temp/Diagnostics/*/*.log"), key=os.path.getmtime):
+    b = open(p, "rb").read(); t = b.decode("utf-16" if b[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-16-le" if b[1:2] == b"\0" else "utf-8", "replace")
+    rows = [l.split("\t") for l in t.splitlines() if re.match(r"\d\d/\d\d/\d{4} ", l)]
+    if not re.search(r"(?i)winword|excel|powerpnt", p.split("/")[-2] + " ".join(r[1] for r in rows[:5] if len(r) > 1)): continue
+    names = {}
+    for r in rows:
+        for n in re.findall(r"Office\.[A-Za-z]+(?:\.[A-Za-z0-9]+)+", "\t".join(r)): names[n] = names.get(n, 0) + 1
+    print("\n== %s: %d lines, %s -> %s" % (p.split("/")[-2] if "Diagnostics" in p else "Temp", len(rows), rows[0][0][11:19] if rows else "", rows[-1][0][11:19] if rows else ""))
+    print("  events: " + ", ".join("%s x%d" % (k, v) if v > 1 else k for k, v in names.items()))
+    seen = {}; n = 0
+    for r in rows:
+        m = " ".join(x.strip() for x in r[4:])
+        if not want.search(m): continue
+        k = re.sub(r"[0-9A-Fa-f-]{8,}|\d+", "#", m)[:120]; seen[k] = seen.get(k, 0) + 1
+        if seen[k] > 2 or n > 140: continue
+        n += 1; print("  %s %s" % (r[0][11:19], mask(m)[:330]))
+PYEOF
+)
+if [ "${2:-}" = --sign-in ]; then
+  OUT=$DEST/sign-in-report.txt
+  "$BB" chroot "$R" /usr/bin/env -i LANG=C.UTF-8 PATH=/usr/bin:/bin /usr/bin/python3 -I -c "$PY2" "$UH" > "$OUT" 2>&1
+  chmod 664 "$OUT"; echo "Saved in $OUT ($(wc -c < "$OUT") bytes)"; ls -l "$DEST/xfce-look.tar.gz" 2>/dev/null; exit 0
+fi
 report() {
   sizes
   DONE=$ROOT_DIR/installed; [ -e "$DONE" ] || DONE=$ROOT_DIR/instalado
