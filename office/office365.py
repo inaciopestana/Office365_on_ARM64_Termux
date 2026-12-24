@@ -316,6 +316,9 @@ def runner(pedido):
     nota("Soda (Wine + FEX)", v.startswith("wine-"), "%s, %s" % (os.path.basename(R), v))
     if not v.startswith("wine-"):
         fim("PARE: o Wine nao abriu. Rode: %s/bin/wine --version" % R)
+    baixado = CACHE + "/" + info["arquivo"]
+    if os.path.exists(baixado):   # ja instalado; so ocuparia espaco
+        os.remove(baixado)
 
 
 def odt(pedido):
