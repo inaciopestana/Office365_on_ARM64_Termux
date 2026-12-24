@@ -557,7 +557,8 @@ def run():
                                          "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive"],
                                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         threading.Thread(target=watch, args=(lambda: p.poll() is None and child[0] is p,), daemon=True).start()
-        p.wait()
+        while p.poll() is None:         # not wait(): it would hold the lock that leave() needs
+            time.sleep(1)
         with open(LOG, errors="replace") as f:
             f.seek(at)
             t = f.read()
