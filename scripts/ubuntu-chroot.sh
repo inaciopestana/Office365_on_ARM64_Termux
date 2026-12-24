@@ -24,6 +24,7 @@
 #                       su -c "sh $HOME/ubuntu-chroot.sh chrome-idioma"    (idioma do Chrome; padrao pt-BR)
 #                       su -c "sh $HOME/ubuntu-chroot.sh xfce-config"      (config de XFCE do autor: painel, DPI 150%...)
 #                       su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"        (ajustes recomendados do Termux:X11)
+#                       su -c "sh $HOME/ubuntu-chroot.sh office"           (dependencias do Office 365; o resto roda sozinho no desktop)
 #                       su -c "sh $HOME/ubuntu-chroot.sh run apt update"   (comando como root no chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh root"             (shell root no chroot)
 #                       su -c "sh $HOME/ubuntu-chroot.sh stop"
@@ -434,6 +435,7 @@ KGSL_EOF
   enter root /bin/bash /root/setup-inside.sh gpu-post || { do_umount; die "gpu-post falhou"; }
 
   do_umount
+  : > "$ROOT_DIR/instalado"   # marca de fim, usada pelo instalar-tudo.sh
   info "instalado. Entre com: su -c \"sh $0 start\""
   info "teste da GPU (dentro do chroot): vulkaninfo --summary | grep -i -E 'deviceName|driverName'"
 }
@@ -621,6 +623,37 @@ cmd_apps()          { run_tab apps; }
 cmd_teclado()       { run_tab teclado; }
 cmd_chrome_idioma() { run_tab chrome-idioma; }
 cmd_xfce_config()   { run_tab xfce-config; }
+
+# ---------------------------------------------------------------- Office 365 (Word, Excel, PowerPoint 2108)
+# Como root: copia a pasta office/ do repositorio para o rootfs, instala as dependencias e deixa um autostart que,
+# ao abrir o desktop, roda 'office365 instalar' num terminal (o login precisa do Chrome e do cofre de senhas da sessao).
+# OFFICE_IDIOMA=en-US muda o idioma do Office (padrao pt-BR). OFFICE_AUTO=0 nao cria o autostart.
+cmd_office() {
+  need_root office
+  guard_path
+  [ -x "$R/usr/bin/startxfce4" ] || die "XFCE nao instalado (rode: su -c \"sh $0 desktop-install\")"
+  of_u=$(cat "$ROOT_DIR/user" 2>/dev/null || echo "")
+  [ -n "$of_u" ] && [ "$of_u" != root ] || die "usuario do chroot nao definido (rode install)"
+  [ -f "$FILES/office/office365.py" ] || die "falta $FILES/office (rode sh scripts/termux/instalar.sh a partir do repositorio)"
+  of_i=${OFFICE_IDIOMA:-pt-BR}
+  case $of_i in [a-z][a-z]-[A-Z][A-Z]|[a-z][a-z][a-z]-[A-Z][A-Z]) ;; *) die "OFFICE_IDIOMA invalido: $of_i (ex.: pt-BR, en-US)" ;; esac
+  of_livre=$(df -k "$R" | awk 'END {print $(NF-2)}')
+  case $of_livre in ''|*[!0-9]*) ;; *) [ "$of_livre" -ge 14000000 ] || die "o Office precisa de uns 14 GB livres em /data" ;; esac
+  install_helpers || die "nao consegui preparar os arquivos do repositorio"
+  D=$R/usr/local/share/tab-chroot/office
+  [ ! -d "$D" ] || rm -rf "${D:?}"
+  mkdir -p "$D" && cp -r "$FILES/office/." "$D/" || die "nao consegui copiar a pasta office"
+  chown -R 0:0 "$D"; chmod -R a+rX "$D"
+  do_mount
+  info "instalando as dependencias do Office"
+  enter root /bin/bash /usr/local/share/tab-chroot/office/dependencias.sh "$of_i" || die "as dependencias do Office falharam"
+  if [ "${OFFICE_AUTO:-1}" = 1 ]; then
+    enter root /bin/bash /usr/local/share/tab-chroot/office/primeira-vez.sh preparar "$of_u" "$of_i" || die "nao consegui preparar a primeira abertura"
+    info "pronto. Abra o desktop com 'start': a instalacao do Office comeca sozinha num terminal"
+  else
+    info "pronto. No terminal do desktop: python3 /usr/local/share/tab-chroot/office/office365.py instalar --idioma $of_i"
+  fi
+}
 
 # ---------------------------------------------------------------- ajustes do Termux:X11 (qualquer APK)
 # Grava no arquivo de preferencias do app (como root) os valores usados no tablet do autor.
@@ -1027,7 +1060,7 @@ cmd_purge() {
   printf 'Apagar %s inteiro? [digite SIM] ' "$ROOT_DIR"
   read -r ans
   [ "$ans" = SIM ] || die "cancelado"
-  rm -rf "$R" "$ROOT_DIR/user"
+  rm -rf "${R:?}" "${ROOT_DIR:?}/user" "${ROOT_DIR:?}/instalado"
   info "rootfs removido. (Downloads em $DL foram mantidos.)"
 }
 
@@ -1046,11 +1079,12 @@ case $cmd in
   chrome-idioma) cmd_chrome_idioma "$@" ;;
   xfce-config) cmd_xfce_config "$@" ;;
   x11-prefs) cmd_x11_prefs "$@" ;;
+  office)  cmd_office "$@" ;;
   run)     cmd_run "$@" ;;
   root)    cmd_run ;;
   stop)    cmd_stop "$@" ;;
   perf)    cmd_perf "$@" ;;
   status)  cmd_status "$@" ;;
   purge)   cmd_purge "$@" ;;
-  *) sed -n '2,33p' "$0" ;;
+  *) sed -n '2,34p' "$0" ;;
 esac

@@ -1,0 +1,95 @@
+From 8a631f8c95381860ec8f85b3f699f7c57a3776b7 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.invalid>
+Date: Mon, 21 Dec 2026 09:01:41 -0300
+Subject: [PATCH] mesa: never defer the flush of glFenceSync; report fences not
+ flushed for a long time
+
+A deferred fence can only be flushed by the context that created it. With
+contexts that start sharing after the fence was made (wined3d), another context
+waiting on it in glClientWaitSync hangs forever in fd_pipe_fence_finish.
+FD_KGSL_WAIT_DEBUG=1 reports a fence that stays unflushed for more than 5 s.
+---
+ .../drivers/freedreno/freedreno_fence.c       | 40 ++++++++++++++++---
+ src/mesa/main/syncobj.c                       |  9 ++++-
+ 2 files changed, 42 insertions(+), 7 deletions(-)
+
+diff --git a/src/gallium/drivers/freedreno/freedreno_fence.c b/src/gallium/drivers/freedreno/freedreno_fence.c
+index b6c93b215ebe..6de72d38bfa9 100644
+--- a/src/gallium/drivers/freedreno/freedreno_fence.c
++++ b/src/gallium/drivers/freedreno/freedreno_fence.c
+@@ -6,7 +6,11 @@
+  *    Rob Clark <robclark@freedesktop.org>
+  */
+ 
++#include "util/log.h"
+ #include "util/os_file.h"
++#include "util/os_time.h"
++#include "util/u_debug.h"
++#include <inttypes.h>
+ #include "util/u_inlines.h"
+ 
+ #include "freedreno_batch.h"
+@@ -52,12 +56,38 @@ fence_flush(struct pipe_context *pctx, struct pipe_fence_handle *fence,
+       if (!timeout)
+          return false;
+ 
+-      if (timeout == OS_TIMEOUT_INFINITE) {
+-         util_queue_fence_wait(&fence->ready);
+-      } else {
+-         int64_t abs_timeout = os_time_get_absolute_timeout(timeout);
+-         if (!util_queue_fence_wait_timeout(&fence->ready, abs_timeout)) {
++      /* Wait in one second slices so that a fence that is never flushed (for
++       * example a deferred fence of another context, which only that
++       * context can flush) is visible with FD_KGSL_WAIT_DEBUG=1.
++       */
++      static int debug = -1;
++      if (debug < 0)
++         debug = debug_get_bool_option("FD_KGSL_WAIT_DEBUG", false);
++
++      const int64_t start = os_time_get_nano();
++      const int64_t deadline = os_time_get_absolute_timeout(timeout);
++      int64_t next_report = start + 5000000000ll;
++
++      while (true) {
++         int64_t slice = os_time_get_nano() + 1000000000ll;
++         if (deadline != OS_TIMEOUT_INFINITE && deadline < slice)
++            slice = deadline;
++
++         if (util_queue_fence_wait_timeout(&fence->ready, slice))
++            break;
++
++         int64_t now = os_time_get_nano();
++         if (deadline != OS_TIMEOUT_INFINITE && now >= deadline)
+             return false;
++
++         if (debug && now >= next_report) {
++            struct threaded_context *wtc = pctx ? threaded_context(pctx) : NULL;
++            mesa_loge("freedreno: fence %p not flushed after %" PRId64 " ms "
++                      "(fence tc %p, waiting tc %p%s)",
++                      (void *)fence, (now - start) / 1000000,
++                      fence->tc_token ? (void *)fence->tc_token->tc : NULL, (void *)wtc,
++                      fence->tc_token && fence->tc_token->tc != wtc ? ", DIFFERENT CONTEXT" : "");
++            next_report += 5000000000ll;
+          }
+       }
+ 
+diff --git a/src/mesa/main/syncobj.c b/src/mesa/main/syncobj.c
+index b7a8df8930d6..f41dee755b2b 100644
+--- a/src/mesa/main/syncobj.c
++++ b/src/mesa/main/syncobj.c
+@@ -293,8 +293,13 @@ _mesa_fence_sync(struct gl_context *ctx, GLenum condition, GLbitfield flags)
+       assert(condition == GL_SYNC_GPU_COMMANDS_COMPLETE && flags == 0);
+       assert(syncObj->fence == NULL);
+ 
+-      /* Deferred flush are only allowed when there's a single context. See issue 1430 */
+-      ctx->pipe->flush(ctx->pipe, &syncObj->fence, ctx->Shared->RefCount == 1 ? PIPE_FLUSH_DEFERRED : 0);
++      /* Deferred flushes are only safe when no other context can wait for the
++       * fence (see issue 1430), and "Shared->RefCount == 1" only tells that
++       * for the moment of the call: a context created later that shares with
++       * this one (wglShareLists, as Wine's wined3d does) would wait forever
++       * for a fence that only this context can flush. Never defer.
++       */
++      ctx->pipe->flush(ctx->pipe, &syncObj->fence, 0);
+ 
+       simple_mtx_lock(&ctx->Shared->Mutex);
+       _mesa_set_add(ctx->Shared->SyncObjects, syncObj);

@@ -1,35 +1,48 @@
 # 08 — Keyring (gnome-keyring / Secret Service)
 
-> **Status: partly open.** The known facts about the keyring's behavior are recorded. **Still to document: the
-> installation and unlocking of the keyring in the chroot** (packages, how `gnome-keyring-daemon` starts in the
-> session, whether there is a password) — it was not in the records available.
+The keyring is where Chrome keeps the keys to its saved passwords, where Claude Desktop keeps its sign-in, and where the Office
+sign-in bridge keeps the Microsoft account ([11](11-office-internals.md)). All of them talk to it through D-Bus
+(`org.freedesktop.secrets`), so **every program must run inside the same desktop session**.
 
-## What the apps menu does about it
+## How it is set up on the author's tablet (checked on 2026-12-23)
 
-When you install `chrome` or `claude` with `ubuntu-chroot.sh apps` ([04](04-desktop-xfce-termux-x11.md)), it installs `gnome-keyring` and
-`libsecret-1-0` **if they are missing** (nothing is changed on a system that already has them). **Not done / not verified:** that
-`gnome-keyring-daemon` is started and unlocked in the XFCE session, and how the first password prompt behaves — that is the part
-still to document.
+| Item | Value |
+|---|---|
+| Packages | `gnome-keyring` 50.0, `libsecret-1-0`, `libsecret-tools` 0.21.7, `gcr`, `gcr4` (the prompt windows), `libpam-gnome-keyring`, `dbus-x11` |
+| Who starts it | nobody by hand: the first program that asks for a secret makes D-Bus start `/usr/bin/gnome-keyring-daemon --start --foreground --components=secrets` |
+| D-Bus session | `start-desktop` ends with `dbus-launch --exit-with-session startxfce4`; `DBUS_SESSION_BUS_ADDRESS` points to `/tmp/dbus-…` |
+| Vault | `~/.local/share/keyrings/Default_keyring.keyring`, **without a password** (a text file that begins with `[keyring]`), named as the default in `~/.local/share/keyrings/default` |
 
-## What is known
+`ubuntu-chroot.sh apps` (Chrome, Claude) and `ubuntu-chroot.sh office` install the packages. The PAM files installed by
+`libpam-gnome-keyring` do not matter here: the desktop is started without a login screen, so nothing unlocks a vault for you.
 
-- The keyring is used by applications through the Secret Service (libsecret): Chrome (passwords/keys) and, in part 2,
-  the Bottles *identity bridge* for the Microsoft account used by Office.
-- **Chrome must be opened with the exact command** in [07](07-chrome-and-claude.md); opening it any other way
-  (default browser, `xdg-open`) uses a different session environment and **breaks the keys** Chrome stored.
-- The session environment (`DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`) comes from `start-desktop`'s
-  `dbus-launch --exit-with-session startxfce4`. Programs launched outside that session do not see the same keyring.
-- **gnome-keyring vault without a password** (a plain-text `.keyring` file): it **cannot re-read values that contain a
-  backslash `\`** — the value comes back empty (0 bytes) when the file is re-read. Reproduced off the tablet with
-  gnome-keyring 46.1: a text vault loses it, a password-protected vault does not. Anything that stores JSON with
-  `\uXXXX` escapes (accented characters) is affected; writing JSON with `ensure_ascii=False` avoids the backslash.
-  (This showed up in part 2: the Microsoft account disappearing from the vault.)
-- Benign message in the desktop start logs: `No GPG agent found` / `No SSH authentication agent found`.
+## With or without a password?
 
-## Open
+The first time a program stores something, a window asks for the password of the new vault.
 
-- [ ] Installed packages (`gnome-keyring`, `libsecret-tools`, `dbus-x11`, …) and how the daemon is started/unlocked in the XFCE session.
-- [ ] Vault with or without a password; where the file lives (`~/.local/share/keyrings/`) and how to back it up.
-- [ ] Test that Chrome and Claude store/retrieve credentials after restarting the desktop.
+- **Leave it blank** (what the author uses): never asks again. The secrets are readable by anyone who can read your files; on this
+  setup that already means anyone with root on the tablet.
+- **Set a password**: the vault is encrypted and asks once per desktop session. Office works too, but its launcher waits for you to type it.
 
-*To fill in a later session. The Office part (identity bridge, vault fix) goes in [09](09-soda-office.md).*
+Back it up by copying `~/.local/share/keyrings/` **with the desktop closed**. Never publish it: it holds sign-in tokens.
+
+## Rules that save you trouble
+
+- **Open Chrome only with the command in [07](07-chrome-and-claude.md).** Another route (default browser, `xdg-open`) runs it in a
+  different environment and it loses the keys to what it had stored.
+- **A vault without a password cannot read back values that contain a backslash.** The entry is written, but comes back empty (0 bytes) as
+  soon as the file is read again. Reproduced off the tablet with gnome-keyring 46.1: the text vault loses it, an encrypted vault
+  does not. JSON with `\uXXXX` escapes (an accented name is enough) is the usual victim; writing it with `ensure_ascii=False` avoids the
+  problem. This is what made the Microsoft account disappear from Office at random; the bridge in this repository already
+  writes without backslashes and checks what it wrote.
+- Do not kill `gnome-keyring-daemon` while programs are open.
+- Harmless in the start logs: `No GPG agent found`, `No SSH authentication agent found`.
+
+## Check it
+
+```sh
+# inside the desktop's terminal
+secret-tool store --label=test app test <<< hello && secret-tool lookup app test && secret-tool clear app test
+```
+
+`hello` must come back. `Cannot autolaunch D-Bus without X11` or no answer means that the terminal is not inside the desktop session.

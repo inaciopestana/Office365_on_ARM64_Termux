@@ -24,7 +24,7 @@ Notes:
   `selinux=` comes out empty without root: `getenforce` only answers with root; the `check` command of
   `ubuntu-chroot.sh` (with root) shows SELinux.
 - **One UI 8.5** = `ro.build.version.oneui=80500`. **Binary 6** = the `6` in `X710XXS6EZF1`.
-- The CPU has `paca pacg` but **not** `fpac` (relevant to Wine/ARM64EC, part 2).
+- The CPU has `paca pacg` but **not** `fpac` (relevant to Wine/ARM64EC, see [09](09-soda.md)).
 - A third-party list ([awesome-temporary-root](https://github.com/fynks/awesome-temporary-root/blob/main/docs/devices/samsung.md))
   shows the same firmware `X710XXS6EZF1` with kernel `5.15.189` and the *Root My Galaxy* loader, marked *Tested*.
   The full kernel string above is the one measured on the author's device.

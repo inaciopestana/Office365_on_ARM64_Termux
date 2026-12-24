@@ -1,0 +1,67 @@
+# 09 — The modified Soda (Wine 11 + FEX for ARM64)
+
+**Soda** is the Wine build made by the [Bottles](https://usebottles.com) developers. On ARM64 it joins Wine (native ARM64 and ARM64EC code)
+with [FEX-Emu](https://github.com/FEX-Emu/FEX), which runs the x86/x64 parts of Windows programs. Office 2108 is x64 with some ARM64EC
+libraries, so both halves are used all the time.
+
+The official Soda 38/39 for ARM64 did not run Office on this tablet: first no window opened, then came crashes, freezes and OneDrive
+errors. The author's fork, [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64) (branch
+`link-records-39-geometries`), adds the fixes. **Nothing in Office was modified**: every fix is in Wine or in the sign-in bridge.
+
+## Get it
+
+You normally do not need to: the Office installer ([10](10-install-office.md)) downloads and checks it. By hand:
+
+1. Download **`soda-office365-arm64.zip`** from the [releases of the fork](https://github.com/inaciopestana/soda_arm64/releases).
+2. `unzip soda-office365-arm64.zip && bash soda-office365-arm64/install.sh` (no arguments). It goes to `~/.local/share/bottles/runners/` if that
+   folder exists, otherwise to `~/.local/share/office365/runners/`, and never touches another runner.
+
+The zip has everything in one place: the complete runner, the second `windows.ui.dll` explained below, all the source patches, and
+the checksums. The `-symbols` file of the release is only for debugging.
+
+## What was fixed for Office
+
+The patches are in the fork's `wine-tkg-userpatches/` folder and are applied in alphabetical order on Valve's Wine `0509a0b6`. The last eight are
+also copied in [`office/patches/`](../office/patches/README.md).
+
+| Where | Defect in Wine | What you saw in Office |
+|---|---|---|
+| `ntdll` (unwinder) | ARM64 `.pdata` *link records* (Flag = 3) read as packed data: endless loop | no window ever opened |
+| `ntdll` (unwinder) | pointer signatures (PAC) authenticated with the wrong key | freeze right after opening |
+| `windows.ui`, `d2d1` | missing Composition and Direct2D features (shapes, clips, shadows, `Size` expressions) | blank or stale areas, crash when a shadow was created |
+| `winex11` | composition layers raised above dialogs | "Save As" open but hidden behind Word; flicker |
+| `wined3d` | wait of ~292 years for a GPU fence | freeze ([05](05-gpu-mesa-kgsl.md)) |
+| `netprofm` | "online" required a default gateway in the main routing table, which Android does not have | OneDrive, recent files and AutoSave disabled |
+| `webservices` | an optional string present but empty came back as NULL | "OneDrive – Personal" missing in Save As |
+| `webservices` | `WsReadChars` did not stop at the end of the element | "Can't access this folder right now" |
+| `oledb32` | conversion from a value passed by reference | crash when opening a OneDrive file |
+| `ole32` | a read-only storage was flushed | crash when opening a OneDrive file |
+| `shell32`, `comdlg32` | the file dialog only knew Wine's own folders | *Browse* and *Save As* showed lines without names in OneDrive |
+| `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (Office 2105) |
+| `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
+
+## Two copies of `windows.ui.dll`
+
+`windows.ui.dll` draws the layers of the Office window. The runner carries two versions:
+
+- its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for Office **2105**;
+- `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`: **the one Office 2108 was used and validated with** (scrolling, menu
+  animations and speed all good).
+
+The installer registers the second one, only inside the Office prefix. To try the new one: `office365 composicao nova`; to go back:
+`office365 composicao 2108`. Whether the new one is better or worse with 2108 has not been measured.
+
+## Build it yourself
+
+GitHub Actions, in a fork of the fork (free on public repositories; about 30 to 50 minutes):
+
+```sh
+gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=aarch64            # complete runner
+gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=office-bundle \
+  -f bundle_run_id=<run of the first command> -f bundle_tag=soda-office365-rN                      # single zip, tests and release
+```
+
+`office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
+file dialog in a local folder and in a simulated cloud folder, and the loading of the second `windows.ui`. The same checks fail on the
+earlier runner, so they do detect the defects. It fetches `windows.ui.2108.dll` from the build that produced it; when GitHub deletes that
+artifact (March 2027), take the file from this release instead.

@@ -3,6 +3,7 @@
 #   ~/ubuntu-chroot.sh              (o gerenciador do chroot; roda depois via su)
 #   $PREFIX/bin/start               (comando 'start')
 #   $PREFIX/bin/chroot-audio        (PulseAudio do Termux, chamado pelo start)
+# e copia office/ para ~/tab-chroot-files (usado por 'ubuntu-chroot.sh office').
 # Faz copia dos antigos (.bak), tira CR e confere a sintaxe antes de instalar.
 # ANTES de tudo roda instalar-x11.sh: concede ao Termux as permissoes de instalar APKs e de
 # acessar todos os arquivos, pergunta qual Termux:X11 usar (oficial ou no_pinch) e o instala.
@@ -64,6 +65,11 @@ bash -n "$FILES/chroot/tab-apps" 2>/dev/null || { echo "ERRO: erro de sintaxe em
 cp "$REPO"/config/xfce/*.xml "$REPO"/config/xfce/*.rc "$FILES/xfce/"
 cp "$REPO"/config/xfce/autostart/* "$FILES/xfce/autostart/"
 
+# Office 365: a pasta inteira (instalador, ponte de login, lancador e dados)
+[ -f "$REPO/office/office365.py" ] || { echo "ERRO: falta $REPO/office (clone o repositorio inteiro)"; exit 1; }
+[ ! -d "$FILES/office" ] || rm -rf "${FILES:?}/office"
+cp -r "$REPO/office" "$FILES/office" || exit 1
+
 echo "OK:"
 ls -l "$H/ubuntu-chroot.sh" "$P/start" "$P/chroot-audio"
 echo
@@ -71,3 +77,4 @@ echo "Proximos passos:"
 echo "  (apps, teclado e config do XFCE foram copiados para ~/tab-chroot-files)"
 echo "  sh ~/ubuntu-chroot.sh fetch                     (sem root: baixa rootfs e Mesa)"
 echo "  su -c \"sh \$HOME/ubuntu-chroot.sh check\"         (com root temporario ativo)"
+echo "Ou tudo de uma vez, ate o Office: sh scripts/termux/instalar-tudo.sh"

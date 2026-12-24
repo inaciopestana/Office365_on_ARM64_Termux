@@ -1,0 +1,260 @@
+--- bottles/backend/identity.py (Bottles c8bd8050)
++++ bottles/backend/identity.py (office365)
+@@ -13,6 +13,9 @@
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with this program.  If not, see <http://www.gnu.org/licenses/>.
++#
++# Modified in December 2026 for Office365_on_ARM64_Termux (Office 2108 with a personal account).
++# The changes are marked "office365" or sit in the marked blocks near the end; see ../../README.md.
+ 
+ import argparse
+ import base64
+@@ -349,6 +352,21 @@
+         or any(ord(character) < 32 or ord(character) == 127 for character in value)
+     ):
+         raise ProtocolError(f"invalid {name}")
++
++
++# office365: one line per failed request in the log, without tokens
++def _diag_log(kind, request, exc, fields):
++    try:
++        import sys as _s
++        f = fields or {}
++        def _g(k):
++            v = f.get(k, b"")
++            return v.decode("utf-8", "replace") if isinstance(v, (bytes, bytearray)) else str(v)
++        print("[identity] erro %s op=%s cliente=%s chamador=%s escopos=%s msg=%s" % (
++            kind, getattr(request, "opcode", None), _g(FIELD_CLIENT_ID)[:40], _g(FIELD_CALLER_ID)[:40],
++            _g(FIELD_SCOPES)[:300], str(exc)[:300]), file=_s.stderr, flush=True)
++    except Exception:
++        pass
+ 
+ 
+ class SecretTokenStore:
+@@ -526,7 +544,7 @@
+             try:
+                 value = json.loads(raw_value)
+             except (json.JSONDecodeError, TypeError) as exc:
+-                raise AuthenticationStorageError("invalid credential store entry") from exc
++                continue  # office365: an unreadable entry must not hide the other accounts
+             if (
+                 not isinstance(value, dict)
+                 or value.get("account_id") != account_id
+@@ -892,6 +910,9 @@
+         login_hint: str = "",
+     ) -> AuthorizationResult:
+         scopes = self._normalize_scopes(scopes)
++        # office365: legacy tickets only exist on the personal-account endpoint
++        if any(item.startswith("service::") for item in scopes.split()):
++            authority = "consumers"
+         self._validate_request(client_id, authority, scopes, login_hint)
+         client_id = _normalize_client_id(client_id)
+         stored = self.store.load(client_id, account_id)
+@@ -1147,6 +1168,7 @@
+                 )
+             raise ProtocolError("unsupported operation")
+         except ProtocolError as exc:
++            _diag_log("ProtocolError", request, exc, locals().get("fields"))
+             return Message(
+                 request.opcode | RESPONSE_BIT,
+                 request.request_id,
+@@ -1154,6 +1176,7 @@
+                 {FIELD_ERROR: _field(str(exc))},
+             )
+         except AuthenticationCanceled as exc:
++            _diag_log("AuthenticationCanceled", request, exc, locals().get("fields"))
+             return Message(
+                 request.opcode | RESPONSE_BIT,
+                 request.request_id,
+@@ -1161,6 +1184,7 @@
+                 {FIELD_ERROR: _field(str(exc))},
+             )
+         except AuthenticationError as exc:
++            _diag_log("AuthenticationError", request, exc, locals().get("fields"))
+             return Message(
+                 request.opcode | RESPONSE_BIT,
+                 request.request_id,
+@@ -1219,7 +1243,7 @@
+             )
+             listener.bind(socket_address)
+             bound = True
+-            listener.listen(4)
++            listener.listen(128)  # fila curta recusava pedidos do Word (triangulo na conta)
+             listener.settimeout(1)
+             while True:
+                 if time.monotonic() - self.last_activity >= idle_timeout:
+@@ -1255,6 +1279,173 @@
+                 except FileNotFoundError:
+                     pass
+ 
++
++# --- msa-ticket inicio ---
++# So age com IDENTITY_MSA_TICKET=1 no ambiente da bridge.
++if os.environ.get("IDENTITY_MSA_TICKET") == "1":
++    from dataclasses import replace as _msa_replace
++
++    _MSA_CLIENT = "00000000480728C5"
++    _MSA_LICENSE = "service::officeapps.live.com::MBI_SSL_SHORT"
++    _msa_get_token = MicrosoftIdentityProvider.get_token
++    _msa_authorize = MicrosoftIdentityProvider.authorize
++    _msa_dispatch = IdentityBridgeServer.dispatch
++
++    def _msa_log(text):
++        print("[msa] " + text, file=sys.stderr, flush=True)
++
++    def _msa_is_ticket(scopes):
++        return any(item.startswith("service::") for item in scopes.split())
++
++    def _msa_prefix(result, scopes):
++        token = result.access_token
++        if (_msa_is_ticket(scopes) and result.tenant_id == PERSONAL_TENANT
++                and not token.startswith(("t=", "d=", "ey"))):
++            result = _msa_replace(result, access_token="t=" + token)
++        _msa_log("ok %s formato=%s tamanho=%d" % (
++            scopes.split()[-1], result.access_token[:4], len(token)))
++        return result
++
++    def _msa_get(self, client_id, authority, scopes, account_id, login_hint=""):
++        if _msa_is_ticket(scopes):
++            authority = "consumers"
++        return _msa_prefix(_msa_get_token(
++            self, client_id, authority, scopes, account_id, login_hint), scopes)
++
++    def _msa_auth(self, client_id, authority, scopes, login_hint, force_authentication=False):
++        if client_id.upper() == _MSA_CLIENT:
++            authority = "consumers"
++            login_hint = ""  # o servidor recusa username e login_hint juntos
++        return _msa_prefix(_msa_authorize(
++            self, client_id, authority, scopes, login_hint, force_authentication), scopes)
++
++    def _msa_dispatch_request(self, request):
++        fields = request.fields
++        if (request.opcode == OP_AUTHORIZE and FIELD_CALLER_ID in fields
++                and b"licensing.m365.svc.cloud.microsoft" in fields.get(FIELD_SCOPES, b"")):
++            try:
++                result = self.provider.get_token(_MSA_CLIENT, "consumers", _MSA_LICENSE, "")
++                puid = result.account_id.replace("-", "").upper()[-16:]
++                _msa_log("licenca (OnlineId): entregue ticket da conta pessoal")
++                return Message(request.opcode | RESPONSE_BIT, request.request_id, STATUS_OK,
++                               result_fields(_msa_replace(result, account_id=puid)))
++            except AuthenticationError as exc:
++                _msa_log("licenca (OnlineId): %s" % str(exc)[:160])
++        return _msa_dispatch(self, request)
++
++    MicrosoftIdentityProvider.get_token = _msa_get
++    MicrosoftIdentityProvider.authorize = _msa_auth
++    IdentityBridgeServer.dispatch = _msa_dispatch_request
++# --- msa-ticket fim ---
++
++# --- cofre-reserva inicio ---
++# Guarda uma segunda copia da conta, no mesmo cofre, e so a atualiza depois de conferir a principal.
++_rv_store, _rv_load = SecretTokenStore.store, SecretTokenStore.load
++_rv_accounts, _rv_clear = SecretTokenStore.accounts, SecretTokenStore.clear
++
++
++def _rv_copia(self):
++    return SecretTokenStore(self.context + ":reserva")
++
++
++def _rv_ler(self, client_id, account_id):
++    try:
++        return _rv_load(self, client_id, account_id)
++    except AuthenticationStorageError:
++        raise
++    except AuthenticationError:
++        return None
++
++
++def _rv_store_novo(self, client_id, result):
++    for _ in range(4):
++        _rv_store(self, client_id, result)
++        value = _rv_ler(self, client_id, result.account_id)
++        if value and value.get("refresh_token") == result.refresh_token:
++            _rv_store(_rv_copia(self), client_id, result)
++            return
++    print("[reserva] o cofre nao confirmou a gravacao; copia anterior mantida", file=sys.stderr, flush=True)
++
++
++def _rv_load_novo(self, client_id, account_id):
++    value = _rv_ler(self, client_id, account_id)
++    if not value:
++        value = _rv_ler(_rv_copia(self), client_id, account_id)
++        if value:
++            print("[reserva] conta recuperada da copia", file=sys.stderr, flush=True)
++    return value
++
++
++def _rv_accounts_novo(self, client_id, authority):
++    found = dict(_rv_accounts(_rv_copia(self), client_id, authority))
++    try:
++        found.update(_rv_accounts(self, client_id, authority))
++    except AuthenticationError:
++        if not found:
++            raise
++    return sorted(found.items())
++
++
++def _rv_clear_novo(self, client_id, account_id):
++    _rv_clear(_rv_copia(self), client_id, account_id)
++    return _rv_clear(self, client_id, account_id)
++
++
++SecretTokenStore.store, SecretTokenStore.load = _rv_store_novo, _rv_load_novo
++SecretTokenStore.accounts, SecretTokenStore.clear = _rv_accounts_novo, _rv_clear_novo
++# --- cofre-reserva fim ---
++
++# --- chrome-certo inicio ---
++def _chrome_certo(uri):
++    """O navegador so abre pelo comando do atalho do desktop; o navegador padrao quebra o chaveiro."""
++    try:
++        return subprocess.run([os.path.expanduser("~/.local/bin/chrome-certo"), uri], timeout=20).returncode == 0
++    except (OSError, subprocess.SubprocessError):
++        return False
++
++
++def _chrome_open_uri(uri):
++    if not _chrome_certo(uri):
++        raise AuthenticationError("unable to open the system browser")
++
++
++MicrosoftIdentityProvider._open_uri = staticmethod(_chrome_open_uri)
++# --- chrome-certo fim ---
++
++# --- cofre-sem-barra inicio ---
++# O cofre sem senha do gnome-keyring grava em texto e nao consegue reler valores com barra invertida:
++# a entrada volta vazia assim que o arquivo e relido. Aqui o valor e gravado sem nenhuma barra e conferido.
++_sb_gravar = SecretTokenStore._write
++
++
++def _sb_sem_barra(value):
++    if "\\" not in value:
++        return value
++    try:
++        data = json.loads(value)
++    except ValueError:
++        return value
++    value = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
++    if "\\" in value and isinstance(data, dict):  # aspas, barra ou quebra de linha dentro de um nome
++        data = {k: re.sub(r'[\\"\x00-\x1f]', " ", v) if isinstance(v, str) else v for k, v in data.items()}
++        value = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
++    return value
++
++
++def _sb_write(self, attributes, label, value):
++    value = _sb_sem_barra(value)
++    ok = False
++    for tentativa in range(6):
++        ok = _sb_gravar(self, attributes, label, value)
++        if (self._read(attributes) or "") == value:
++            return ok
++        time.sleep(0.15)
++    print("[cofre] gravacao nao confirmada depois de 6 tentativas", file=sys.stderr, flush=True)
++    return ok
++
++
++SecretTokenStore._write = _sb_write
++# --- cofre-sem-barra fim ---
+ 
+ _bridges = {}
+ _bridges_lock = threading.Lock()

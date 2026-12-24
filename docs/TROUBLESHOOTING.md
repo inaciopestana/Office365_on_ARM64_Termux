@@ -18,3 +18,25 @@
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | Lost everything after a reboot | Root and the mounts disappear; the rootfs stays in `/data/local/ubuntu`. Redo root and run `start` |
 | I want to start over | `su -c "sh ~/ubuntu-chroot.sh purge"` (refuses if mounts exist; type SIM) and redo `install` |
+
+## Office
+
+Start with `office365 ver`. Logs: `~/.cache/office365` (`instalacao.log`, `menu-*.log`, `ponte.log`). Do not publish them without looking: file
+names can appear.
+
+| Symptom | Cause / what to do |
+|---|---|
+| `faltam pacotes` ("packages missing") | in Termux: `su -c "sh ~/ubuntu-chroot.sh office"` |
+| Office installer stops | run `office365 instalar` again. `30117-47` = `offreg.dll`, `30088-45` = `msxml6` (see `instalacao.log`) |
+| `nao consegui baixar o instalador` | download the Office Deployment Tool in Chrome and run `office365 instalar --odt ~/Downloads/officedeploymenttool_….exe` |
+| Warning triangle on the account | close the apps, `office365 conta`, open Word again |
+| Sign-in finishes in Chrome but nothing happens | Chrome must be allowed to open the `xdg-open` link; check `xdg-mime query default x-scheme-handler/ms-appx-web` → `office365-retorno-login.desktop` |
+| "This account does not have Office" | the account has no Microsoft 365 subscription, or the app was not opened through the launcher |
+| "OneDrive – Personal" missing, or folders inaccessible | an unmodified Soda is in use: `office365 ver` must show the runner of [09](09-soda.md) |
+| Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 parar` |
+| Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/queda-*.log` |
+| Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| Square instead of a symbol | `office365 ajustar`; for other fonts, `office365 fontes windows` |
+| Text too small or too big | `office365 ajustar --dpi 120` (96, 120, 144, 168 or 192) |
+| Very slow name lookups, OneDrive takes 10 s | the app was opened without the launcher (`RES_OPTIONS`) |
+

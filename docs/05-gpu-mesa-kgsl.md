@@ -1,10 +1,79 @@
-# 05 — GPU: Mesa Turnip/KGSL in the chroot
+# 05 — GPU: why a modified Mesa (Turnip/KGSL, FD740), and how it is installed
 
-The Adreno 740 is accessed through **`/dev/kgsl-3d0`** (the Android driver), not DRM. Ubuntu does not ship a Mesa with
-the KGSL backend; we use the one from [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container)
-(original source of the KGSL patch: Lucas Fryzek/xMeM, maintained by lfdevs).
+## Short version
+
+- Ubuntu's own Mesa **cannot see this GPU**. On Android the Adreno 740 is only reachable through **`/dev/kgsl-3d0`** (Qualcomm's
+  KGSL driver); there is no `/dev/dri`, which is what a normal Linux Mesa looks for. Without a KGSL-capable Mesa everything
+  falls back to `llvmpipe`, drawing on the CPU.
+- KGSL support comes from [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container)
+  (original KGSL work by Lucas Fryzek and xMeM). That build gives OpenGL as `FD740` (freedreno) and Vulkan as `Turnip Adreno 740`.
+- For Office this repository uses **that same source plus two small fixes**, because Word could freeze with a black window while
+  the GPU sat idle. The exact build is in [`mesa/`](../mesa/README.md) and the two patches in [`mesa/patches/`](../mesa/patches/).
+
+## Why Office is what exposes the problem
+
+Word, Excel and PowerPoint draw every frame with Direct3D 11 and Direct2D. Inside Wine that work goes through these layers:
+
+```text
+Word (x64 / ARM64EC)
+  └─ windows.ui, Direct2D, Direct3D 11     Wine/Soda
+       └─ wined3d                          translates Direct3D to OpenGL, on its own thread
+            └─ freedreno (FD740)           Mesa's OpenGL driver
+                 └─ KGSL (/dev/kgsl-3d0)   Android kernel driver
+                      └─ Adreno 740
+```
+
+`wined3d` marks the end of each batch of drawing with an OpenGL *fence* and another thread, in another OpenGL context, waits for
+it before reusing the memory. Office composes the page, the ribbon and each menu as separate layers, so these waits happen
+for every layer of every frame. A driver that mishandles one of them once is enough to stop the whole window. A game or `glmark2`
+normally uses a single context and never shows it.
+
+What was measured during a freeze on the tablet:
+
+| Observation | Meaning |
+|---|---|
+| Wine's drawing thread at ~99% of one CPU core, 73% of it in the kernel | something was spinning, not computing |
+| GPU at **0%** (`/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage`) | the GPU had nothing to do: the work never reached it |
+| `fence not signaled after 10 seconds` in the log | the wait was for a fence that nobody had sent |
+
+## What the two patches change
+
+**1. [`0001-freedreno-kgsl-timestamp-wait-units.patch`](../mesa/patches/0001-freedreno-kgsl-timestamp-wait-units.patch) — a wait 1,000,000 times too long.**
+freedreno passes timeouts in **nanoseconds**; the KGSL request (`IOCTL_KGSL_DEVICE_WAITTIMESTAMP_CTXTID`) expects **milliseconds**. The
+value went through unconverted, so "wait at most 50 ms" became about 14 hours. The patch converts it, waits in slices of one second and
+returns `-ETIMEDOUT` as the other freedreno back end does.
+
+**2. [`0002-mesa-never-defer-glFenceSync-flush.patch`](../mesa/patches/0002-mesa-never-defer-glFenceSync-flush.patch) — a fence that only one thread could send.**
+When a program has a single OpenGL context, Mesa creates the fence *deferred*: it is only sent to the GPU later. That is safe only while
+nobody else can wait for it. `wined3d` creates more contexts that share with the first one **afterwards**, and one of them could wait
+forever for a fence that only the first context can send. The patch always sends the fence immediately.
+
+With `FD_KGSL_WAIT_DEBUG=1` this build also prints a line when a wait takes more than 5 seconds.
+
+Source: branch [`fix/kgsl-wait-timeout`](https://github.com/inaciopestana/mesa-for-android-container/tree/fix/kgsl-wait-timeout) of the
+author's fork, commit `8a631f8c9`, on top of lfdevs' `c49a0725` (2026-12-13). The file in `mesa/` is the artifact of that
+branch's build of 2026-12-21, byte for byte (same SHA-256).
+
+## What it does and does not solve — honestly
+
+- The two defects are real and visible in the source, but **they were not the only cause of freezes**. Two others were in Wine: a lock
+  order problem when several layers were drawn in parallel (fixed in the modified Soda) and dialogs hidden behind the window.
+- A black window with the GPU at 0% was seen again on 2026-12-22, the day after this Mesa was built, with Office 2105 and layers
+  drawn in parallel. That case is **not explained**.
+- For that reason the Office launcher also sets two variables, and Office 2108 has been stable with them:
+
+| Variable | Effect | Cost |
+|---|---|---|
+| `GALLIUM_THREAD=0` | Mesa does not hand its work to a separate driver thread | somewhat slower drawing |
+| `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time (only matters with the new `windows.ui`, see [11](11-office-internals.md)) | somewhat slower drawing |
+
+- Using lfdevs' newest release instead (`MESA=novo`) should work for the desktop, Chrome and games. With Office it brings the two
+  defects back unless they have been fixed there in the meantime; this was not checked.
+- `MESA_LOADER_DRIVER_OVERRIDE=zink` (OpenGL over Vulkan) also starts, but Word closed with it.
 
 ## How the script installs it
+
+`scripts/termux/instalar-tudo.sh` uses the build in `mesa/`. Running `ubuntu-chroot.sh fetch` by hand, without `MESA_TARBALL`, downloads the newest lfdevs release instead:
 
 1. `fetch` queries `releases?per_page=30` of the repository above and takes the **first** release that has the file
    `mesa-for-android-container_*_ubuntu_resolute_arm64.tar.gz`. **The version is not pinned:** it is the newest release
@@ -41,11 +110,6 @@ VK_LOADER_DRIVERS_DISABLE=*lvp*      # hides llvmpipe (CPU) from Vulkan so Wine/
 Harmless messages seen with this setup: `MESA-LOADER: failed to retrieve device information` (no DRM node) and
 `Call to 'vkEnumeratePhysicalDevices' in ICD …libvulkan_powervr_mesa.so failed` (an ICD for hardware that is not here).
 The Vulkan ICD list contains the stock Mesa ICDs plus `freedreno_icd.aarch64.json` (the KGSL-capable Turnip).
-
-The author says this Mesa build is the one that copes with a loop seen with Office/Wine — **the reason and any differences
-from the upstream lfdevs release are documented in the Office/Wine part** (separate session). For Office the Mesa
-version matters: a *fence*-related Word freeze was investigated with Mesa 27.0.0-devel (part 2). If the freeze
-returns, one workaround is `GALLIUM_THREAD=0`.
 
 To use exactly this build instead of "the newest release", see [`mesa/README.md`](../mesa/README.md)
 (`MESA_TARBALL=… sh ~/ubuntu-chroot.sh fetch`).

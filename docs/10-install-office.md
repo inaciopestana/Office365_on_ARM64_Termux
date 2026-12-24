@@ -1,0 +1,98 @@
+# 10 — Install Word, Excel and PowerPoint (Microsoft 365, version 2108)
+
+## Before you start
+
+- The desktop from the previous guides works: Ubuntu 26.04 in the chroot, XFCE, GPU, Chrome ([03](03-chroot-ubuntu-2604.md)–[08](08-keyring.md)).
+- **A Microsoft 365 subscription of your own, on a personal account** (outlook.com, hotmail.com…). Nothing here activates Office without
+  one. Work or school accounts were not tested.
+- About **14 GB free** in `/data`; the download is about 3 GB.
+- **Bottles does not need to be installed.** The parts of it that are used here come in this repository ([credits](#credits)).
+
+## Install
+
+### 1. In Termux: dependencies
+
+```sh
+cd Office365_on_ARM64_Termux && git pull
+SKIP_X11=1 sh scripts/termux/instalar.sh
+su -c "sh $HOME/ubuntu-chroot.sh office"                             # Office in Brazilian Portuguese (default)
+su -c "OFFICE_IDIOMA=en-US sh $HOME/ubuntu-chroot.sh office"         # or in another language
+```
+
+### 2. In the desktop: Office
+
+```sh
+start
+```
+
+A terminal titled *Office 365* opens by itself and runs `office365 instalar`. The Office stage took about 10 minutes on the author's tablet; a slower
+connection takes longer. It does this:
+
+| Stage | What happens |
+|---|---|
+| Soda | downloads the modified runner (~230 MB, SHA-256 checked) |
+| Office Deployment Tool | downloads Microsoft's installer from microsoft.com |
+| Windows prefix | creates `~/.wine-office365` |
+| Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
+| Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
+| Menu and files | *Office 365* menu; `.docx`, `.xlsx`, `.pptx` and the older formats open with a double click |
+| Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
+
+If something fails or you close the terminal, run `office365 instalar` again: finished stages are skipped.
+
+### 3. First time in Word
+
+Open **Applications menu → Office 365 → Word**, click **Sign in** and use the **same account**. Office then loads the licence and
+OneDrive. If the account shows a triangle, close Word and open it again.
+
+## Daily use
+
+| Command | What it does |
+|---|---|
+| menu *Office 365*, or `office365 word` / `excel` / `powerpoint [files]` | opens the app |
+| `office365 ver` | what is installed, and how many crashes were recorded or avoided |
+| `office365 conta` | checks the account and signs in again if needed |
+| `office365 ajustar` | redoes the adjustments without reinstalling |
+| `office365 parar` | ends Office, Wine and the sign-in bridge |
+| `office365 fontes ver`, then `windows` or `tudo` | downloads Office's cloud fonts in one go |
+| `office365 composicao nova` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
+
+The commands and messages are in Portuguese, like the other scripts of this repository.
+
+Options of `office365 instalar`: `--idioma en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
+`--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefixo FOLDER`, `--sem-conta`, `--sem-menu`,
+`--sem-padrao`.
+
+## Good to know
+
+- **Do not update Office.** Updates are turned off on purpose: this version is the one that works here. An older Office also stops
+  receiving security fixes, so be careful with documents from strangers.
+- **Save something unimportant first** and check it on onedrive.com before trusting it with real work.
+- The first opening after a reboot is slower: the launcher reads the program's files beforehand.
+- If an app crashes while opening, the launcher records it and opens it again by itself (up to 3 times).
+- Fonts: the ones downloaded by `office365 fontes` are for use inside Office. Do not copy Windows' own font files here unless your licence allows it.
+
+## Remove it
+
+Everything lives in these places; delete them with the desktop's file manager or `rm`, after `office365 parar`:
+
+```text
+~/.wine-office365                      Office and its Windows prefix (documents saved in "Documents" may be inside!)
+~/.local/share/office365               launcher, bridge and runner
+~/.config/office365, ~/.cache/office365
+~/.local/bin/office365, ~/.local/bin/office365-retorno-login
+~/.local/share/applications/office365-*.desktop, ~/.config/menus/applications-merged/office365.menu
+```
+
+`~/.config/mimeapps.list.antes-office365` is the copy of the file associations from before the installation.
+
+## Credits
+
+- **[Bottles](https://usebottles.com)** (mirkobrombin and contributors, GPL-3.0): the Soda runner, the *identity bridge* that signs in to
+  the Microsoft account, and the recipe of Windows components that the Office installer needs. This project uses that basic structure;
+  the bridge is redistributed in [`office/ponte/`](../office/ponte/README.md) with its licence and our changes marked. If you
+  use Bottles, the same runner also works inside it.
+- [Wine](https://www.winehq.org) and [Valve's Proton/Wine](https://github.com/ValveSoftware/wine); [FEX-Emu](https://github.com/FEX-Emu/FEX).
+- [ttv20/wine4office](https://github.com/ttv20/wine4office): the idea of handing the personal-account ticket to the licence request.
+- Microsoft, Word, Excel, PowerPoint, OneDrive and Microsoft 365 are trademarks of Microsoft. This project is not affiliated with it and
+  redistributes none of its files.

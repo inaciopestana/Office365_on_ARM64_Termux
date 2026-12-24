@@ -17,6 +17,7 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 | `stop` | yes | Kills chroot processes and unmounts everything |
 | `status` | yes | Shows the mounts and SELinux |
 | `perf on\|off\|status` | yes | CPU `performance` governor (sysfs only; reverts on reboot). Opt-in |
+| `office` | yes | Installs the dependencies of Office and prepares its installation in the desktop ([10](10-install-office.md)) |
 | `purge` | yes | Deletes the rootfs (refuses if anything is mounted; asks for "SIM") |
 
 Useful variables: `BIND_SDCARD=0`, `BIND_EXTSD=0`, `SDCARD_SRC=/path` (see [06](06-storage-and-audio.md)); `X11_BIND_TERMUX=1` (rare).

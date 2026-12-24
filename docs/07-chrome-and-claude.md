@@ -1,7 +1,7 @@
 # 07 — Chrome and Claude in the chroot
 
-> **Status: partly open.** The Chrome command and its keyring rule were confirmed by the author. The **install procedures
-> below are written but were not run on the tablet**; how the author originally installed them was not recorded.
+> **Status.** Chrome 159.0.8154.112 and Claude Desktop 19.39161.4 run on the author's tablet from the same sources that the apps menu
+> uses, with the launchers shown below. The **menu itself** (`ubuntu-chroot.sh apps`) has not been run on the tablet.
 
 ## Chrome — the one command that works well
 
@@ -46,10 +46,12 @@ Chrome and Electron dumped `glXGetMscRateOML` and `XFree86-VidModeExtension` rep
 > `--lang` is Chrome's documented switch for the UI language on Linux, but **its effect on this setup was not tested**; it is the
 > only change to the command the author validated. If you prefer to keep the command byte-for-byte, edit the `Exec=` lines.
 
-### Open (Chrome)
+### Confirmed on the tablet (2026-12-23)
 
-- [ ] Confirm on the tablet: Chrome starts from the dock/menu with the generated launcher and shows the chosen language.
-- [ ] How Chrome had been installed originally (the apps menu now defines the method; the author's earlier method is not recorded).
+- `google-chrome-stable` 159.0.8154.112-1 (arm64), from Google's apt repository `https://dl.google.com/linux/chrome-stable/deb/`
+  (`Architectures: arm64`, key `/usr/share/keyrings/google-chrome.gpg`), the repository that the `.deb` registers.
+- The user's launcher `~/.local/share/applications/google-chrome.desktop` has `Exec=/usr/bin/google-chrome-stable --no-sandbox --test-type %U`.
+- Still to confirm: the effect of `--lang=`.
 
 ## Claude Desktop in the chroot
 
@@ -63,16 +65,18 @@ amd64 and arm64):
    `deb [arch=amd64,arm64 signed-by=…] https://downloads.claude.ai/claude-desktop/apt/stable stable main`;
 3. `apt-get update && apt-get install claude-desktop`, plus `gnome-keyring`/`libsecret` (the app keeps your sign-in in the keyring);
 4. copies the package's `.desktop` file to `~/.local/share/applications/` with **`--no-sandbox` added** to `Exec=` — the same reason
-   as for Chrome (no usable sandbox in the chroot). **This flag is an assumption by analogy with Chrome and is untested.** The app
+   as for Chrome (no usable sandbox in the chroot). The author's own launcher uses exactly this: `Exec=claude-desktop --no-sandbox %U`. The app
    also refuses to run as root, so use it as the normal chroot user (the desktop already does).
 
 Per Anthropic's documentation, *Cowork* needs KVM/QEMU, which the chroot does not have, and *Computer Use* is not available on Linux.
 The EGL/Xlib warnings from Chrome/Electron are filtered by `start-desktop` as described above.
 
-### Open (Claude)
+### Confirmed on the tablet (2026-12-23)
 
-- [ ] Confirm the install, the launcher, the sign-in (keyring) and the exact flags on the tablet; record the installed version.
-- [ ] Claude Code in the terminal is a different product and is not covered by this menu.
+- `claude-desktop` 19.39161.4 (arm64) from `https://downloads.claude.ai/claude-desktop/apt/stable stable main`, launched with `--no-sandbox`; the
+  sign-in is kept in the keyring ([08](08-keyring.md)).
+
+- Claude Code in the terminal is a different product and is not covered by this menu.
 
 *Sources:* Google's arm64 Linux Chrome package and apt repository (Chrome for Linux ARM64 announcement coverage: OMG! Ubuntu,
 Korben, CNX Software); Anthropic's Claude Desktop for Linux documentation and release notes (beta from 2026-06-30).

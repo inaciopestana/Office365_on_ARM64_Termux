@@ -1,0 +1,87 @@
+# 11 — How the Office part works, and why each piece exists
+
+Read this if something breaks or if you want to adapt it. The guide for using it is [10](10-install-office.md).
+
+## Opening an app
+
+```text
+menu / file  →  abrir.sh / arquivo.sh   one app at a time (lock), errors in a window
+             →  iniciar.sh              environment; if an app is already open, opens the new one beside it
+             →  vigia.py                reads the files beforehand, records, reopens after a crash while opening
+             →  lancar.sh               sign-in bridge, then Wine
+```
+
+All of them are in `~/.local/share/office365/lancador` and read `~/.config/office365/ambiente.sh`. Logs are in `~/.cache/office365`.
+
+| Variable set by `iniciar.sh` | Why |
+|---|---|
+| `IDENTITY_MSA_TICKET=1` | turns on the personal-account part of the bridge |
+| `GALLIUM_THREAD=0`, `WINE_UI_SERIAL=1` | avoid the black window ([05](05-gpu-mesa-kgsl.md)) |
+| `RES_OPTIONS=single-request-reopen timeout:1 attempts:4` | name lookups took 10 s in the Android network; now 0.4 s for 10 addresses |
+| `LC_ALL`, `LANG` | the Windows side takes its language and formats from here |
+
+## Signing in
+
+Office does not talk to Microsoft by itself for this. It asks Windows' account manager (WAM). In Soda, that part of Wine
+passes the request through a Unix socket (`SODA_IDENTITY_BRIDGE_SOCKET`) to the **identity bridge**, a small Python program written for
+Bottles, which opens the browser and keeps the account in the keyring. Without the bridge, Office 2108 cannot sign in at all.
+
+```text
+Word → WAM (Wine) → socket → bridge → Chrome → login.live.com
+                                 └→ keyring          └→ ms-appx-web://… → office365-retorno-login → bridge
+```
+
+This repository runs the bridge **without Bottles**: two of its files plus three tiny stand-ins. Changes made to it, all
+needed on the tablet ([diff](../office/ponte/identity-office365.diff)):
+
+| Change | Why |
+|---|---|
+| tickets for the old client `00000000480728C5` (`t=…`), always on the `consumers` endpoint | Office 2108 asks for the legacy kind of ticket, not the new tokens |
+| the licence request receives a personal-account ticket | otherwise the server answered with an empty list of entitlements |
+| vault without backslashes, checked after writing, and a second copy | the account vanished from a password-less vault ([08](08-keyring.md)) |
+| an unreadable entry no longer hides the others | one bad entry signed everybody out |
+| queue of 128 requests instead of 4 | Word sends many at once; the refused ones became a warning triangle |
+| the browser is opened only through `chrome-certo` | another route breaks Chrome's own keys ([07](07-chrome-and-claude.md)) |
+
+The bridge serves one prefix at a time and identifies the account by the prefix's path (SHA-256): **moving the prefix to another folder means
+signing in again.**
+
+## Adjustments inside the prefix
+
+| Adjustment | Why |
+|---|---|
+| `offreg.dll`, `msxml6.dll` from Microsoft, the `ClickToRunSvc` service | the Click-to-Run installer stops with 30117-47 or 30088-45 without them |
+| `mshtml` with Wine Gecko | Office's **Sign in** button shows a web page inside Office |
+| CLSID `{12F0008F-2113-482A-80B3-FD5E91C12313}` → `WXPNSE.DLL` | Office's extension for cloud folders. The installation leaves it unregistered under Wine, and saving to OneDrive was cancelled without a message |
+| 12 `Windows.UI.*` classes → `windows.ui.2108.dll` | the validated `windows.ui` ([09](09-soda.md)) |
+| font *Simbolos Office ARM64*, replacing *Segoe UI Symbol* | the check mark of the AutoSave button (U+E10B) was a square. The font is a subset of DejaVu Sans with that mark drawn by us |
+| `version.dll` for the three apps | guard against a rare crash while opening, below |
+| `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
+| `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening | Office downloads a list of experiments that turned menu animations off from the second opening on |
+
+### The crash guard (`version.dll`)
+
+Now and then Word crashed while opening, always at `AppVIsvSubsystems64.dll+0xC5574`: the register `rbx`, which had to hold an address on the
+stack, came back as zero from a call. **Why it is lost is still unknown** (Wine, FEX and Office's own hooks are all involved). The guard is a
+small DLL of ours that forwards everything to the real one and, when that exact instruction fails and the surrounding bytes are
+the expected ones, puts the right value back. It changes no file of Office. The installer runs a simulation first (200 failures in a
+row) and leaves it off if the simulation fails. Source: [`office/fonte/protecao/`](../office/fonte/protecao/).
+
+## Why version 2108
+
+| Version | Result on this tablet |
+|---|---|
+| 2002 | stuck in the App-V layer, no window |
+| 2105 | works; needed more fixes for scrolling |
+| **2108 (16.0.14326.20348)** | **works, with the best performance of all** |
+| 2402 | sign-in window needs a component missing in Wine; crashes |
+| 2610 (current at the time) | opens and edits; slower, crashed when opening OneDrive files |
+
+From version 2106 on, Office also has native ARM64 parts for Windows 11. Being newer or "more native" did not make it faster here.
+
+## Known limits
+
+- Not explained: the root cause of the crash above, and one black window with the GPU idle ([05](05-gpu-mesa-kgsl.md)).
+- Shadows are accepted but not drawn.
+- Real-time co-authoring, add-ins, macros, printing and embedded video were not tested.
+- Excel and PowerPoint had far less use than Word.

@@ -8,11 +8,20 @@
 | Reported by the running system | `Mesa 27.0.0-devel (git-406c855703)`, Turnip Vulkan 1.4.368, `FD740`, OpenGL 4.6 compat |
 | Naming | same scheme as the releases of [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) (`ubuntu_resolute_arm64`) |
 
-The author says this is the Mesa build that copes with a loop seen with Office/Wine; **why it is used and any
-differences from the upstream release are to be documented in the Office/Wine part** (separate session). Until then
-this repository only keeps the exact file so it can be reproduced.
+It is lfdevs' source at `c49a0725` plus two fixes for freezes seen with Office under Wine, kept in [`patches/`](patches/):
 
-## Use it instead of the "newest release" that `fetch` downloads
+| Patch | Fix |
+|---|---|
+| `0001-freedreno-kgsl-timestamp-wait-units.patch` | KGSL waits received nanoseconds where the kernel expects milliseconds |
+| `0002-mesa-never-defer-glFenceSync-flush.patch` | a fence could stay unsent while another OpenGL context waited for it forever |
+
+Built by the `Build Ubuntu resolute only` workflow of
+[inaciopestana/mesa-for-android-container](https://github.com/inaciopestana/mesa-for-android-container/tree/fix/kgsl-wait-timeout), commit `8a631f8c9`, on 2026-12-21.
+The full explanation, with what was measured, is in [docs/05](../docs/05-gpu-mesa-kgsl.md). Mesa is distributed under the MIT license.
+
+`scripts/termux/instalar-tudo.sh` already uses this build.
+
+## Use it by hand instead of the "newest release" that `fetch` downloads
 
 ```sh
 # in Termux (no root), inside the repository checkout

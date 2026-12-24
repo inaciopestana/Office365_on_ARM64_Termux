@@ -1,14 +1,17 @@
 # Office 365 on ARM64 via Termux — Galaxy Tab S9 (SM-X710)
 
-This repository records, step by step and with scripts, how to run **Ubuntu 26.04 arm64 in a chroot** on the
-**Galaxy Tab S9 Wi-Fi (SM-X710)**, with an XFCE desktop (Termux:X11) and an **accelerated Adreno GPU**
-(Mesa Turnip/KGSL), without unlocking the bootloader. The end goal is to run **Microsoft 365
-(Word/Excel/PowerPoint)** inside it with Wine/Soda (ARM64EC + FEX).
+Word, Excel and PowerPoint (Microsoft 365, version 2108) running **natively on Ubuntu 26.04 ARM64**, inside a chroot on a **Galaxy Tab S9 Wi-Fi
+(SM-X710)**, without unlocking the bootloader: XFCE desktop on Termux:X11, **accelerated Adreno GPU**, a personal Microsoft account, OneDrive
+folders and saving to OneDrive. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
-| Part | Content | Status |
+This repository has the scripts and the step-by-step guides to repeat it.
+
+| Part | Content | Guides |
 |---|---|---|
-| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | documented here (see *Verification status*) |
-| **2** | Modified Soda (Wine) + Office 365 | **in preparation** (to be added in a later session; see [docs/09](docs/09-soda-office.md)) |
+| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
+
+What was really tested, and what was not, is in [Verification status](#verification-status).
 
 > **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
 > Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
@@ -42,22 +45,37 @@ More details, and how to collect yours: [docs/DEVICE.md](docs/DEVICE.md).
 
 ## Quick start
 
+### Everything, in one command
+
+With temporary root active and Termux authorized in KernelSU ([docs/01](docs/01-temporary-root-dfroot.md)), in Termux **without** `su`:
+
 ```sh
-# --- Termux (no root) ---
 pkg update -y && pkg install -y git
 git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux
 cd Office365_on_ARM64_Termux
+sh scripts/termux/instalar-tudo.sh      # Ubuntu → XFCE → apps → Office dependencies; asks for the user's password on the way
+start                                   # opens the desktop; Soda and Office install themselves in a terminal, then Chrome asks for your account
+```
+
+You need about **20 GB free** and a Microsoft 365 subscription of your own. Most of the time goes into downloads (Office alone is about 3 GB). If a stage fails, run the
+same script again: it continues from there. Office in another language: `OFFICE_IDIOMA=en-US sh scripts/termux/instalar-tudo.sh`.
+
+### The same, stage by stage
+
+```sh
+# --- Termux (no root), inside the cloned folder ---
 sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio
-sh scripts/termux/instalar.sh                # asks which Termux:X11 (official or no-pinch) and installs it, then installs
+sh scripts/termux/instalar.sh                # asks which Termux:X11 (official or no-pinch), installs it and
                                              # ~/ubuntu-chroot.sh, start and chroot-audio
 sh scripts/termux/info-dispositivo.sh        # check build/kernel
-sh ~/ubuntu-chroot.sh fetch                  # downloads the Ubuntu 26.04 rootfs and KGSL Mesa (sha256 checked)
+sh ~/ubuntu-chroot.sh fetch                  # Ubuntu 26.04 rootfs and KGSL Mesa (for the Mesa used with Office, see mesa/README.md)
 
 # --- with temporary root active and Termux authorized in KernelSU ---
 su -c "sh $HOME/ubuntu-chroot.sh check"
 su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for the 'tab' user's password
 su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE (takes a while); offers the apps menu at the end
-su -c "sh $HOME/ubuntu-chroot.sh apps"               # optional apps menu (default: install all), see docs/04
+su -c "sh $HOME/ubuntu-chroot.sh apps"               # optional apps menu (default: install all), see docs/04. Office needs Chrome
+su -c "sh $HOME/ubuntu-chroot.sh office"             # dependencies of Office; the rest runs in the desktop (docs/10)
 su -c "sh $HOME/ubuntu-chroot.sh xfce-config"        # optional: the author's XFCE layout (panel, Docklike, 150% scaling)
 su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"          # only if your Termux:X11 is not the "-defaults" build (see docs/02b)
 
@@ -66,6 +84,9 @@ start                # opens the XFCE desktop in Termux:X11
 start run apt update # command as root inside the chroot
 start stop           # unmounts everything (do this before removing the SD card)
 ```
+
+**Already have Ubuntu ARM64 with a desktop, on another device?** Part 2 also works alone: `sudo bash office/dependencias.sh`, then
+`python3 office/office365.py instalar` in a terminal of the desktop. Chrome for ARM64 must be installed. Other devices were not tested.
 
 > The script file names and their messages are still in Portuguese (`instalar.sh`, `info-dispositivo.sh`, …); the
 > documentation is in English.
@@ -80,7 +101,8 @@ start stop           # unmounts everything (do this before removing the SD card)
 > and [docs/07](docs/07-chrome-and-claude.md).
 
 Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs/04-desktop-xfce-termux-x11.md) ·
-[05 – GPU/Mesa](docs/05-gpu-mesa-kgsl.md).
+[05 – GPU/Mesa](docs/05-gpu-mesa-kgsl.md) · [09 – Soda](docs/09-soda.md) · [10 – Office](docs/10-install-office.md) ·
+[11 – how the Office part works](docs/11-office-internals.md).
 
 ## Repository map
 
@@ -92,34 +114,45 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork that stops the touchpad pinch-zooming the screen (build, patch, install; APKs in `apk/`) |
 | [`docs/03-chroot-ubuntu-2604.md`](docs/03-chroot-ubuntu-2604.md) | How the chroot is built, with the safety decisions |
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
-| [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | Mesa/Turnip over KGSL (version, how to check, how to update) |
+| [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | **Why a modified Mesa** (FD740/KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
-| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command) and Claude in the chroot — **partly open** |
-| [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring) — **partly open** |
-| [`docs/09-soda-office.md`](docs/09-soda-office.md) | Soda + Office 365 — **to be documented in a later session** |
+| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command) and Claude in the chroot |
+| [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring): how it is set up, with or without a password |
+| [`docs/09-soda.md`](docs/09-soda.md) | The modified Soda (Wine + FEX): what was fixed, download, how to build |
+| [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
+| [`docs/11-office-internals.md`](docs/11-office-internals.md) | How the launcher, the sign-in and each adjustment work |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
 | [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
 | [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (11 preference defaults) |
-| [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, with SHA-256 and how to use it (`MESA_TARBALL`) |
+| [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
+| [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar): his original xfconf XML files |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
-| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar.sh`, `instalar-x11.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar-tudo.sh` = everything, `instalar.sh`, `instalar-x11.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
 | [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-sessao-init` (first-session shortcut), `chrome-certo`, `info-gpu.sh` |
 
 ## Verification status
 
-- **Measured on the author's device:** the device table above. The chroot, the XFCE desktop with GPU, the sudo
-  "bridge" and storage/audio were used day to day by the author throughout development.
-- **Verified by simulation only** (while writing this documentation): syntax of every script (`sh -n`/`bash -n`),
-  the non-root installer, and the `start` command with a fake `su`. The final versions of the patches (storage,
-  warning filter, logout fix) were tested with mocks; **they were not redone on a clean tablet**.
-- **Also simulated only (stubbed `apt`/`dpkg`/`curl`/`gpg`, a fake `/data/data/com.termux.x11`):** the apps menu
-  (all/selected/idempotent/error cases), keyboard and Chrome-language choices, the XFCE config applier, the one-time
-  Shift+Super+S shortcut, and `x11-prefs`. **Never run on the tablet:** the real Chrome `.deb` and Claude apt repository
-  installs, the `--lang` flag, Claude's `--no-sandbox` launcher, and the xfconf XML applier on a real XFCE (the XML files themselves are the author's originals).
-- **Not tested:** installation from scratch by someone else, other models/firmwares, microphone (`module-sles-source`).
-- **Open items:** marked in docs 02b, 07, 08 and 09.
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-23): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
+account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
+animations, 150% scale.
+
+**Checked automatically on ARM64 machines, not on a tablet:** the published Soda package (Soda's own tests plus the Office fixes, in
+[the build that published it](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r1)).
+
+**Simulated only:** the one-command installer in Termux (`instalar-tudo.sh`, with stand-ins for `su`, downloads and the chroot), the apps menu, the
+keyboard and language choices, `x11-prefs`, and the sign-in (real keyring, simulated server).
+
+**Never done yet:**
+
+- the complete sequence of this repository on a clean tablet, or by anyone other than the author;
+- **the first sign-in on a clean Office.** On the author's tablet the account and licence keys came from an earlier Office installation; here Office has
+  to create them when you click *Sign in*;
+- the published Soda package on the tablet: it joins, in one build, fixes that were confirmed there one by one;
+- other models and firmwares, work or school accounts, the microphone.
+
+If you try it, please open an issue saying what worked.
 
 ## Sources and credits
 
@@ -127,6 +160,15 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 - Termux:X11: [termux/termux-x11](https://github.com/termux/termux-x11).
 - Temporary root: [DFRoot](https://github.com/diabl0w/DFRoot); a related tool is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy);
   third-party list: [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
-- Wine/Soda: [bottlesdevs/wine](https://github.com/bottlesdevs/wine) (part 2).
+- **[Bottles](https://usebottles.com)** ([Soda](https://github.com/bottlesdevs/wine), the identity bridge and the recipe of Office
+  dependencies): the base of part 2. It does not have to be installed; the parts used are included, with credit and licence, in
+  [`office/ponte`](office/ponte/README.md).
+- [Wine](https://www.winehq.org), [Valve's Wine/Proton](https://github.com/ValveSoftware/wine), [FEX-Emu](https://github.com/FEX-Emu/FEX),
+  [ttv20/wine4office](https://github.com/ttv20/wine4office), [DejaVu fonts](https://dejavu-fonts.github.io/).
 
-License: not yet defined by the author.
+## Licences
+
+- `office/ponte/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/dados/simbolos-office-arm64.ttf`:
+  Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
+- Everything else: not yet defined by the author.
+- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription.

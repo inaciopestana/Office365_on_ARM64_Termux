@@ -1,0 +1,18 @@
+# Wine patches written for Office
+
+Copies of the last eight patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
+(`*-office-01` to `*-office-08`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
+
+| # | Patch | Tests |
+|---|---|---|
+| 1 | `webservices-empty-element-wsz` | adds cases to `webservices:reader`; 7,492 checks, 0 failures with patch 2 |
+| 2 | `webservices-read-chars-advance` | same |
+| 3 | `oledb32-convert-byref-source` | adds cases to `oledb32:convert` |
+| 4 | `ole32-storage-no-flush-readonly` | adds cases to `ole32:storage32`; 19,011 checks, 0 failures |
+| 5 | `windows-ui-surface-scroll` | Soda's composition tests |
+| 6 | `windows-ui-transform-parent-animations` | 470 checks of our own, 0 failures |
+| 7 | `shell32-comdlg32-namespace-extension-folders` | `comdlg32:itemdlg` 1,281 and `shell32:ebrowser` 426 checks, 0 failures |
+| 8 | `onlineid-retry-full-bridge-queue` | 14 requests at once against a queue of 4: 8 failed before, 0 after |
+
+The tests ran on x86-64. On ARM64, the fixes were confirmed in use on the tablet (1–7), except patch 8, which has only been simulated.
