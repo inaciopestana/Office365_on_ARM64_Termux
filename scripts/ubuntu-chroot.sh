@@ -1159,10 +1159,12 @@ cmd_purge() {
   guard_path
   do_umount
   busy && die "there are active mounts in $R; NOT deleting (it could reach the real /dev)"
-  printf 'Delete %s completely? [type YES] ' "$ROOT_DIR"
+  echo "This deletes the Ubuntu in $R, with everything inside it. Other folders of /data/local are not touched."
+  printf 'Delete it? [type YES] ' 
   read -r ans
   [ "$ans" = YES ] || die "cancelled"
-  rm -rf "${R:?}" "${ROOT_DIR:?}/user" "${ROOT_DIR:?}/installed" "${ROOT_DIR:?}/name.done"
+  rm -rf "${R:?}" "${ROOT_DIR:?}/user" "${ROOT_DIR:?}/installed" "${ROOT_DIR:?}/name.done" \
+         "${ROOT_DIR:?}/theme.tried" "${ROOT_DIR:?}/x11.log" "${ROOT_DIR:?}/instalado"      # the last one: older versions
   info "rootfs removed. (The downloads in $DL were kept.)"
 }
 
