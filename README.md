@@ -50,11 +50,24 @@ More details, and how to collect yours: [docs/DEVICE.md](docs/DEVICE.md).
 With temporary root active and Termux authorized in KernelSU ([docs/01](docs/01-temporary-root-dfroot.md)), in Termux **without** `su`:
 
 ```sh
-pkg update -y && pkg install -y git
-git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux
+# 1. updates Termux and downloads this repository (each step runs only if the previous one worked)
+ln -sfn "$PREFIX/etc/termux/mirrors/default" "$PREFIX/etc/termux/chosen_mirrors" &&
+pkg --check-mirror upgrade -y -o Dpkg::Options::=--force-confold &&
+pkg install -y git &&
+git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux &&
 cd Office365_on_ARM64_Termux
-sh scripts/termux/instalar-tudo.sh      # Ubuntu → XFCE → apps → Office dependencies; asks for the user's password on the way
-start                                   # opens the desktop; a terminal asks whether you accept Microsoft's terms, installs Soda and Office, then Chrome asks for your account
+```
+
+The first line selects Termux's main mirror. Without it, `pkg` draws one at random, and some refuse the connection (`429 Too Many Requests`).
+
+```sh
+# 2. Ubuntu → XFCE → apps → Office dependencies; asks a few questions on the way, including the Ubuntu user's password
+sh scripts/termux/instalar-tudo.sh
+```
+
+```sh
+# 3. opens the desktop; a terminal asks whether you accept Microsoft's terms, installs Soda and Office, then Chrome asks for your account
+start
 ```
 
 You need about **20 GB free** and a Microsoft 365 subscription of your own. Most of the time goes into downloads (Office alone is about 3 GB). If a stage fails, run the

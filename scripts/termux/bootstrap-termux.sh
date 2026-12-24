@@ -10,7 +10,15 @@ case "${PREFIX:-}" in
   */com.termux/*) ;;
   *) echo "ERRO: rode isto dentro do Termux"; exit 1 ;;
 esac
-pkg update -y && pkg install -y curl tar busybox pulseaudio unzip || { echo "ERRO: pkg falhou"; exit 1; }
+# O pkg sorteia um espelho a cada vez, e as vezes o sorteado recusa ("429 Too Many Requests"): nesse caso usa o principal.
+# Para escolher outro depois: termux-change-repo
+principal() {
+  M=$PREFIX/etc/termux
+  [ -f "$M/mirrors/default" ] || return 1
+  echo "O espelho sorteado falhou; usando o principal do Termux."
+  ln -sfn "$M/mirrors/default" "$M/chosen_mirrors" && pkg --check-mirror update
+}
+{ pkg update || principal; } && pkg install -y curl tar busybox pulseaudio unzip || { echo "ERRO: pkg falhou"; exit 1; }
 echo
 echo "OK. Proximo passo: sh scripts/termux/instalar.sh"
 echo "Apps necessarios fora do Termux: Termux:X11 (APK) e o gerenciador de root (KernelSU) do passo 0."
