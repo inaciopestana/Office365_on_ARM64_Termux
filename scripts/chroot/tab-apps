@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -162,7 +162,8 @@ docklike|Docklike (dock-style taskbar for the XFCE panel)
 fileroller|File Roller (compress/extract)
 papirus|Papirus icon theme (used in the author'"'"'s XFCE settings)
 chrome|Google Chrome, native ARM64 (official deb from Google), with a choice of language
-claude|Claude Desktop for Linux (beta; official apt repository, key checked)'
+claude|Claude Desktop for Linux (beta; official apt repository, key checked)
+xclip|xclip (copies what a command prints to the clipboard)'
 
 packages_of() {
   case $1 in
@@ -173,6 +174,7 @@ packages_of() {
     docklike)      echo xfce4-docklike-plugin ;;
     fileroller)    echo file-roller ;;
     papirus)       echo papirus-icon-theme ;;
+    xclip)         echo xclip ;;
   esac
 }
 
@@ -363,6 +365,13 @@ cmd_xfce_config() {
   sed -i -e "s|\(name=\"DPI\" type=\"int\" value=\"\)[0-9]*|\1$dpi|" \
          -e "s|\(name=\"CursorThemeSize\" type=\"int\" value=\"\)[0-9]*|\1$cur_sz|" "$ch/xsettings.xml"
   cp "$src/docklike-4.rc" "$UH/.config/xfce4/panel/docklike-4.rc"
+  # Thunar pinned in Docklike with the icon of the home folder. Same as Docklike's own "Edit launcher": a copy of the launcher in the user's folder
+  local t=$UH/.local/share/applications/thunar.desktop
+  if [ -f /usr/share/applications/thunar.desktop ]; then
+    user_dir "${t%/*}"
+    [ -f "$t" ] || cp /usr/share/applications/thunar.desktop "$t"
+    sed -i '0,/^Icon=/s|^Icon=.*|Icon=user-blue-home|' "$t"; own "$t"
+  fi
   # centred windows (xfconf sometimes reverts the placement at startup; this autostart applies it again)
   cp "$src/autostart/center-windows.desktop" "$UH/.config/autostart/center-windows.desktop"
   # GTK programs: same dark theme and icons. The mark keeps start-desktop from putting its own first-time theme on top of this one

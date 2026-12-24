@@ -62,6 +62,7 @@ UI_CLASSES = ["Windows.UI.Composition." + x for x in (
 WXPNSE = "{12F0008F-2113-482A-80B3-FD5E91C12313}"
 FONT, FONT_NAME = "office-symbols-arm64.ttf", "Office Symbols ARM64"
 GECKO = ("wine-gecko-2.47.4-x86_64.msi", "https://dl.winehq.org/wine/wine-gecko/2.47.4/", "e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f")
+SUITE_ICON = ("https://upload.wikimedia.org/wikipedia/commons/0/0e/Microsoft_365_%282022%29.svg", "075dd6d9e9b412f8119bdc490a9204fb93ea725a33e6ce452aa208fda13beab3")
 COMMON = r"Software\Microsoft\Office\16.0\Common"
 MAIN_SCOPE = "service::ssl.live.com::MBI_SSL"
 SCOPES = (MAIN_SCOPE, "service::officeapps.live.com::MBI_SSL_SHORT", "service::ssl.live.com::MBI_SSL_SHORT")
@@ -329,7 +330,7 @@ def programs():
         shutil.copy2(src, DIR + "/data/chrome-launch")
     if not os.path.exists(CHROME):
         write(CHROME, read(DIR + "/data/chrome-launch"), 0o755)
-    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/bridge/bottles/backend/identity.py", "/data/version.dll")))
+    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so")))
 
 
 def runner(asked):
@@ -609,16 +610,19 @@ def addresses_ready():
 
 
 def first_opening():
-    """Opens an app once and closes it, so that Office fetches that list now. On the author's tablet the request timed out in the first
-    opening after the installation, and Sign in only worked the next time Word was opened (docs/11)."""
+    """Opens an app once and closes it, so that Office fetches that list now. The name of the server that gives it sometimes leads to one
+    that does not answer; then Word gave up after 30 s and Sign in did nothing. launcher/names.py finds one that answers first (docs/11)."""
     if addresses_ready():
         return check("Office ready for the sign-in", True)
     app = installed()[0]
     folder = P + "/drive_c/users/*/AppData/Local/Microsoft/Office/16.0/WebServiceCache/AllUsers/officeclient.microsoft.com/*"
     wait, flag = int(os.environ.get("OFFICE365_WAIT", "75")), CACHE + "/stopping"
-    say("== preparing the first opening: %s opens by itself and closes in about 1 minute. Do not use it yet" % app[1])
+    say("== preparing the first opening: %s opens by itself and closes in less than 1 minute. Do not use it yet" % app[1])
     notify("%s opens by itself for a moment and closes. Do not use it yet" % app[1])
     for attempt in range(3):
+        names = subprocess.run([sys.executable, DIR + "/launcher/names.py", "60"], env=environment(), stdin=subprocess.DEVNULL)
+        if names.returncode:
+            say("   no server of Microsoft's list answers now (is the network on?); trying anyway")
         before = set(glob.glob(folder))
         with open(CACHE + "/prepare.log", "a") as f:
             p = subprocess.Popen(["bash", DIR + "/launcher/begin.sh", app[2]], stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
@@ -638,7 +642,7 @@ def first_opening():
         if addresses_ready():
             break
         if attempt < 2:
-            say("   Microsoft's server did not answer %s; trying again..." % app[1])
+            say("   the list of addresses did not arrive; trying again...")
     good = addresses_ready()
     check("Office ready for the sign-in", good, "" if good else "if Sign in does nothing in %s, close it and open it again" % app[1], required=False)
 
@@ -781,6 +785,24 @@ def put_icons(name, app, extra):
     return {"word": "x-office-document", "excel": "x-office-spreadsheet", "powerpoint": "x-office-presentation"}.get(name, "applications-office")
 
 
+def suite_icon():
+    """Microsoft 365 icon of the menu folder: public domain at Wikimedia Commons, but a Microsoft trademark, so it is downloaded and not kept in the
+    repository. Without it the menu uses the icon theme's own."""
+    target = DATA + "/icons/hicolor/scalable/apps/office365-suite.svg"
+    try:
+        if not (os.path.exists(target) and sha(target) == SUITE_ICON[1]):
+            q = urllib.request.Request(SUITE_ICON[0], headers={"User-Agent": "Office365_on_ARM64_Termux (https://github.com/inaciopestana/Office365_on_ARM64_Termux)"})
+            with urllib.request.urlopen(q, timeout=20) as r:
+                b = r.read(1 << 20)
+            if hashlib.sha256(b).hexdigest() != SUITE_ICON[1]:
+                raise OSError("not the expected file")
+            write(target, b, 0o644)
+        return "office365-suite"
+    except OSError as e:
+        say("   the Microsoft 365 icon was not downloaded (%s); the menu uses another one" % mask(e)[:80])
+        return "applications-office"
+
+
 def menu():
     other = DATA + "/applications/office365-word.desktop"
     if os.path.exists(other) and "office365-abrir" in read(other):
@@ -788,12 +810,13 @@ def menu():
     lines = []
     for name, title, app, extra, text in installed():
         icon = put_icons(name, app, extra)
-        base = "[Desktop Entry]\nType=Application\nVersion=1.0\nName=%s\nComment=%s\nExec=bash \"%s/launcher/%s\" %s%s\nIcon=%s\nTerminal=false\nStartupNotify=true\nStartupWMClass=%s.exe\n"
-        write(DATA + "/applications/office365-%s.desktop" % name, base % (title, text, DIR, "open.sh", app, "", icon, app.lower()) + "Categories=X-Office365;\n", 0o644)
-        write(DATA + "/applications/office365-open-%s.desktop" % name, base % (title, text, DIR, "open-file.sh", app, " %F", icon, app.lower())
+        base = "[Desktop Entry]\nType=Application\nVersion=1.0\nName=%s\nComment=%s\nExec=bash \"%s/launcher/%s\" %s%s\nIcon=%s\nTerminal=false\nStartupNotify=true\n"
+        write(DATA + "/applications/office365-%s.desktop" % name, base % (title, text, DIR, "open.sh", app, "", icon)
+              + "StartupWMClass=steam_app_office365-%s\nCategories=X-Office365;\n" % app.lower(), 0o644)      # the class: launcher/begin.sh
+        write(DATA + "/applications/office365-open-%s.desktop" % name, base % (title, text, DIR, "open-file.sh", app, " %F", icon)
               + "NoDisplay=true\nMimeType=%s;\n" % ";".join(TYPES[name][0] + TYPES[name][1]), 0o644)
         lines.append("            <Filename>office365-%s.desktop</Filename>" % name)
-    write(DATA + "/desktop-directories/office365.directory", "[Desktop Entry]\nType=Directory\nVersion=1.0\nName=Office 365\nComment=%s\nIcon=applications-office\n" % titles(installed()), 0o644)
+    write(DATA + "/desktop-directories/office365.directory", "[Desktop Entry]\nType=Directory\nVersion=1.0\nName=Office 365\nComment=%s\nIcon=%s\n" % (titles(installed()), suite_icon()), 0o644)
     write(CONFIG + "/menus/applications-merged/office365.menu", """<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
   "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
 <Menu>

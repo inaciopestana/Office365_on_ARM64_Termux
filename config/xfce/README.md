@@ -8,7 +8,7 @@ plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean
 |---|---|
 | `xsettings.xml` | DPI 144 (150%), `WindowScalingFactor` 1, cursor size 34, theme `Adwaita-dark`, icons `Papirus`; everything else left at XFCE defaults |
 | `xfce4-panel.xml` | one panel at the bottom, 49 px, 100% wide, locked: applications menu → Docklike → expanding separator → system tray → clock (`%d/%m/%Y`) |
-| `docklike-4.rc` | Docklike: pinned `google-chrome` and `thunar`, icon size 47, indicator style 1 |
+| `docklike-4.rc` | Docklike: pinned `google-chrome` and `thunar`, icon size 47, indicator style 1. Thunar gets the icon of the home folder (`user-blue-home`) through a copy of its launcher in `~/.local/share/applications`, the same as Docklike's *Edit launcher* |
 | `xfwm4.xml` | theme `Default-xhdpi`, buttons `O\|SHMC`, windows centered, compositor **off**, 1 workspace |
 | `xfce4-desktop.xml` | wallpaper: Ubuntu 26.04's *Resolute Raccoon* (dimmed), from the package `ubuntu-wallpapers-resolute`; the image is not in this repository |
 | `pointers.xml`, `keyboards.xml` | pointer acceleration 1.7 for Termux:X11's mouse; Num Lock on |

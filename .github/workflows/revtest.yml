@@ -5,15 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  fetch:
+  look:
     runs-on: ubuntu-24.04-arm
-    container: ubuntu:26.04
+    timeout-minutes: 40
+    container:
+      image: ubuntu:26.04
+      options: --shm-size=2g --privileged
     steps:
       - run: |
           export DEBIAN_FRONTEND=noninteractive
-          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/*.sources
-          apt-get update -qq; apt-get install -y -qq --no-install-recommends curl ca-certificates dpkg-dev jq file libimage-exiftool-perl >/dev/null
-          cd /tmp; apt-get source -qq xfce4-docklike-plugin 2>&1 | tail -2
-          apt-cache policy xfce4-docklike-plugin thunar papirus-icon-theme xclip | grep -A2 "^[a-z]" || true
-          (cd xfce4-docklike-plugin-*/ && ls -R . | head -80 && tar czf /tmp/dl.tgz src 2>/dev/null || tar czf /tmp/dl.tgz panel-plugin); ls -l /tmp/dl.tgz
-          echo "@@@ src"; base64 -w 3000 /tmp/dl.tgz; echo "@@@ end"
+          apt-get update -qq; apt-get install -y -qq --no-install-recommends git ca-certificates sudo curl unzip mount util-linux >/dev/null
+          useradd -m -s /bin/bash tab
+      - uses: actions/checkout@v7
+      - run: bash office/dependencies.sh pt-BR >/dev/null 2>&1; bash .github/revtest/look.sh

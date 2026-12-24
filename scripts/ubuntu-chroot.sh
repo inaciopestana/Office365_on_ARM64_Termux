@@ -623,6 +623,29 @@ Name=Keyboard layout
 Exec=$SETXKB
 X-GNOME-Autostart-enabled=true
 ABNT_EOF
+# Thunar's side pane: "Internal SDCard" (~/sdcard) and "External SDCard" (~/ext/<name of the card>). The name of the card is different on every
+# card, so its line follows the card that is in now. What was added is noted in tab-chroot/bookmarks: a line you delete does not come back.
+bookmarks() {
+  local file="$HOME/.config/gtk-3.0/bookmarks" ours="$HOME/.config/tab-chroot/bookmarks" uri old n=0 label d
+  mkdir -p "${file%/*}" "${ours%/*}" && touch "$file" "$ours" || return 0
+  has() { cut -d' ' -f1 "$1" | grep -qxF -- "$2"; }
+  add() { has "$file" "$1" || printf '%s %s\n' "$1" "$2" >> "$file"; echo "$1" >> "$ours"; }
+  uri="file://$HOME/sdcard"
+  if mountpoint -q /mnt/sdcard && [ -d "$HOME/sdcard/" ] && ! has "$ours" "$uri"; then add "$uri" "Internal SDCard"; fi
+  for d in /mnt/ext/*; do
+    [ -d "$HOME/ext/${d##*/}" ] && mountpoint -q "$d" || continue
+    n=$((n + 1)); label="External SDCard"; [ "$n" = 1 ] || label="$label $n"
+    uri="file://$HOME/ext/${d##*/}"
+    has "$ours" "$uri" && continue
+    # another card was here before: its line now points to this one, with the name you gave it, if any
+    old=$(grep -F "file://$HOME/ext/" "$ours" | while read -r x; do mountpoint -q "/mnt/ext/${x##*/}" || { has "$file" "$x" && echo "$x"; }; done | head -n 1)
+    if [ -n "$old" ] && ! has "$file" "$uri"; then
+      awk -v a="$old" -v b="$uri" '$1 == a { $0 = b substr($0, length(a) + 1) } { print }' "$file" > "$file.new" && cat "$file.new" > "$file"; rm -f "$file.new"
+      grep -vxF -- "$old" "$ours" > "$ours.new"; echo "$uri" >> "$ours.new"; mv -f "$ours.new" "$ours"
+    else add "$uri" "$label"; fi
+  done
+}
+bookmarks
 # Chrome/Electron fill Termux's terminal with harmless EGL/Xlib warnings: filter them and keep the rest in ~/.desktop.log
 exec > >(grep --line-buffered -v -e glXGetMscRateOML -e XFree86-VidModeExtension > "$HOME/.desktop.log") 2>&1
 exec dbus-launch --exit-with-session startxfce4

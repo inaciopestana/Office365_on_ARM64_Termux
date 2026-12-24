@@ -98,4 +98,5 @@ T="$O365_PREFIX/drive_c/ProgramData/Microsoft/Office/ClickToRunPackageLocker"
 [ ! -e "$T" ] || chmod 0770 "$T"
 mapfile -t FILES < <(printf %s "${OFFICE_FILES:-}"); unset OFFICE_FILES
 say "Opening $APP"
+[ ! -f "$O365_DIR/data/names.so" ] || export LD_PRELOAD="$O365_DIR/data/names.so${LD_PRELOAD:+:$LD_PRELOAD}"   # docs/11, the first opening
 exec "$W" "C:\\Program Files\\Microsoft Office\\root\\Office16\\$APP.EXE" "${FILES[@]}"

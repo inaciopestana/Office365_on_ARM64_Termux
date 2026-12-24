@@ -6,6 +6,11 @@ APP="${1:-WINWORD}"; HERE="$O365_DIR/launcher"
 export IDENTITY_MSA_TICKET=1 GALLIUM_THREAD="${GALLIUM_THREAD:-0}" WINE_UI_SERIAL="${WINE_UI_SERIAL:-1}"
 # without this, name lookups (IPv4 and IPv6 together) took 10 s in the Android chroot
 export RES_OPTIONS="single-request-reopen timeout:1 attempts:4"
+# the server that gives Office its list of addresses: names.py finds one that answers, names.so gives it to Office (docs/11)
+export OFFICE365_NAMES="$HOME/.cache/office365/names"
+python3 "$HERE/names.py" 20 >/dev/null 2>&1 &
+# Soda gives every window the class "steam_proton"; with this, steam_app_office365-winword and so on: each app gets its own icon in the taskbar
+export SteamAppId="office365-${APP,,}"
 export LC_ALL="$O365_LOCALE" LANG="$O365_LOCALE" LANGUAGE="$O365_LANGUAGE"
 var() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -n1; }
 for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.EXE'); do
@@ -17,6 +22,7 @@ for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.
     export WINEPREFIX="$O365_PREFIX" SODA_IDENTITY_BRIDGE_SOCKET="$S" WINEDEBUG="${WINEDEBUG:--all}" WINEDLLOVERRIDES="winemenubuilder=d"
     export FEX_APP_CONFIG="$O365_RUNNER/share/fex-emu/Config.json" FEX_APP_CONFIG_LOCATION="$O365_RUNNER/share/fex-emu" DISPLAY="${DISPLAY:-:0}"
     mapfile -t FILES < <(printf %s "${OFFICE_FILES:-}"); unset OFFICE_FILES
+    [ ! -f "$O365_DIR/data/names.so" ] || export LD_PRELOAD="$O365_DIR/data/names.so${LD_PRELOAD:+:$LD_PRELOAD}"
     exec "$O365_RUNNER/bin/wine" "C:\\Program Files\\Microsoft Office\\root\\Office16\\$APP.EXE" "${FILES[@]}"
   fi
 done
