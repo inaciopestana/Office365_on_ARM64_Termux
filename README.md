@@ -43,7 +43,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 
 | Part | Content | Guides |
 |---|---|---|
-| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
 | **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
@@ -64,7 +64,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
 | [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | **Why a modified Mesa** (FD740/KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
-| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command) and Claude in the chroot |
+| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude and ZapFast (WhatsApp) in the chroot |
 | [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring): how it is set up, with or without a password |
 | [`docs/09-soda.md`](docs/09-soda.md) | The modified Soda (Wine + FEX): what was fixed, download, how to build |
 | [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
@@ -87,13 +87,15 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-23): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale.
+animations, 150% scale. On 2026-12-24: PowerPoint's slide show, and smooth letters and shapes.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r1);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r2);
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
+- the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
+- ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
@@ -136,6 +138,6 @@ This repository is licensed under the **[GNU General Public License v3.0](LICENS
 
 - `office/bridge/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/data/office-symbols-arm64.ttf`:
   Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
-- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription. The icons of Word, Excel and PowerPoint come
-  from your own installation; the one of the *Office 365* menu is downloaded from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Microsoft_365_(2022).svg) (public domain there, a
+- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription. The icons of Word, Excel and PowerPoint, and those of
+  their files, come from your own installation; the one of the *Office 365* menu is downloaded from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Microsoft_365_(2022).svg) (public domain there, a
   trademark of Microsoft).

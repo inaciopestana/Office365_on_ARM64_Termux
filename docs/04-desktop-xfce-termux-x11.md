@@ -67,6 +67,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `chrome` | native arm64 Google Chrome | official `.deb` ([07](07-chrome-and-claude.md)) |
 | `claude` | Claude Desktop for Linux (beta) | official apt repository ([07](07-chrome-and-claude.md)) |
 | `xclip` | copies what a command prints to the clipboard | `xclip` |
+| `zapfast` | [ZapFast](https://zapfast.rocks), an unofficial native WhatsApp client | its signed apt repository ([07](07-chrome-and-claude.md#zapfast-whatsapp)) |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
 them if you do not want that look. The shortcut is applied **once** by an autostart script (`tab-session-init`) inside the session

@@ -37,7 +37,7 @@ connection takes longer. It does this:
 | Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
 | Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
 | First opening | Word opens by itself and closes in less than 1 minute, so that *Sign in* works the first time you use it ([why](11-office-internals.md#the-first-opening)). Do not use it yet |
-| Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files |
+| Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files. These files get, in Thunar, on the desktop and in every other program, the icons that Windows shows ([11](11-office-internals.md#icons-of-the-files)) |
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 
 If something fails or you close the terminal, open the desktop again (the terminal comes back until the installation ends) or run
@@ -98,6 +98,7 @@ Everything lives in these places; delete them with the desktop's file manager or
 ~/.local/bin/office365, ~/.local/bin/office365-signin-callback
 ~/.local/share/applications/office365-*.desktop, ~/.config/menus/applications-merged/office365.menu
 ~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*
+~/.local/share/mime/packages/office365-icons.xml (then: update-mime-database ~/.local/share/mime), ~/.local/share/icons/*/*/mimetypes/office365-file-*
 ~/.config/autostart/office365-setup.desktop (only if the installation did not finish)
 ```
 

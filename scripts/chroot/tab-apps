@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -31,6 +31,9 @@ CHROME_DEB_URL=https://dl.google.com/linux/direct/google-chrome-stable_current_a
 # official apt repository of Claude Desktop for Linux (beta). Fingerprint to check:
 CLAUDE_KEY_URL=https://downloads.claude.ai/claude-desktop/key.asc
 CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+# ZapFast: the signed repository, file names and key fingerprint of its own installer (https://zapfast.rocks/install)
+PLENTY_URL=https://pkgs.plenty.is/apt
+PLENTY_KEY_FPR=B0B95BF2B3E883399AD408210F7B5D50F63E25E8
 
 info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
@@ -163,7 +166,8 @@ fileroller|File Roller (compress/extract)
 papirus|Papirus icon theme (used in the author'"'"'s XFCE settings)
 chrome|Google Chrome, native ARM64 (official deb from Google), with a choice of language
 claude|Claude Desktop for Linux (beta; official apt repository, key checked)
-xclip|xclip (copies what a command prints to the clipboard)'
+xclip|xclip (copies what a command prints to the clipboard)
+zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key checked)'
 
 packages_of() {
   case $1 in
@@ -222,6 +226,49 @@ item_chrome() {
   write_chrome_launcher "$l"
   user_dir "$UH/.local/bin"
   install -m 755 /usr/local/share/tab-chroot/chrome-launch "$UH/.local/bin/chrome-launch" 2>/dev/null && own "$UH/.local/bin/chrome-launch"
+  links_in_chrome
+}
+
+# Links clicked in other programs (ZapFast, Claude, Thunderbird...) go to Chrome through chrome-launch: the exact command, in the session's
+# environment. The .desktop of the package has no --no-sandbox, so without this a link opens nothing, or opens Chrome without its keys (docs/08).
+# A browser that you already chose stays.
+links_in_chrome() {
+  [ -x "$UH/.local/bin/chrome-launch" ] || return 0
+  local a=$UH/.local/share/applications h=$UH/.local/share/xfce4/helpers m=$UH/.config/mimeapps.list r=$UH/.config/xfce4/helpers.rc t x
+  user_dir "$a" "$h" "$UH/.config/xfce4"
+  cat > "$a/chrome-links.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Google Chrome
+Comment=Opens links in Chrome with the command and the keyring of the desktop
+Exec=$UH/.local/bin/chrome-launch %U
+Icon=google-chrome
+NoDisplay=true
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
+EOF
+  cat > "$h/custom-WebBrowser.desktop.tab" <<EOF
+[Desktop Entry]
+NoDisplay=true
+Version=1.0
+Type=X-XFCE-Helper
+Name=Google Chrome
+Icon=google-chrome
+X-XFCE-Category=WebBrowser
+X-XFCE-Commands=$UH/.local/bin/chrome-launch
+X-XFCE-CommandsWithParameter=$UH/.local/bin/chrome-launch "%s"
+EOF
+  if grep -qs '^WebBrowser=' "$r"; then rm -f "$h/custom-WebBrowser.desktop.tab"
+  else mv "$h/custom-WebBrowser.desktop.tab" "$h/custom-WebBrowser.desktop"; echo "WebBrowser=custom-WebBrowser" >> "$r"; fi
+  [ -f "$m" ] || : > "$m"
+  [ -z "$(tail -c1 "$m")" ] || echo >> "$m"
+  for x in http https; do
+    grep -q "^x-scheme-handler/$x=" "$m" && continue
+    grep -q '^\[Default Applications\]' "$m" || printf '[Default Applications]\n' >> "$m"
+    t=$(mktemp "$m.XXXXXX") || return 1
+    awk -v l="x-scheme-handler/$x=chrome-links.desktop" '{print} !d && $0=="[Default Applications]" {print l; d=1}' "$m" > "$t" && chmod 644 "$t" && mv "$t" "$m"
+  done
+  own "$a/chrome-links.desktop" "$h" "$m" "$r"
 }
 
 item_claude() {
@@ -255,6 +302,32 @@ item_claude() {
     own "$dst"
     info "Claude launcher: $dst (with --no-sandbox)"
   done
+}
+
+# Closing the window leaves it in the tray; it keeps the messages encrypted, with the key in the keyring.
+item_zapfast() {
+  if installed zapfast; then
+    info "ZapFast already installed: $(dpkg-query -W -f='${Version}' zapfast)"
+  else
+    apt_up
+    apt_missing curl gnupg ca-certificates
+    local k=/etc/apt/keyrings/plenty.gpg l=/etc/apt/sources.list.d/plenty.sources t fpr
+    t=$(mktemp /var/tmp/plenty-key.XXXXXX) || return 1
+    curl -fsSL --retry 3 -o "$t" "$PLENTY_URL/plenty.gpg" || { rm -f "${t:?}"; warn "the key of ZapFast's repository was not downloaded"; return 1; }
+    # exactly one key, and the expected one
+    fpr=$(gpg --show-keys --with-colons "$t" 2>/dev/null | awk -F: '$1=="pub"{p=1} $1=="fpr" && p {print $10; p=0}')
+    if [ "$fpr" != "$PLENTY_KEY_FPR" ]; then
+      rm -f "${t:?}"; warn "the fingerprint of the key of ZapFast's repository does NOT match (got '$fpr'); not installed"; return 1
+    fi
+    install -d -m 755 /etc/apt/keyrings
+    install -m 644 "$t" "$k"; rm -f "${t:?}"
+    printf 'Types: deb\nURIs: %s\nSuites: stable\nComponents: main\nSigned-By: %s\n' "$PLENTY_URL" "$k" > "$l"
+    apt_updated=0; apt_up
+    # a repository that does not answer must not disturb the next updates of Ubuntu
+    apt_i zapfast || { installed zapfast || rm -f "$l" "$k"; apt_updated=0; return 1; }
+  fi
+  apt_missing gnome-keyring libsecret-1-0       # the key of the message archive is kept in the keyring
+  links_in_chrome
 }
 
 # ------------------------------------------------------------------ menu
@@ -306,6 +379,7 @@ cmd_apps() {
       glmark2) item_glmark2 || failed="$failed $x" ;;
       chrome)  item_chrome  || failed="$failed $x" ;;
       claude)  item_claude  || failed="$failed $x" ;;
+      zapfast) item_zapfast || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;
     esac

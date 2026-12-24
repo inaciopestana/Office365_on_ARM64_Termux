@@ -21,7 +21,7 @@ the checksums. The `-symbols` file of the release is only for debugging.
 
 ## What was fixed for Office
 
-The patches are in the fork's `wine-tkg-userpatches/` folder and are applied in alphabetical order on Valve's Wine `0509a0b6`. The last eight are
+The patches are in the fork's `wine-tkg-userpatches/` folder and are applied in alphabetical order on Valve's Wine `0509a0b6`. The last ones (`*-office-01` and on) are
 also copied in [`office/patches/`](../office/patches/README.md).
 
 | Where | Defect in Wine | What you saw in Office |
@@ -39,6 +39,18 @@ also copied in [`office/patches/`](../office/patches/README.md).
 | `shell32`, `comdlg32` | the file dialog only knew Wine's own folders | *Browse* and *Save As* showed lines without names in OneDrive |
 | `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (Office 2105) |
 | `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
+| `dxgi` | `SetMaximumFrameLatency()` not implemented for Direct3D 10 and 11 | PowerPoint's slide show was a white screen |
+| `winex11` | Office's shadow windows stayed above full-screen windows | a black rectangle over the slide show |
+| `dwrite` | letters fitted to the pixel grid, with the size cut to whole pixels and at whole pixels | steps in the curves of the letters, uneven spacing |
+| `d2d1` | no antialiasing for shapes and large text; strokes did not follow cubic curves; arcs were straight lines | jagged shapes, lines and slide titles; curves drawn as straight lines |
+| `d2d1` | pictures drawn much smaller skipped pixels | rough photos and icons |
+| `win32u` | menus drawn with old ClearType (new option `SmoothText`) | color fringes in the letters of menus and boxes |
+
+### Smooth letters and shapes
+
+Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
+old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
+them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
 
 ## Two copies of `windows.ui.dll`
 

@@ -23,7 +23,7 @@ Options of install:
   --fonts all           Office's cloud fonts, downloaded by themselves when the first app is closed: all (default), windows or none
   --accept-terms        you have already read and accept Microsoft's terms (without it, the installer asks)
 No password, ticket or e-mail address is shown on the screen. You need a Microsoft 365 subscription of your own."""
-import argparse, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
+import argparse, base64, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
 
 H = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -54,6 +54,22 @@ TYPES = {"word": (["application/msword", OOX + "wordprocessingml.document"],
                         [OOX + "presentationml.slideshow", OOX + "presentationml.template", "application/vnd.ms-powerpoint.presentation.macroenabled.12"]),
          "outlook": ([], ["application/vnd.ms-outlook"]), "onenote": ([], ["application/onenote"]),
          "access": ([], ["application/vnd.ms-access", "application/msaccess"]), "publisher": ([], ["application/vnd.ms-publisher"])}
+# file types with the icon that Windows shows: name, class in the registry, type here, position of the icon in case the registry does not say it
+FILES = {"word": (("doc", "Word.Document.8", "application/msword", 1), ("docx", "Word.Document.12", OOX + "wordprocessingml.document", 13),
+                  ("docm", "Word.DocumentMacroEnabled.12", "application/vnd.ms-word.document.macroEnabled.12", None),
+                  ("dot", "Word.Template.8", "application/msword-template", None), ("dotx", "Word.Template.12", OOX + "wordprocessingml.template", None),
+                  ("dotm", "Word.TemplateMacroEnabled.12", "application/vnd.ms-word.template.macroEnabled.12", None)),
+         "excel": (("xls", "Excel.Sheet.8", "application/vnd.ms-excel", 28), ("xlsx", "Excel.Sheet.12", OOX + "spreadsheetml.sheet", 1),
+                   ("xlsm", "Excel.SheetMacroEnabled.12", "application/vnd.ms-excel.sheet.macroEnabled.12", None),
+                   ("xlsb", "Excel.SheetBinaryMacroEnabled.12", "application/vnd.ms-excel.sheet.binary.macroEnabled.12", None),
+                   ("xltx", "Excel.Template", OOX + "spreadsheetml.template", None),
+                   ("xltm", "Excel.TemplateMacroEnabled", "application/vnd.ms-excel.template.macroEnabled.12", None)),
+         "powerpoint": (("ppt", "PowerPoint.Show.8", "application/vnd.ms-powerpoint", 17), ("pptx", "PowerPoint.Show.12", OOX + "presentationml.presentation", 10),
+                        ("pptm", "PowerPoint.ShowMacroEnabled.12", "application/vnd.ms-powerpoint.presentation.macroEnabled.12", None),
+                        ("ppsx", "PowerPoint.SlideShow.12", OOX + "presentationml.slideshow", None),
+                        ("ppsm", "PowerPoint.SlideShowMacroEnabled.12", "application/vnd.ms-powerpoint.slideshow.macroEnabled.12", None),
+                        ("potx", "PowerPoint.Template.12", OOX + "presentationml.template", None),
+                        ("potm", "PowerPoint.TemplateMacroEnabled.12", "application/vnd.ms-powerpoint.template.macroEnabled.12", None))}
 # classes of windows.ui.dll that Office uses through Windows Runtime activation
 UI_CLASSES = ["Windows.UI.Composition." + x for x in (
     "CompositionEffectSourceParameter", "CompositionPath", "Compositor", "Core.CompositorController", "Interactions.CompositionConditionalValue",
@@ -338,6 +354,11 @@ def runner(asked):
     global R
     if asked and os.path.isdir(asked):
         R = C["runner"] = os.path.abspath(asked)
+    old = ""
+    if not asked and os.path.basename(R or "") in info.get("previous", ()):  # one that this installer put there; a chosen runner stays
+        say("== there is a newer Soda than the installed one")
+        close_wine()
+        old, R = R, ""
     if not (R and os.path.exists(R + "/bin/wine")) or (asked and os.path.isfile(asked)):
         R = ""
         for d in (H + "/.local/share/bottles/runners/", H + "/.local/share/office365/runners/"):
@@ -367,6 +388,8 @@ def runner(asked):
     check("Soda (Wine + FEX)", v.startswith("wine-"), "%s, %s" % (os.path.basename(R), v))
     if not v.startswith("wine-"):
         die("STOP: Wine did not start. Run: %s/bin/wine --version" % R)
+    if old:
+        say("the previous Soda is not used any more. To free 1.4 GB: rm -r '%s'" % old)
     done = CACHE + "/" + info["file"]
     if os.path.exists(done):   # already installed; it would only take space
         os.remove(done)
@@ -525,6 +548,8 @@ def settings():
     """Everything that is registry or a file of the prefix. The reasons are in docs/11."""
     items = [(r"HKCU\Control Panel\Desktop", "LogPixels", int(C["dpi"])),
              (r"HKCU\Software\Wine\WineBrowser", "Browsers", CHROME),
+             # menus and boxes: antialiased text like the rest of Office, without the color fringes of old ClearType (docs/11)
+             (r"HKCU\Software\Wine\Fonts", "SmoothText", "Y"),
              ("HKCU\\" + COMMON + r"\LanguageResources", "PreferredEditingLanguage", C["language"]),
              ("HKCU\\" + COMMON + r"\LanguageResources", "PreviousPreferredEditingLanguage", C["language"])]
     # cloud folders extension: without this entry Office does not save to OneDrive
@@ -539,6 +564,7 @@ def settings():
         write(glob.glob(P + "/drive_c/[wW]indows/[fF]onts")[0] + "/" + FONT, read(DIR + "/data/" + FONT, "rb"))
         items += [(r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\Fonts", FONT_NAME + " (TrueType)", FONT),
                   (r"HKCU\Software\Wine\Fonts\Replacements", "Segoe UI Symbol", FONT_NAME)]
+    items += interface_font()
     ui = composition(C["composition"], only_items=True)
     missing = register(items + ui)
     names = {i[0] for i in missing}
@@ -713,8 +739,8 @@ def png(w, h, rows):
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(b"\0" + l for l in rows), 9)) + part(b"IEND", b"")
 
 
-def icons(arq):
-    """{size: png} of the first icon group of the installed program (the one Windows shows)."""
+def icons(arq, which=0):
+    """{size: png} of one icon of an installed program. which: position, or -number, as Windows writes it in DefaultIcon; the first is the app's own."""
     d = read(arq, "rb")
     o = struct.unpack_from("<I", d, 0x3c)[0]
     if d[:2] != b"MZ" or d[o:o + 4] != b"PE\0\0":
@@ -746,7 +772,12 @@ def icons(arq):
     if 14 not in kinds or 3 not in kinds:
         return {}
     single, out = dict(entries(kinds[3])), {}
-    group = data(entries(kinds[14])[0][1])
+    groups = entries(kinds[14])
+    if which < 0:
+        groups, which = [g for g in groups if g[0] == -which], 0
+    if which >= len(groups):
+        return {}
+    group = data(groups[which][1])
     for i in range(struct.unpack_from("<H", group, 4)[0]):
         ident = struct.unpack_from("<HIH", group, 6 + 14 * i + 6)[2]
         if ident not in single:
@@ -770,19 +801,107 @@ def icons(arq):
     return out
 
 
+ICON_SIZES = (16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512)  # of the hicolor theme
+
+
+def icon_files(extra):
+    return [f for f in glob.glob(ROOT + "/[vV][fF][sS]/[wW]indows/[iI]nstaller/*/*") if os.path.basename(f).lower() == extra]
+
+
 def put_icons(name, app, extra):
-    sources = [f for f in glob.glob(ROOT + "/[vV][fF][sS]/[wW]indows/[iI]nstaller/*/*") if os.path.basename(f).lower() == extra]
-    for f in sources + [ROOT + "/Office16/" + app + ".EXE"]:
+    for f in icon_files(extra) + [ROOT + "/Office16/" + app + ".EXE"]:
         try:
             ic = icons(f)
         except (OSError, ValueError, struct.error, IndexError):
             ic = {}
-        good = [t for t in sorted(ic) if t in (16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512)]
+        good = [t for t in sorted(ic) if t in ICON_SIZES]
         if good and max(good) >= 48:
             for t in good:
                 write(DATA + "/icons/hicolor/%dx%d/apps/office365-%s.png" % (t, t, name), ic[t], 0o644)
             return "office365-" + name
     return {"word": "x-office-document", "excel": "x-office-spreadsheet", "powerpoint": "x-office-presentation"}.get(name, "applications-office")
+
+
+def theme_folders(theme):
+    """[(folder, size)] where an icon theme keeps the icons of files."""
+    r, part = [], None
+    for l in read(theme + "/index.theme").splitlines():
+        m = re.match(r"\s*\[(.+)\]\s*$", l)
+        if m:
+            part = {}
+            if re.search(r"(^|/)mimetypes(/|$)", m[1]) and "symbolic" not in m[1]:
+                r.append((m[1], part))
+        elif part is not None and "=" in l:
+            k, v = l.split("=", 1)
+            part[k.strip().lower()] = v.strip()
+    num = lambda p, k: int(p[k]) if p.get(k, "").isdigit() else 0
+    return [(d, num(p, "size") * (num(p, "scale") or 1) if p.get("type", "").lower() != "scalable" else 0) for d, p in r]
+
+
+def file_icons():
+    """doc, docx, xls, xlsx, ppt, pptx (and the macro, template and slide show variants) get in Thunar, on the desktop and in every program the icons
+    that Windows shows. They come out of the installed Office. The desktop asks its icon theme first, and only then the common folder, so each
+    theme gets links with a name of our own: the theme's files are not touched, and changing the theme keeps the icons."""
+    base = DATA + "/icons"
+    said = {}
+    try:
+        t = read(P + "/system.reg")
+        for m in re.finditer(r'(?mi)^\[Software\\\\(?:Microsoft\\\\Office\\\\ClickToRun\\\\REGISTRY\\\\MACHINE\\\\Software\\\\)?Classes\\\\((?:Word|Excel|PowerPoint)\.[\w.]+)'
+                             r'\\\\DefaultIcon\][^\n]*\n(?:[#"][^\n]*\n)*@=[^\n]*?([\w]+\.exe)[^\n,]*,(-?\d+)"', t):
+            said.setdefault(m[1].lower(), (m[2].lower(), int(m[3])))
+        del t
+    except OSError:
+        pass
+    themes = {}
+    for d in ("/usr/share/icons", "/usr/local/share/icons", base):
+        for f in glob.glob(d + "/*/index.theme"):
+            n = os.path.basename(os.path.dirname(f))
+            if n not in ("hicolor", "default"):
+                themes[n] = theme_folders(os.path.dirname(f))
+    done, xml = [], []
+    for name, _, _, extra, _ in installed():
+        for ext, kind, mime, at in FILES.get(name, ()):
+            ic = {}
+            for exe, which in ([said[kind.lower()]] if kind.lower() in said else []) + ([(extra, at)] if at is not None else []):
+                for f in icon_files(exe) if not ic else ():
+                    try:
+                        ic = icons(f, which)
+                    except (OSError, ValueError, struct.error, IndexError):
+                        ic = {}
+                    if ic and max(ic) >= 48:
+                        break
+                    ic = {}
+            if not ic:
+                continue
+            icon, big = "office365-file-" + ext, max(ic)
+            for s in ICON_SIZES:
+                if s in ic:
+                    write(base + "/hicolor/%dx%d/mimetypes/%s.png" % (s, s, icon), ic[s], 0o644)
+            write(base + "/hicolor/scalable/mimetypes/%s.svg" % icon,  # the largest one, for the sizes that Office does not have
+                  '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="%d" height="%d" viewBox="0 0 %d %d"><image width="%d" height="%d" xlink:href="data:image/png;base64,%s"/></svg>\n'
+                  % ((big,) * 6 + (base64.b64encode(ic[big]).decode(),)), 0o644)
+            for theme, places in themes.items():
+                for sub, s in places:
+                    end = ".png" if s in ic and s in ICON_SIZES else ".svg"
+                    link = "%s/%s/%s/%s" % (base, theme, sub, icon)
+                    os.makedirs(os.path.dirname(link), exist_ok=True)
+                    for e in (".png", ".svg"):
+                        if os.path.lexists(link + e):
+                            os.remove(link + e)
+                    source = base + "/hicolor/" + ("%dx%d" % (s, s) if end == ".png" else "scalable") + "/mimetypes/" + icon + end
+                    os.symlink(os.path.relpath(source, os.path.dirname(link)), link + end)
+            done.append(ext)
+            xml.append('  <mime-type type="%s">\n    <icon name="%s"/>\n  </mime-type>\n' % (mime, icon))
+    f = DATA + "/mime/packages/office365-icons.xml"
+    text = '<?xml version="1.0" encoding="UTF-8"?>\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n%s</mime-info>\n' % "".join(xml)
+    if xml and not (os.path.exists(f) and read(f) == text):
+        write(f, text, 0o644)
+        subprocess.run(["update-mime-database", DATA + "/mime"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        said["new"] = 1
+    wanted = [f[0] for a in installed() for f in FILES.get(a[0], ()) if f[3] is not None]
+    check("Office icons on doc, xls and ppt files", set(wanted) <= set(done), ", ".join(done) or "none found in the installed Office", required=False)
+    if "new" in said:
+        say("   (they appear in Thunar and on the desktop from the next time you open the desktop)")
 
 
 def suite_icon():
@@ -882,6 +1001,50 @@ def valid_font(d):
     return all(sum(struct.unpack_from(">II", d, 12 + 16 * i + 8)) <= len(d) for i in range(struct.unpack_from(">H", d, 4)[0]))
 
 
+def font_names(d):
+    """Family, style and full name inside a font file (Windows names in English)."""
+    names = {}
+    if d[:4] == b"\0\1\0\0" and valid_font(d):
+        for i in range(struct.unpack_from(">H", d, 4)[0]):
+            tag, _, o, _ = struct.unpack_from(">4sIII", d, 12 + 16 * i)
+            if tag == b"name":
+                n, s = struct.unpack_from(">HH", d, o + 2)
+                for j in range(n):
+                    plat, enc, lang, name, size, at = struct.unpack_from(">6H", d, o + 6 + 12 * j)
+                    if (plat, lang) == (3, 0x409) and name in (1, 2, 4):
+                        names[name] = d[o + s + at:o + s + at + size].decode("utf-16-be", "replace")
+    return names.get(1), names.get(2), names.get(4)
+
+
+def interface_font():
+    """Menus and boxes are drawn with GDI, which only knows the fonts of Windows/Fonts; the rest of Office finds Segoe UI among the cloud
+    fonts that Office itself downloaded. With another font in the menus the letters go down and their lower part is cut (docs/11).
+    Copies Segoe UI, inside this prefix, and returns the registry entries that are missing."""
+    key, items = r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\Fonts", []
+    folder = (glob.glob(P + "/drive_c/[wW]indows/[fF]onts") or [""])[0]
+    for f in sorted(glob.glob(P + "/drive_c/users/*/AppData/Local/Microsoft/FontCache/*/CloudFonts/Segoe UI*/*.ttf")) if folder else ():
+        try:
+            family, style, full = font_names(read(f, "rb"))
+        except (OSError, struct.error):
+            continue
+        if family not in ("Segoe UI", "Segoe UI Light", "Segoe UI Semilight", "Segoe UI Semibold") or not full:
+            continue
+        name = "office365-" + re.sub(r"[^a-z]+", "-", full.lower()).strip("-") + ".ttf"
+        if value(key, full + " (TrueType)") or any(i[1] == full + " (TrueType)" for i in items):
+            continue
+        shutil.copyfile(f, folder + "/" + name)
+        items.append((key, full + " (TrueType)", name))
+    return items
+
+
+def interface_font_update():
+    if installed() and not is_open():
+        items = interface_font()
+        if items:
+            register(items)
+            say("Segoe UI is now used in the menus too (%d styles)" % len(items))
+
+
 def notify(text):
     if shutil.which("notify-send"):
         subprocess.run(["notify-send", "-i", "applications-office", "Office 365", text], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -892,15 +1055,18 @@ def fonts_auto():
     import fcntl
     which, mark = C.get("fonts"), DIR + "/fonts-ready"
     if which not in ("windows", "all") or os.path.exists(mark) and read(mark).strip() in (which, "all"):
-        return
+        return interface_font_update()
     os.makedirs(CACHE, exist_ok=True)
     lock = open(CACHE + "/fonts.lock", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return say("the fonts are already being downloaded")
-    fonts(which, auto=True)
-    write(mark, which + "\n")
+    try:
+        fonts(which, auto=True)
+        write(mark, which + "\n")
+    finally:
+        interface_font_update()
 
 
 def fonts(which, auto=False):
@@ -1051,6 +1217,7 @@ def install(a):
     settings()
     if not a.no_menu:
         menu()
+        file_icons()
         if not a.no_defaults:
             defaults()
     first_opening()
@@ -1079,6 +1246,7 @@ def adjust(a):
     settings()
     if not a.no_menu:
         menu()
+        file_icons()
         if not a.no_defaults:
             defaults()
     if not a.no_account:

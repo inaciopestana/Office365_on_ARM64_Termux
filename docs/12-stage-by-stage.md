@@ -73,7 +73,8 @@ Close the desktop and run the quick-start command again, or:
 cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-all.sh
 ```
 
-Finished stages are skipped and Office is not downloaded again. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
+Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one, and the script shows
+how to remove the old one. Programs that joined the default list later (xclip, ZapFast) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
 Nothing is ever removed by unticking it. Until 24 December 2026 the scripts were in Portuguese: an installation made with them is converted by itself.
 
 ## Only Office, on an Ubuntu 26.04 ARM64 that you already have
