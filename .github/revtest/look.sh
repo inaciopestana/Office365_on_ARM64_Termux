@@ -1,10 +1,11 @@
 # as root, in a clean Ubuntu 26.04 ARM64: the look, the Office menu and real windows of the published Soda in the taskbar
 set -u; export DEBIAN_FRONTEND=noninteractive; W=$PWD
-apt-get install -y -qq --no-install-recommends xfce4-panel xfce4-settings xfwm4 xfconf exo-utils thunar librsvg2-common dbus-x11 xvfb xauth x11-utils xdotool imagemagick fonts-dejavu-core adwaita-icon-theme python3-gi gir1.2-secret-1 xdg-utils desktop-file-utils >/dev/null
+apt-get install -y -qq --no-install-recommends xfce4-panel xfce4-settings xfwm4 xfconf exo-utils thunar librsvg2-common dbus-x11 xvfb xauth x11-utils xdotool imagemagick fonts-dejavu-core adwaita-icon-theme bubblewrap at-spi2-core xfdesktop4 python3-gi gir1.2-secret-1 xdg-utils desktop-file-utils >/dev/null
 mkdir -p /usr/local/share/tab-chroot; cp -r config/xfce /usr/local/share/tab-chroot/xfce
 TAB_USER=tab ASSUME_YES=1 APPS=xclip bash scripts/chroot/tab-apps apps 2>&1 | tail -4; command -v xclip
 TAB_USER=tab ASSUME_YES=1 bash scripts/chroot/tab-apps xfce-config 2>&1 | tail -3
 echo "@@ thunar launcher"; ls -l /home/tab/.local/share/applications; grep -n "^Icon\|^Exec\|^\[" /home/tab/.local/share/applications/thunar.desktop; diff /usr/share/applications/thunar.desktop /home/tab/.local/share/applications/thunar.desktop; dpkg -L papirus-icon-theme | grep "/user-blue-home" | head -3
+sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo -u tab bwrap --unshare-all --ro-bind / / true && echo "bwrap ok"
 bash office/first-run.sh prepare tab pt-BR word,excel,powerpoint; rm -f /home/tab/.config/autostart/office365-setup.desktop; ls -ld /home/tab/.local /home/tab/.local/share /home/tab/.local/share/applications
 cp -r office /home/tab/office; chown -R tab: /home/tab/office
 cat > /tmp/u.sh <<'U'
