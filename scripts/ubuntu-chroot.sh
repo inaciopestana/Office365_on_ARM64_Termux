@@ -465,7 +465,7 @@ export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 apt-get update
 apt-get -y install --no-install-recommends xfce4 xfce4-terminal dbus-x11 xauth \
     x11-xserver-utils x11-utils x11-xkb-utils xkb-data xfonts-base fonts-dejavu-core \
-    adwaita-icon-theme xdg-utils
+    adwaita-icon-theme xdg-utils libpulse0 pulseaudio-utils
 DESKTOP_EOF
   chmod 755 "$R/root/setup-desktop.sh"
 }
@@ -555,6 +555,16 @@ SD_EOF
   chmod 755 "$R/usr/local/bin/start-desktop"
 }
 
+# som: os programas do chroot falam com o PulseAudio do Termux (chroot-audio) em 127.0.0.1.
+# Se ja houver um default-server escolhido em /etc/pulse, nao mexe.
+audio_client() {
+  enter root /bin/bash -c '
+[ -d /etc/pulse ] || exit 0
+grep -qsE "^[[:space:]]*default-server" /etc/pulse/client.conf /etc/pulse/client.conf.d/*.conf && exit 0
+mkdir -p /etc/pulse/client.conf.d && echo "default-server = 127.0.0.1" > /etc/pulse/client.conf.d/10-termux.conf' \
+    || info "aviso: nao consegui configurar o som do chroot (docs/06)"
+}
+
 cmd_desktop_install() {
   need_root desktop-install
   guard_path
@@ -564,6 +574,7 @@ cmd_desktop_install() {
   do_mount
   info "instalando XFCE (pode demorar)"
   enter root /bin/bash /root/setup-desktop.sh || { do_umount; die "instalacao do XFCE falhou"; }
+  audio_client
   do_umount
   info "XFCE instalado."
   # apps basicos/opcionais (menu; padrao = todos). Pode ser feito depois: su -c "sh $0 apps"
@@ -638,6 +649,8 @@ cmd_office() {
   of_i=${OFFICE_IDIOMA:-pt-BR}
   case $of_i in [a-z][a-z]-[A-Z][A-Z]|[a-z][a-z][a-z]-[A-Z][A-Z]) ;; *) die "OFFICE_IDIOMA invalido: $of_i (ex.: pt-BR, en-US)" ;; esac
   of_livre=$(df -k "$R" | awk 'END {print $(NF-2)}')
+  # com o Office ja instalado, isto so atualiza os arquivos: nao precisa do espaco
+  [ ! -e "$R/home/$of_u/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE" ] || of_livre=
   case $of_livre in ''|*[!0-9]*) ;; *) [ "$of_livre" -ge 14000000 ] || die "o Office precisa de uns 14 GB livres em /data" ;; esac
   install_helpers || die "nao consegui preparar os arquivos do repositorio"
   D=$R/usr/local/share/tab-chroot/office
@@ -985,6 +998,8 @@ VK_EOF
     enter root /bin/bash -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get -y install --no-install-recommends gnome-themes-extra' \
       || info "aviso: nao consegui instalar o tema; o modo escuro do GTK3 ainda vale"
   fi
+
+  audio_client
 
   # governor performance: DESLIGADO por padrao (opt-in: touch /data/local/ubuntu/perf)
   if [ -e "$ROOT_DIR/perf" ]; then perf_on; fi

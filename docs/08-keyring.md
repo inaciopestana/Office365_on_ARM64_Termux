@@ -13,7 +13,8 @@ sign-in bridge keeps the Microsoft account ([11](11-office-internals.md)). All o
 | D-Bus session | `start-desktop` ends with `dbus-launch --exit-with-session startxfce4`; `DBUS_SESSION_BUS_ADDRESS` points to `/tmp/dbus-…` |
 | Vault | `~/.local/share/keyrings/Default_keyring.keyring`, **without a password** (a text file that begins with `[keyring]`), named as the default in `~/.local/share/keyrings/default` |
 
-`ubuntu-chroot.sh apps` (Chrome, Claude) and `ubuntu-chroot.sh office` install the packages. The PAM files installed by
+`ubuntu-chroot.sh apps` (Chrome, Claude) installs `gnome-keyring` and `libsecret-1-0`; `ubuntu-chroot.sh office` adds `gcr`, `gcr4` and `libsecret-tools` (the
+`secret-tool` command); `dbus-x11` comes with the desktop. The PAM files installed by
 `libpam-gnome-keyring` do not matter here: the desktop is started without a login screen, so nothing unlocks a vault for you.
 
 ## With or without a password?

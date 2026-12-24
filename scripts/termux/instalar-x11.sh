@@ -37,7 +37,9 @@ case "$VARIANT" in
   sharedUid) APK_BASE=termux-x11-universal-sharedUid-debug ;;
   *) echo "ERRO: X11_VARIANT deve ser universal ou sharedUid"; exit 1 ;;
 esac
-APK_NAME=$APK_BASE.apk          # o nome final (com -defaults, se for o caso) e escolhido depois da pergunta
+APK_NAME=$APK_BASE.apk          # o nome final (com -defaults, ou o do nightly) e escolhido depois da pergunta
+# nomes atuais no nightly oficial (o projeto trocou "universal-debug" por "default-release" em dezembro de 2026)
+case "$VARIANT" in universal) APK_OFICIAL=termux-x11-default-release.apk ;; *) APK_OFICIAL=termux-x11-sharedUid-release.apk ;; esac
 
 TMP=${TMPDIR:-$HOME}/.x11inst.$$
 mkdir -p "$TMP" || exit 1
@@ -122,6 +124,7 @@ esac
 
 # ---------- obter o APK ----------
 [ "$ESC" = nopinch ] && APK_NAME=$APK_BASE-defaults.apk
+[ "$ESC" = normal ] && APK_NAME=$APK_OFICIAL
 APK=$HOME/$APK_NAME      # fica no HOME: o instalador do Android le o arquivo depois que este script termina
 if [ "$ESC" = nopinch ] || [ "$ESC" = nopinch-plain ]; then
   SRC=$APKDIR/$APK_NAME
@@ -136,7 +139,7 @@ if [ "$ESC" = nopinch ] || [ "$ESC" = nopinch-plain ]; then
 else
   command -v curl >/dev/null 2>&1 || { echo "ERRO: falta curl (rode scripts/termux/bootstrap-termux.sh)"; exit 1; }
   echo "Baixando $NIGHTLY/$APK_NAME ..."
-  curl -fL --retry 3 -o "$APK" "$NIGHTLY/$APK_NAME" || { echo "ERRO: download falhou"; exit 1; }
+  curl -fL --retry 3 -o "$APK" "$NIGHTLY/$APK_NAME" || { echo "ERRO: download falhou. Veja os nomes atuais em https://github.com/termux/termux-x11/releases/tag/nightly ou use X11_CHOICE=nopinch"; exit 1; }
   [ "$(head -c2 "$APK")" = PK ] || { echo "ERRO: o arquivo baixado nao parece um APK"; exit 1; }
   echo "SHA-256 do que foi baixado (build nightly muda; nao ha valor fixo para conferir):"
   sha256sum "$APK"
@@ -145,8 +148,8 @@ echo "APK pronto: $APK_NAME ($(wc -c < "$APK") bytes)"
 
 # ---------- ja existe um Termux:X11? (trocar entre oficial e no_pinch pode exigir desinstalar) ----------
 if [ "$HAVE_ROOT" = 1 ] && su -c "pm path $PKG_X11" 2>/dev/null | grep -q package:; then
-  echo "Ja existe um Termux:X11 instalado. O oficial e o no_pinch sao assinados com a mesma chave de teste do upstream e, em tese, atualizam"
-  echo "um ao outro (nao verificado contra o APK oficial), mas as variantes universal e sharedUid NAO se atualizam entre si:"
+  echo "Ja existe um Termux:X11 instalado. O oficial e o no_pinch usam a mesma chave de teste do projeto original e, por isso, devem atualizar"
+  echo "um ao outro; mas as variantes universal e sharedUid NAO se atualizam entre si:"
   echo "nesse caso desinstale antes. ATENCAO: o padrao novo so vale se o app NAO tiver preferencias salvas;"
   echo "desinstalar apaga as preferencias antigas (ou rode depois: su -c \"sh ~/ubuntu-chroot.sh x11-prefs\")."
   if [ "$INTERATIVO" = 1 ]; then

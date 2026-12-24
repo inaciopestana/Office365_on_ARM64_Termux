@@ -2,9 +2,11 @@
 # Alternativa para quem manda os arquivos por 'adb push' em vez de clonar o repositorio no Termux.
 # Instala ubuntu-chroot.sh (home do Termux), start e chroot-audio (PATH do Termux).
 #
-#   adb push scripts/ubuntu-chroot.sh scripts/termux/start scripts/termux/chroot-audio /sdcard/Download/
+#   adb push scripts/ubuntu-chroot.sh scripts/termux/start scripts/termux/chroot-audio scripts/termux/instalar-via-adb.sh /sdcard/Download/
 #   (Termux)  su -c "sh /sdcard/Download/instalar-via-adb.sh"
 #
+# Serve para instalar e abrir o Ubuntu com XFCE. Os comandos apps, teclado, chrome-idioma, xfce-config e office precisam
+# dos outros arquivos do repositorio: para eles, clone o repositorio no Termux e rode instalar.sh.
 # So copia 3 arquivos dentro dos dados do Termux; nao toca em particoes nem no rootfs.
 
 D=${D:-/sdcard/Download}

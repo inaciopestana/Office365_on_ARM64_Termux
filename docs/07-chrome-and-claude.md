@@ -76,7 +76,8 @@ The EGL/Xlib warnings from Chrome/Electron are filtered by `start-desktop` as de
 - `claude-desktop` 19.39161.4 (arm64) from `https://downloads.claude.ai/claude-desktop/apt/stable stable main`, launched with `--no-sandbox`; the
   sign-in is kept in the keyring ([08](08-keyring.md)).
 
-- Claude Code in the terminal is a different product and is not covered by this menu.
+Claude Code in the terminal is a different product and is not covered by this menu.
 
-*Sources:* Google's arm64 Linux Chrome package and apt repository (Chrome for Linux ARM64 announcement coverage: OMG! Ubuntu,
-Korben, CNX Software); Anthropic's Claude Desktop for Linux documentation and release notes (beta from 2026-06-30).
+*Sources:* [Google's announcement of Chrome for ARM64 Linux](https://blog.google/chromium/bringing-chrome-to-arm64-linux-devices/),
+[OMG! Ubuntu on the arm64 package](https://www.omgubuntu.co.uk/2026/07/chrome-arm64-linux-available), and
+[Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux) (Anthropic's documentation).

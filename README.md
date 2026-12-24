@@ -64,7 +64,7 @@ same script again: it continues from there. Office in another language: `OFFICE_
 
 ```sh
 # --- Termux (no root), inside the cloned folder ---
-sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio
+sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio, unzip
 sh scripts/termux/instalar.sh                # asks which Termux:X11 (official or no-pinch), installs it and
                                              # ~/ubuntu-chroot.sh, start and chroot-audio
 sh scripts/termux/info-dispositivo.sh        # check build/kernel
@@ -85,7 +85,7 @@ start run apt update # command as root inside the chroot
 start stop           # unmounts everything (do this before removing the SD card)
 ```
 
-**Already have Ubuntu ARM64 with a desktop, on another device?** Part 2 also works alone: `sudo bash office/dependencias.sh`, then
+**Already have Ubuntu 26.04 ARM64 with a desktop, on another device?** Part 2 also works alone: `sudo bash office/dependencias.sh`, then
 `python3 office/office365.py instalar` in a terminal of the desktop. Chrome for ARM64 must be installed. Other devices were not tested.
 
 > The script file names and their messages are still in Portuguese (`instalar.sh`, `info-dispositivo.sh`, …); the
@@ -129,8 +129,10 @@ Details: [03 – chroot](docs/03-chroot-ubuntu-2604.md) · [04 – desktop](docs
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, 150% DPI, xfwm4, Thunar): his original xfconf XML files |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
-| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar-tudo.sh` = everything, `instalar.sh`, `instalar-x11.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`instalar-tudo.sh` = everything, `instalar.sh`, `instalar-x11.sh`, `instalar-via-adb.sh`), `bootstrap-termux.sh`, `info-dispositivo.sh` |
 | [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-sessao-init` (first-session shortcut), `chrome-certo`, `info-gpu.sh` |
+| [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
+| [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 
 ## Verification status
 
@@ -148,7 +150,7 @@ animations, 150% scale.
   first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested separately.
 
 **Simulated only:** the parts that need the tablet: the one-command installer in Termux (`instalar-tudo.sh`, with stand-ins for `su`, downloads and the chroot), the apps menu, the
-keyboard and language choices, `x11-prefs`, the sign-in (real keyring, simulated server)
+keyboard and language choices, `x11-prefs`, the sound setting written by the script, the sign-in (real keyring, simulated server)
 and the automatic download of Office's cloud fonts (simulated server).
 
 **Never done yet:**

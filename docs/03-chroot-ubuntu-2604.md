@@ -10,13 +10,17 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 | `fetch` | **no** (plain Termux) | Downloads the `ubuntu-base 26.04 arm64` rootfs (checks the official SHA256) and the KGSL Mesa (checks the GitHub digest). Goes to `~/ubuntu-dl/` |
 | `check` | yes | uid, kernel, SELinux, busybox, `/data`, `/dev/kgsl-3d0`, whether downloads exist |
 | `install [user]` | yes | Extracts to `/data/local/ubuntu/rootfs`, sets up network/hostname/locale/timezone, creates the user (default `tab`), installs base + Mesa and **holds** the Mesa packages |
-| `desktop-install` | yes | Installs XFCE and utilities |
+| `desktop-install` | yes | Installs XFCE and utilities; at the end it offers the apps menu |
 | `desktop` | yes | Starts Termux:X11 as root and XFCE as the chroot user (this is what `start` does) |
 | `start [user\|root]` | yes | Shell in the chroot |
 | `run <cmd>` / `root` | yes | Command/shell **as root** of the chroot |
 | `stop` | yes | Kills chroot processes and unmounts everything |
 | `status` | yes | Shows the mounts and SELinux |
 | `perf on\|off\|status` | yes | CPU `performance` governor (sysfs only; reverts on reboot). Opt-in |
+| `apps` | yes | Menu of optional apps: Chrome, Claude, Thunar… ([04](04-desktop-xfce-termux-x11.md)) |
+| `teclado` / `chrome-idioma` | yes | Keyboard layout ([04](04-desktop-xfce-termux-x11.md)) / Chrome's language ([07](07-chrome-and-claude.md)) |
+| `xfce-config` | yes | Applies the author's XFCE layout ([04](04-desktop-xfce-termux-x11.md)) |
+| `x11-prefs` | yes | Applies the recommended Termux:X11 settings ([02b](02b-termux-x11-no-pinch.md)) |
 | `office` | yes | Installs the dependencies of Office and prepares its installation in the desktop ([10](10-install-office.md)) |
 | `purge` | yes | Deletes the rootfs (refuses if anything is mounted; asks for "SIM") |
 

@@ -39,7 +39,8 @@ connection takes longer. It does this:
 | Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files |
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 
-If something fails or you close the terminal, run `office365 instalar` again: finished stages are skipped.
+If something fails or you close the terminal, open the desktop again (the terminal comes back until the installation ends) or run
+`office365 instalar`: finished stages are skipped.
 
 ### 3. First time in Word
 
@@ -68,8 +69,10 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 parar` | ends Office, Wine and the sign-in bridge |
 | `office365 fontes ver`, `windows` or `tudo` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
 | `office365 composicao nova` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
+| `office365 registro liga` / `desliga` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
 
-The commands and messages are in Portuguese, like the other scripts of this repository.
+The commands and messages are in Portuguese, like the other scripts of this repository. To update these scripts later, repeat steps 1 and 2: Office is
+not installed again.
 
 Options of `office365 instalar`: `--idioma en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
 `--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefixo FOLDER`, `--sem-conta`, `--sem-menu`,
@@ -94,9 +97,12 @@ Everything lives in these places; delete them with the desktop's file manager or
 ~/.config/office365, ~/.cache/office365
 ~/.local/bin/office365, ~/.local/bin/office365-retorno-login
 ~/.local/share/applications/office365-*.desktop, ~/.config/menus/applications-merged/office365.menu
+~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*.png
+~/.config/autostart/office365-instalar.desktop (only if the installation did not finish)
 ```
 
-`~/.config/mimeapps.list.antes-office365` is the copy of the file associations from before the installation.
+`~/.config/mimeapps.list.antes-office365` is the copy of the file associations from before the installation. The sign-in stays in the keyring
+([08](08-keyring.md)) until you delete it there.
 
 ## Credits
 

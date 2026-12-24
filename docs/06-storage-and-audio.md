@@ -27,13 +27,14 @@ pulseaudio --start --exit-idle-time=-1 \
   --load="module-sles-sink"
 ```
 
-In the chroot, the client must point to `127.0.0.1`. On the author's tablet (checked on 2026-12-23) that is one line in `/etc/pulse/client.conf`:
+In the chroot, the client must point to `127.0.0.1`. `desktop-install` installs `libpulse0` and `pulseaudio-utils`, and `start` writes this line to
+`/etc/pulse/client.conf.d/10-termux.conf`, unless a `default-server` is already set in `/etc/pulse`:
 
 ```ini
 default-server = 127.0.0.1
 ```
 
-with the packages `libpulse0`, `pulseaudio-utils` and `pulseaudio` (17.0) installed in the chroot. The chroot's own PulseAudio server is not
-used; `pactl info` must show `Server String: 127.0.0.1` and `Default Sink: OpenSL_ES_sink`. Office and Chrome use `libpulse0` directly.
+On the author's tablet (checked on 2026-12-23) the same line is in `/etc/pulse/client.conf`. The chroot does not run a PulseAudio server of its
+own; `pactl info` must show `Server String: 127.0.0.1` and `Default Sink: OpenSL_ES_sink`. Office and Chrome use `libpulse0` directly.
 
 **Microphone (untested):** would need `module-sles-source` in `chroot-audio`, the **Termux:API** app and the microphone permission.

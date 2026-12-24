@@ -79,12 +79,12 @@ branch's build of 2026-12-21, byte for byte (same SHA-256).
    `mesa-for-android-container_*_ubuntu_resolute_arm64.tar.gz`. **The version is not pinned:** it is the newest release
    *on the day of `fetch`* (builds named `X.Y.0-devel-YYYYMMDD`, synced with upstream). The GitHub SHA256 digest is checked.
 2. `install` (phase `gpu-pre`) installs the Ubuntu packages (`libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0
-   mesa-libgallium mesa-vulkan-drivers libvulkan1 libegl1 vulkan-tools mesa-utils`), **extracts the tarball over** the
+   mesa-libgallium mesa-vulkan-drivers libvulkan1 libegl1 vulkan-tools mesa-utils mesa-utils-bin`), **extracts the tarball over** the
    rootfs (`tar -xzp … --no-overwrite-dir`) and runs `ldconfig`.
-3. Phase `gpu-post`: `apt-mark hold` on those packages, so `apt upgrade` does **not** overwrite the KGSL Mesa.
+3. Phase `gpu-post`: `apt-mark hold` on the first six of them (the ones the tarball replaces), so `apt upgrade` does **not** overwrite the KGSL Mesa.
 
-Variables (in `/etc/profile.d/10-kgsl.sh`, `/etc/environment` and `start-desktop`):
-`MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`, `VK_LOADER_DRIVERS_DISABLE='*lvp*'`.
+Variables: `MESA_LOADER_DRIVER_OVERRIDE=kgsl` and `TU_DEBUG=noconform` (in `/etc/profile.d/10-kgsl.sh`, `/etc/environment` and `start-desktop`), and
+`VK_LOADER_DRIVERS_DISABLE='*lvp*'` (in `/etc/profile.d/11-vulkan.sh` and `start-desktop`).
 
 ## Version in use (measured on the author's tablet, 2026-12-23)
 

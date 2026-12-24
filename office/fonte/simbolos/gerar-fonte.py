@@ -1,5 +1,4 @@
 import sys,math
-from fontTools.ttLib import TTFont
 from fontTools import subset
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 BASE,SAI=sys.argv[1:3]; NOME='Simbolos Office ARM64'

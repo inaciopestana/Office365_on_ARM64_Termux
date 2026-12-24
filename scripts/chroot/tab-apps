@@ -201,7 +201,7 @@ item_chrome() {
     apt-get -y install "$d/chrome.deb" || { rm -rf "${d:?}"; return 1; }   # via apt: resolve as dependencias
     rm -rf "${d:?}"
   fi
-  apt_se_faltar gnome-keyring libsecret-1-0       # o Chrome guarda chaves no chaveiro (doc 08)
+  apt_se_faltar gnome-keyring libsecret-1-0       # o Chrome guarda chaves no chaveiro (docs/08)
   local l; l=$(escolher_idioma_chrome) || { warn "idioma do Chrome invalido; Chrome instalado mas sem atalho configurado (rode: chrome-idioma)"; return 1; }
   gravar_launcher_chrome "$l"
   mkdir -p "$UH/.local/bin"
@@ -228,8 +228,8 @@ item_claude() {
     apt_i claude-desktop || return 1
   fi
   apt_se_faltar gnome-keyring libsecret-1-0       # o login do app fica guardado no chaveiro
-  # Electron recusa/quebra sem sandbox no chroot (mesma razao do Chrome). NAO TESTADO no tablet:
-  # copia o atalho do pacote para a home e acrescenta --no-sandbox.
+  # Electron nao abre com sandbox no chroot (mesma razao do Chrome): copia o atalho do pacote para a home e
+  # acrescenta --no-sandbox. E o mesmo comando do atalho em uso no tablet do autor (docs/07).
   local f dst
   for f in /usr/share/applications/*claude*.desktop; do
     [ -f "$f" ] || continue
@@ -237,7 +237,7 @@ item_claude() {
     mkdir -p "$(dirname "$dst")"
     sed -E 's|^(Exec=[^ ]+)|\1 --no-sandbox|' "$f" | sed 's|--no-sandbox --no-sandbox|--no-sandbox|g' > "$dst"
     dono "$UH/.local/share/applications"
-    info "atalho do Claude: $dst (com --no-sandbox; ainda nao testado no tablet)"
+    info "atalho do Claude: $dst (com --no-sandbox)"
   done
 }
 
@@ -279,7 +279,7 @@ selecionar() {
 }
 
 cmd_apps() {
-  local sel x falhou="" quer_atalho=0
+  local sel x falhou=""
   sel=$(selecionar) || exit 1
   [ -n "$sel" ] || { info "nada selecionado"; return 0; }
   info "selecionados: $sel"

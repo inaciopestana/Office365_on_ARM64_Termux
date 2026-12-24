@@ -28,7 +28,7 @@ EOT
     if python3 "$AQUI/office365.py" instalar --idioma "${2:-pt-BR}"; then
       rm -f "$F"
     else
-      echo; echo "Nao terminou. O que ja foi feito fica guardado. Para continuar: python3 $AQUI/office365.py instalar"
+      echo; echo "Nao terminou. O que ja foi feito fica guardado. Para continuar: python3 $AQUI/office365.py instalar --idioma ${2:-pt-BR}"
       printf 'Tentar de novo sozinho na proxima vez que o desktop abrir? [S/n] '
       read -r r || r=s
       case "$r" in n|N) rm -f "$F" ;; esac

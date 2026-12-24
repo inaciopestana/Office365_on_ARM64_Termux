@@ -23,7 +23,7 @@ echo "ok"
 
 etapa "1/7 pacotes do Termux"
 if command -v curl >/dev/null && command -v tar >/dev/null && command -v busybox >/dev/null && command -v pulseaudio >/dev/null && command -v unzip >/dev/null; then echo "ja instalados"
-else sh "$D/bootstrap-termux.sh" && pkg install -y unzip || morre "pacotes do Termux"; fi
+else sh "$D/bootstrap-termux.sh" || morre "pacotes do Termux"; fi
 
 etapa "2/7 Termux:X11 e comandos"
 sh "$D/instalar.sh" || morre "instalar.sh"

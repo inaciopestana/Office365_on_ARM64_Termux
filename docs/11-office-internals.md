@@ -7,7 +7,8 @@ Read this if something breaks or if you want to adapt it. The guide for using it
 ```text
 menu / file  →  abrir.sh / arquivo.sh   one app at a time (lock), errors in a window
              →  iniciar.sh              environment; if an app is already open, opens the new one beside it
-             →  vigia.py                reads the files beforehand, records, reopens after a crash while opening
+             →  vigia.py                reads the files beforehand, records, reopens after a crash while opening;
+                                        when the app closes, downloads the cloud fonts once (10, step 4)
              →  lancar.sh               sign-in bridge, then Wine
 ```
 

@@ -4,8 +4,8 @@
 
 | App | Purpose | Where to get it |
 |---|---|---|
-| **Termux** | shell; runs `start` and `su` | the Termux project's GitHub/F-Droid (**not** the Play Store version, which is outdated) |
-| **Termux:X11** (APK, package `com.termux.x11`) | screen for the XFCE desktop | the author uses a **fork without touchpad pinch-zoom**: see [02b](02b-termux-x11-no-pinch.md). The stock app also works: [termux/termux-x11](https://github.com/termux/termux-x11) (releases) |
+| **Termux** | shell; runs `start` and `su` | the Termux project's GitHub or F-Droid (**not** the Play Store version). The `sharedUid` variant of Termux:X11 needs the one from **GitHub** |
+| **Termux:X11** (APK, package `com.termux.x11`) | screen for the XFCE desktop | the author uses a **fork without touchpad pinch-zoom**: see [02b](02b-termux-x11-no-pinch.md). The stock app also works: [termux/termux-x11](https://github.com/termux/termux-x11/releases/tag/nightly) (nightly) |
 | **KernelSU manager** | authorizing Termux's `su` | KernelSU for Samsung [`samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), used by the author; see [step 0](01-temporary-root-dfroot.md) |
 | *(optional)* Termux:API | only to try the microphone ([06](06-storage-and-audio.md)) | same source as Termux |
 
@@ -15,12 +15,13 @@ The X server used is **the one inside the Termux:X11 APK**: `ubuntu-chroot.sh` s
 ## Termux packages
 
 ```sh
-sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulseaudio
+sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulseaudio unzip
 ```
 
 - `curl` and `tar`: download and extract the rootfs and Mesa.
 - `busybox`: the script uses `busybox mount/chroot`; without it it falls back to `/system/bin/toybox` (**untested**).
 - `pulseaudio`: chroot sound.
+- `unzip`: opens the Mesa build kept in `mesa/`.
 
 ## Install the scripts
 
@@ -33,7 +34,11 @@ asks which **Termux:X11** you want — the official nightly or the author's no-t
 Details in [02b](02b-termux-x11-no-pinch.md). Skip that step with `SKIP_X11=1 sh scripts/termux/instalar.sh`.
 
 Installs `~/ubuntu-chroot.sh`, `$PREFIX/bin/start` and `$PREFIX/bin/chroot-audio` (with `.bak` copies of old ones).
-Alternative through `adb push` (uses root to copy from `/sdcard/Download`): `scripts/termux/instalar-via-adb.sh`.
+It also copies `scripts/chroot/`, `config/xfce/` and `office/` to `~/tab-chroot-files`, which the `apps`, `teclado`, `chrome-idioma`, `xfce-config` and
+`office` commands need.
+
+Alternative through `adb push` (uses root to copy from `/sdcard/Download`): `scripts/termux/instalar-via-adb.sh`. It installs only the three
+commands, enough for Ubuntu and XFCE; for the commands listed above, clone the repository.
 
 ## Check
 
@@ -42,4 +47,5 @@ sh scripts/termux/info-dispositivo.sh
 su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, /dev/kgsl-3d0, downloads
 ```
 
-`check` must show `uid: 0` and a `/dev/kgsl-3d0`. At least **3 GB free** in `/data` are required by `install`.
+`check` must show `uid: 0` and a `/dev/kgsl-3d0`. `install` requires at least **3 GB free** in `/data`, and
+`office` another **14 GB**; plan for about 20 GB in all.

@@ -16,7 +16,7 @@ say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 
 viva() {  # a ponte do pid gravado ainda e a nossa?
   local p; p="$(cat "$RUNDIR/ponte.pid" 2>/dev/null)" || return 1
-  [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'bottles\.backend\.identity_ui --serve'
+  [ -n "$p" ] && [[ "$(tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline")" == *'bottles.backend.identity_ui --serve'* ]]
 }
 limpa() {  # so os arquivos que este script cria na pasta da ponte
   find "${RUNDIR:?}" -maxdepth 1 -type s -name '*.sock' -delete 2>/dev/null

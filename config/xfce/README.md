@@ -9,7 +9,7 @@ plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean
 | `xsettings.xml` | DPI 144 (150%), `WindowScalingFactor` 1, cursor size 34, theme `Adwaita-dark`, icons `Papirus`; everything else left at XFCE defaults |
 | `xfce4-panel.xml` | one panel at the bottom, 49 px, 100% wide, locked: applications menu → Docklike → expanding separator → system tray → clock (`%d/%m/%Y`) |
 | `docklike-4.rc` | Docklike: pinned `google-chrome` and `thunar`, icon size 47, indicator style 1 |
-| `xfwm4.xml` | theme `Default-xhdpi`, buttons `O|SHMC`, windows centered, compositor **off**, 1 workspace |
+| `xfwm4.xml` | theme `Default-xhdpi`, buttons `O\|SHMC`, windows centered, compositor **off**, 1 workspace |
 | `thunar.xml` | compact view, hidden files shown, 32 px side-pane icons |
 
 Apply with `su -c "sh ~/ubuntu-chroot.sh xfce-config"` (desktop must be stopped; backups are kept as `*.bak-<date>`).

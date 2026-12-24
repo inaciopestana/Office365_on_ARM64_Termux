@@ -53,15 +53,25 @@ The installer registers the second one, only inside the Office prefix. To try th
 
 ## Build it yourself
 
-GitHub Actions, in a fork of the fork (free on public repositories; about 30 to 50 minutes):
+GitHub Actions, in a fork of the fork (free on public repositories; the published build took 27 minutes). When you fork, untick the option that copies only the
+default branch: the code is in the branch `link-records-39-geometries`.
 
 ```sh
 gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=aarch64            # complete runner
+```
+
+Extract the runner from the run's artifact, copy `windows.ui.2108.dll` from the published zip to its `share/office365/` folder, and use it with
+`office365 instalar --runner FOLDER`.
+
+The single zip, with its tests and the release, is made by a second command. It works only in the author's fork, because it takes `windows.ui.2108.dll` from the
+build that produced it there:
+
+```sh
 gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=office-bundle \
-  -f bundle_run_id=<run of the first command> -f bundle_tag=soda-office365-rN                      # single zip, tests and release
+  -f bundle_run_id=<run of the first command> -f bundle_tag=soda-office365-rN
 ```
 
 `office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
 file dialog in a local folder and in a simulated cloud folder, and the loading of the second `windows.ui`. The same checks fail on the
-earlier runner, so they do detect the defects. It fetches `windows.ui.2108.dll` from the build that produced it; when GitHub deletes that
-artifact (March 2027), take the file from this release instead.
+earlier runner, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
+the release.

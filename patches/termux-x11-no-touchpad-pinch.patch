@@ -8,7 +8,6 @@ cover) no longer zoom the X11 screen. Pinch on the touchscreen and the
 ZOOM_* extra keys keep working.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01E5ctT262reAdQncGtH359p
 ---
  .../main/java/com/termux/x11/input/TouchInputHandler.java   | 6 +++++-
  1 file changed, 5 insertions(+), 1 deletion(-)
@@ -46,7 +45,6 @@ SOURCE_TOUCHPAD (e.g. the Book Cover Keyboard trackpad) keep it, and the
 Automatic setting now also works in the hardware mouse path.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01E5ctT262reAdQncGtH359p
 ---
  .../java/com/termux/x11/input/TouchInputHandler.java | 12 +++++++++++-
  1 file changed, 11 insertions(+), 1 deletion(-)

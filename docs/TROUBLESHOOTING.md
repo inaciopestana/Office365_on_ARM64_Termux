@@ -6,7 +6,7 @@
 | `ERRO: precisa ser root` ("must be root") | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
 | `ln: cannot create symbolic link … dev/fd/fd` | It was from the 2nd run; fixed with `ln -sfn` in the current script |
 | `sudo` prints "Killed" | Samsung DEFEX kills *setuid*. Use the bridge's `sudo` (desktop open) or `start run <cmd>` |
-| `sudo: a ponte nao esta ativa` (bridge not active) | The bridge only exists with the desktop open through `start`. Outside it: `start run <cmd>` |
+| `sudo: ponte indisponivel` or `sudo: a ponte nao esta ativa` (bridge not available / not active) | The bridge only exists with the desktop open through `start`. Outside it: `start run <cmd>` |
 | X server does not start | See `/data/local/ubuntu/x11.log`; the script tries `setenforce 0` if SELinux is *Enforcing* |
 | White screen on the desktop | xfwm4 compositor (off by default; do not create `~/.comp`) |
 | Empty screen on the 2nd desktop launch | The script cleans `~/.ICEauthority` and `~/.cache/sessions`; run `start` again |
@@ -15,13 +15,15 @@
 | `MESA-LOADER: failed to retrieve device information`, `AT-SPI`, `ConsoleKit`, `No GPG agent`, `pm-is-supported`, `Glycin running without sandbox` | Warnings that appeared on every one of the author's desktop starts, with the desktop working normally |
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
+| No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
+| `download falhou` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | Lost everything after a reboot | Root and the mounts disappear; the rootfs stays in `/data/local/ubuntu`. Redo root and run `start` |
 | I want to start over | `su -c "sh ~/ubuntu-chroot.sh purge"` (refuses if mounts exist; type SIM) and redo `install` |
 
 ## Office
 
-Start with `office365 ver`. Logs: `~/.cache/office365` (`instalacao.log`, `menu-*.log`, `ponte.log`). Do not publish them without looking: file
+Start with `office365 ver`. Logs: `~/.cache/office365` (`instalacao.log`, `menu-*.log`, `ponte.log`, `fontes.log`). Do not publish them without looking: file
 names can appear.
 
 | Symptom | Cause / what to do |
@@ -37,6 +39,7 @@ names can appear.
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/queda-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
 | Square instead of a symbol | `office365 ajustar`; for other fonts, `office365 fontes tudo` |
+| Fonts with a cloud were not downloaded | see `fontes.log`; open Word's font list once, close Word, or run `office365 fontes tudo` ([10](10-install-office.md)) |
 | Text too small or too big | `office365 ajustar --dpi 120` (96, 120, 144, 168 or 192) |
 | Very slow name lookups, OneDrive takes 10 s | the app was opened without the launcher (`RES_OPTIONS`) |
 

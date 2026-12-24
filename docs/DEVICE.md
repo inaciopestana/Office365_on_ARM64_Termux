@@ -1,6 +1,6 @@
 # Reference device and how to collect yours
 
-Real output of `scripts/termux/info-dispositivo.sh` on the author's tablet (2026-12-23, Termux without root):
+Output of `scripts/termux/info-dispositivo.sh` on the author's tablet (2026-12-23, Termux without root; the `selinux=` and `kgsl=` lines are left out):
 
 ```
 modelo=SM-X710

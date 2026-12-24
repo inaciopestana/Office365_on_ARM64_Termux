@@ -69,7 +69,8 @@ have the new values (table below). This is why a fresh install already matches t
 - `termux-x11-universal-debug.apk` — the regular variant, **the one the author uses**.
 - `termux-x11-universal-sharedUid-debug.apk` (artifact `termux-x11-sharedUid-debug`) — according to the upstream
   README, Android gives less CPU time to apps that are not on screen, and this variant runs as part of Termux itself so
-  Termux is not slowed down while Termux:X11 is in front. Pick this one if you see slowdowns.
+  Termux is not slowed down while Termux:X11 is in front. Pick this one if you see slowdowns. It only works with the Termux app installed
+  **from GitHub**, not from F-Droid (the signatures must match).
 - The **companion package** (`.deb` / `.pkg.tar.xz`) is **not needed** here: `ubuntu-chroot.sh` starts the X server from
   the APK itself ([02](02-apps-and-termux.md)).
 
@@ -95,8 +96,8 @@ The script prints the state Android reports after the request instead of assumin
 **2. Which Termux:X11?** It asks, with a short explanation of the difference:
 
 1. **normal** — the official *nightly* build from [termux/termux-x11](https://github.com/termux/termux-x11), downloaded
-   from GitHub (`.../releases/download/nightly/termux-x11-universal-debug.apk`). Nothing to verify against (the nightly
-   changes), so it prints the SHA-256 of what it downloaded. Pinch on the touchpad **zooms** the X11 screen.
+   from GitHub (`.../releases/download/nightly/termux-x11-default-release.apk`, or `termux-x11-sharedUid-release.apk`; upstream
+   renamed them in December 2026). Nothing to verify against (the nightly changes), so it prints the SHA-256 of what it downloaded. Pinch on the touchpad **zooms** the X11 screen.
 2. **no_pinch** — the author's build from [`apk/`](../apk/) (the `-defaults` one: no touchpad pinch **and** the
    settings below preset), no internet needed; the SHA-256 is **checked against `apk/SHA256SUMS`** and the script
    refuses to install on a mismatch. Touchpad pinch does **not** zoom. (`X11_CHOICE=nopinch-plain` installs the older
@@ -104,10 +105,9 @@ The script prints the state Android reports after the request instead of assumin
 3. **skip** — already installed, or you will install it yourself.
 
 Then it installs the APK: with root through `pm install` (no screens); otherwise through `termux-open`, and you confirm
-*Install* on the Android screen. **Signing:** the official nightly and the fork builds are debug builds signed with the same
-test key that is checked into the upstream repository (`testkey_untrusted.jks`); I verified that the fork's old and new APKs
-carry an identical certificate, but did **not** compare against a downloaded official nightly APK. They should therefore update
-over each other. What does **not** update over each
+*Install* on the Android screen. **Signing:** upstream signs all its builds, the nightly included, with the test key kept in its own repository
+(`testkey_untrusted.jks`), and the fork has the same file. The four APKs in `apk/` carry one and the same certificate. The official APK itself was not
+downloaded to compare, but the builds should update over each other. What does **not** update over each
 other are the **`universal`** and **`sharedUid`** variants (`sharedUid` declares `android:sharedUserId="com.termux"`): switching
 between those needs an uninstall first — with root the script offers to do it. Uninstalling also clears the app's
 saved preferences, which is what lets the new defaults apply.
