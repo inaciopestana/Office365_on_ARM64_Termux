@@ -148,12 +148,16 @@ def show(text, t0, w):
         last = None
         k = 0
         for t, a, b, x in rows:
-            if (a, b) == (pid, tid) and start - 0.3 <= t < start + 45 and re.search(r"winhttp|winsock", x) and not re.search(r"(?i)header|authoriz|cookie|query_option|set_option|callback|WinHttp(Set|Query)Option|crack|Add", x):
+            if (a, b) == (pid, tid) and start - 0.3 <= t < start + 45 and re.search(r"winhttp|winsock", x) and not re.search(r"(?i)header|authoriz|cookie|grab_object|release_object|free_handle|recv |ReadFile|read_line|async_recv|ioctl|query_option|set_option|callback|WinHttp(Set|Query)Option|crack|Add", x):
                 k += 1
-                if k > 90:
+                if k > 25:
                     break
                 say("   %s%s %s" % (hm(t + off), " (+%.1f s)" % (t - last) if last and t - last > 1 else "", clean(x)))
                 last = t
+    try:
+        say("   address given to Office: " + o.read(CACHE + "/names").strip())
+    except OSError:
+        pass
     say("   -- the same server, tried from outside Wine")
     bad = [x for x in w.native if "FAILED" in x[2]]
     say("   %d attempts, %d failed" % (len(w.native), len(bad)))
@@ -180,6 +184,10 @@ kept = [(x, os.path.join(SAFE, "kept-" + os.path.basename(x))) for x in glob.glo
 for a, b in kept:
     shutil.copy2(a, b)
 say("Word opens and closes by itself %d times (about %d minutes). Do not touch it." % (OPENINGS, OPENINGS * 1.5))
+fix = os.path.exists(o.DIR + "/data/names.so")
+say("fix installed (names.so): " + ("yes" if fix else "NO: update first"))
+if fix:
+    subprocess.run([sys.executable, o.DIR + "/launcher/names.py", "--show"])
 got = 0
 try:
     for n in range(1, OPENINGS + 1):
