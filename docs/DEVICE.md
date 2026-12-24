@@ -1,5 +1,20 @@
 # Reference device and how to collect yours
 
+Everything in this repository was measured and tested on the author's tablet:
+
+| Item | Value |
+|---|---|
+| Model | Galaxy Tab S9 Wi-Fi, `SM-X710` (Snapdragon 8 Gen 2, Adreno 740) |
+| Build (`ro.build.display.id`) | `BP4A.251205.006.X710XXS6EZF1` |
+| Firmware / bootloader | `X710XXS6EZF1` (the `S6` is bootloader **binary 6**) |
+| Android / One UI | Android 16 (SDK 36), One UI 8.5 |
+| Security patch | 2026-06-05 |
+| CSC | `ZTO` |
+| **Kernel** | `5.15.189-android13-8-33413632-abX710XXS6EZF1` — `#1 SMP PREEMPT Thu Jun 18 02:34:07 UTC 2026` |
+| Architecture | `aarch64`, **4 KB** pages, with `paca pacg` (no `fpac`) and `i8mm`, `bf16`, `bti` |
+
+**Do not update the firmware** (turn off automatic updates): temporary root depends on the exact build.
+
 Output of `scripts/termux/device-info.sh` on the author's tablet (2026-12-23, Termux without root; the `selinux=` and `kgsl=` lines are left out):
 
 ```

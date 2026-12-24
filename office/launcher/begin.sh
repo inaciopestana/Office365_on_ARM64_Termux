@@ -9,6 +9,8 @@ export RES_OPTIONS="single-request-reopen timeout:1 attempts:4"
 # the server that gives Office its list of addresses: names.py finds one that answers, names.so gives it to Office (docs/11)
 export OFFICE365_NAMES="$HOME/.cache/office365/names"
 python3 "$HERE/names.py" 20 >/dev/null 2>&1 &
+# Soda gives every window the class "steam_proton"; with this, steam_app_office365-winword and so on: each app gets its own icon in the taskbar
+export SteamAppId="office365-${APP,,}"
 export LC_ALL="$O365_LOCALE" LANG="$O365_LOCALE" LANGUAGE="$O365_LANGUAGE"
 var() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -n1; }
 for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.EXE'); do

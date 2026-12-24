@@ -43,6 +43,7 @@ names can appear.
 | Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 stop` |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| A gear instead of the icons of Word, Excel and PowerPoint in the taskbar | the scripts are from before 24 December 2026: [update them](12-stage-by-stage.md#update-or-add-an-office-app-later) and open the app again |
 | Square instead of a symbol | `office365 adjust`; for other fonts, `office365 fonts all` |
 | Fonts with a cloud were not downloaded | see `fonts.log`; open Word's font list once, close Word, or run `office365 fonts all` ([10](10-install-office.md)) |
 | Text too small or too big | `office365 adjust --dpi 120` (96, 120, 144, 168 or 192) |

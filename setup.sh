@@ -111,9 +111,9 @@ options() { # the list of what will be installed; Enter accepts everything
          printf 'Number [1]: '; pick author author plain; case $PICKED in author|plain) LOOK=$PICKED ;; esac
          if [ "$LOOK" = author ]; then echo "  Scale:  1 100%   2 125%   3 150%   4 175%   5 200%"; printf 'Number [3]: '; pick 144 96 120 144 168 192
            case $PICKED in none|*,*) ;; *) XFCE_DPI=$PICKED ;; esac; fi ;;
-      5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude"
+      5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip"
          echo "  (0 = none. Chrome is always installed with Office: the sign-in needs it)"
-         printf 'Numbers separated by commas [all]: '; pick all glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude; APPS=$PICKED ;;
+         printf 'Numbers separated by commas [all]: '; pick all glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip; APPS=$PICKED ;;
       6) echo "  1 author's build: a pinch on the touchpad does not zoom the screen; comes configured (recommended)"
          echo "  2 official build   3 keep the one already installed"
          printf 'Number [1]: '; pick nopinch nopinch normal skip; case $PICKED in none|*,*) ;; *) X11_CHOICE=$PICKED ;; esac ;;

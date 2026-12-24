@@ -20,6 +20,7 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 | `GALLIUM_THREAD=0`, `WINE_UI_SERIAL=1` | avoid the black window ([05](05-gpu-mesa-kgsl.md)) |
 | `RES_OPTIONS=single-request-reopen timeout:1 attempts:4` | name lookups took 10 s in the Android network; now 0.4 s for 10 addresses |
 | `OFFICE365_NAMES`, and `LD_PRELOAD` in `launch.sh` | an address of Microsoft that answers: [the first opening](#the-first-opening) |
+| `SteamAppId=office365-winword` (or `-excel`, `-powerpnt`) | Soda comes from Valve's Wine, which gives every window the class `steam_proton`: the taskbar showed a gear and mixed the three apps. With this the class is `steam_app_office365-winword`, the one in the launchers' `StartupWMClass`. It has nothing to do with Steam |
 | `LC_ALL`, `LANG` | the Windows side takes its language and formats from here |
 
 ## Signing in

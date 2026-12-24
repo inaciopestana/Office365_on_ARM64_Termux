@@ -97,7 +97,7 @@ Everything lives in these places; delete them with the desktop's file manager or
 ~/.config/office365, ~/.cache/office365
 ~/.local/bin/office365, ~/.local/bin/office365-signin-callback
 ~/.local/share/applications/office365-*.desktop, ~/.config/menus/applications-merged/office365.menu
-~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*.png
+~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*
 ~/.config/autostart/office365-setup.desktop (only if the installation did not finish)
 ```
 

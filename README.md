@@ -4,22 +4,6 @@ Word, Excel and PowerPoint (Microsoft 365, version 2108) running **natively on U
 (SM-X710)**, without unlocking the bootloader: XFCE desktop on Termux:X11, **accelerated Adreno GPU**, a personal Microsoft account, OneDrive
 folders and saving to OneDrive. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
-This repository has the scripts and the step-by-step guides to repeat it.
-
-| Part | Content | Guides |
-|---|---|---|
-| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
-| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
-| | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
-
-What was really tested, and what was not, is in [Verification status](#verification-status).
-
-> **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
-> Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
-> reboot. The scripts were written for this tablet and firmware; on any other device, review everything before running it.
-
----
-
 ## Step 0 — everything starts with DFRoot (temporary root)
 
 Without root there is no `chroot` and no GPU access. The tablet has a **locked bootloader** (the *OEM unlock* option
@@ -27,22 +11,6 @@ is not available), so the route is a **temporary root**: a kernel exploit that l
 The tool used is **[DFRoot v4.7](https://github.com/diabl0w/DFRoot/releases/tag/v4.7)**, with KernelSU for Samsung `samsung-v2.2`
 (see [docs/01-temporary-root-dfroot.md](docs/01-temporary-root-dfroot.md)). Root lasts **until the next reboot**;
 afterwards you simply repeat the procedure.
-
-## Reference device (measured on the author's tablet)
-
-| Item | Value |
-|---|---|
-| Model | Galaxy Tab S9 Wi-Fi, `SM-X710` (Snapdragon 8 Gen 2, Adreno 740) |
-| Build (`ro.build.display.id`) | `BP4A.251205.006.X710XXS6EZF1` |
-| Firmware / bootloader | `X710XXS6EZF1` (the `S6` is bootloader **binary 6**) |
-| Android / One UI | Android 16 (SDK 36), One UI 8.5 |
-| Security patch | 2026-06-05 |
-| CSC | `ZTO` |
-| **Kernel** | `5.15.189-android13-8-33413632-abX710XXS6EZF1` — `#1 SMP PREEMPT Thu Jun 18 02:34:07 UTC 2026` |
-| Architecture | `aarch64`, **4 KB** pages, with `paca pacg` (no `fpac`) and `i8mm`, `bf16`, `bti` |
-
-More details, and how to collect yours: [docs/DEVICE.md](docs/DEVICE.md).
-**Do not update the firmware** (turn off automatic updates): temporary root depends on the exact build.
 
 ## Quick start
 
@@ -71,10 +39,24 @@ Doing it by hand, other options, updating and adding apps later: [12 – stage b
 
 ## Repository map
 
+This repository has the scripts and the step-by-step guides to repeat it.
+
+| Part | Content | Guides |
+|---|---|---|
+| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
+| | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
+
+What was really tested, and what was not, is in [Verification status](#verification-status).
+
+> **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
+> Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
+> reboot. The scripts were written for this tablet and firmware; on any other device, review everything before running it.
+
 | Path | What it is |
 |---|---|
 | [`setup.sh`](setup.sh) | The single command of the quick start |
-| [`docs/DEVICE.md`](docs/DEVICE.md) | Reference device (build, kernel) and how to collect yours |
+| [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why the firmware must not be updated, and how to collect yours |
 | [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: temporary root |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
 | [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork that stops the touchpad pinch-zooming the screen (build, patch, install; APKs in `apk/`) |
@@ -111,6 +93,7 @@ animations, 150% scale.
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
   [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r1);
+- the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
@@ -122,7 +105,7 @@ the first opening of Word. The cloud fonts were downloading by themselves from M
 
 **From scratch once more, with the single command, on the same day:** the questions, the English scripts and all the stages ran to the end without help, and the account signed in without
 leaving the desktop, but only on a later try. That led to the cause: [a server of Microsoft that does not answer](docs/11-office-internals.md#the-first-opening). The launcher now looks for one that
-does; this was checked with the published Soda on an ARM64 machine at GitHub.
+does. Word on the tablet then used the address chosen by the launcher in three openings out of three, and the list arrived in 7 s; the bad server did not come up in those minutes.
 
 **Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, and the keyboard and language choices.
 
@@ -153,4 +136,6 @@ This repository is licensed under the **[GNU General Public License v3.0](LICENS
 
 - `office/bridge/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/data/office-symbols-arm64.ttf`:
   Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
-- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription.
+- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription. The icons of Word, Excel and PowerPoint come
+  from your own installation; the one of the *Office 365* menu is downloaded from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Microsoft_365_(2022).svg) (public domain there, a
+  trademark of Microsoft).

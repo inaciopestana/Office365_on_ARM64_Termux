@@ -12,6 +12,8 @@ case "${1:-}" in
     [ -n "$UH" ] || { echo "ERROR: the user $U does not exist" >&2; exit 1; }
     G="$(id -gn "$U")"; A="$UH/.config/autostart"
     install -d -o "$U" -g "$G" "$UH/.config" "$A"
+    # Docklike only looks for launchers in the folders that exist when the desktop opens
+    [ -d "$UH/.local/share/applications" ] || install -d -o "$U" -g "$G" "$UH/.local" "$UH/.local/share" "$UH/.local/share/applications"
     # older versions of the apps menu left these folders owned by root, and then Office cannot be installed
     for d in "$UH/.local" "$UH/.local/share" "$UH/.local/share/applications" "$UH/.local/bin"; do
       [ ! -d "$d" ] || [ -L "$d" ] || chown "$U:$G" "$d"
