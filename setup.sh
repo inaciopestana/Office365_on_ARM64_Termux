@@ -155,7 +155,7 @@ get_repo() {
     echo; echo "######## Updating the scripts"
     git -C "$REPO_NAME" pull --ff-only || echo "The scripts could not be updated; using the ones that are already here."
   else
-    echo; echo "######## Downloading the scripts (about 50 MB)"
+    echo; echo "######## Downloading the scripts (about 20 MB)"
     git clone --depth 1 "$REPO_URL" || quit "the repository could not be downloaded. Run the same command again"
   fi
 }
