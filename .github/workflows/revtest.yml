@@ -2,14 +2,22 @@ name: revtest
 on:
   push:
     branches: [test/revocation]
+permissions:
+  contents: read
 jobs:
-  dns:
-    runs-on: ubuntu-24.04
+  names:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    container:
+      image: ubuntu:26.04
+      options: --shm-size=2g --security-opt seccomp=unconfined
     steps:
       - run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq dnsutils >/dev/null
-          Z=config-prod-weightedww.trafficmanager.net
-          dig trafficmanager.net NS +short
-          for ns in $(dig trafficmanager.net NS +short | head -4); do echo "== $ns asked 150 times"; for i in $(seq 150); do dig @$ns $Z A +short +noedns | head -1; done | sort | uniq -c | sort -rn; dig @$ns $Z +noall +answer; done
-          echo "== with a Brazilian network"; NS=$(dig trafficmanager.net NS +short | head -1); for i in $(seq 150); do dig @$NS $Z A +short +subnet=200.160.2.0/24 | head -1; done | sort | uniq -c
-          for n in $(dig @$NS $Z A +short | grep -v 'atm.office'); do echo "$n -> $(dig +short $n | tr '\n' ' ')"; done
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update; apt-get install -y --no-install-recommends git ca-certificates sudo xvfb xauth gcc libc6-dev
+          useradd -m -s /bin/bash tab
+      - uses: actions/checkout@v7
+      - run: bash office/dependencies.sh pt-BR
+      - run: cd .github/revtest/names && sh build.sh && ls -l names.so ../names.so && nm -D ../names.so | grep getaddrinfo
+      - name: names test
+        run: cp -r .github/revtest /usr/local/share/revtest && chmod -R a+rX /usr/local/share && sudo -u tab -H bash /usr/local/share/revtest/run2.sh
