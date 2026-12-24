@@ -9,6 +9,7 @@ usage: onedrive-folder [command]     (without a command: signs in the first time
   office cloud    Word, Excel and PowerPoint open the files of the folder straight from the cloud: AutoSave, versions (default)
   office local    ... or through the folder, like any other program
   remove          turn it off and forget the sign-in; nothing is deleted in the cloud
+  prepare         used by the installer: puts it in the menu and in the bookmarks of the file manager, once
 
 A file that you opened stays on the disk. When it changes in the cloud, the copy is updated; when it is deleted there, the copy
 leaves the disk the next time the desktop opens.
@@ -24,6 +25,7 @@ DATA = H + "/.local/share/onedrive-folder"
 CACHE = H + "/.cache/onedrive-folder"
 LOG = CACHE + "/rclone.log"
 RC = CACHE + "/rclone.sock"
+EXPIRED = CACHE + "/sign-in-expired"
 MOUNT = DATA + "/OneDrive"              # ~/OneDrive is a link to it: file managers do not list a drive that is inside a hidden folder
 REMOTE = "onedrive"
 BRIDGE = "/run/rootbridge/req"          # sudo of ubuntu-chroot.sh: Samsung kills setuid programs such as fusermount3
@@ -299,7 +301,9 @@ class Changes:
         except urllib.error.HTTPError as e:
             if e.code != 401 or not again:
                 raise
-        rc("vfs/refresh")                   # rclone only renews the permission (every hour) when it needs it: gives it a reason
+        # rclone only renews the permission (every hour) when it needs it: gives it a reason
+        if "invalid_grant" in str(rc("vfs/refresh")) and not os.path.exists(EXPIRED):
+            note("the sign-in expired (invalid_grant)")
         return self.get(u, False)
 
     def ask(self):
@@ -415,7 +419,7 @@ def ask_for_whole_lists():
         os.replace(RCONF + ".new", RCONF)
 
 
-def watch(alive):
+def watch(alive, at):
     """Runs beside rclone: asks for the changes and passes them on. If it cannot, the lists are renewed every 5 minutes, as if there were no notice."""
     changes, tried, fresh, others, more, failed, loaded = None, {}, 0, 0, 0, 0, False
     every = float(os.environ.get("ONEDRIVE_POLL", 30))
@@ -449,6 +453,7 @@ def watch(alive):
                 if not failed:
                     failed = now
                     note("changes: %s %s" % (type(e).__name__, e))
+                    sign_in_expired(at)
                 if now - failed > 300:
                     failed = now
                     try:
@@ -501,6 +506,67 @@ def no_thumbnails():
         return
 
 
+ENTRY = """[Desktop Entry]
+Type=Application
+Version=1.0
+Name=%s
+Comment=%s
+Comment[pt_BR]=%s
+Exec=%s %s
+Icon=folder-onedrive
+Terminal=false
+%s
+"""
+
+
+def entry(name, about, sobre, command, more):
+    exe = "/usr/local/bin/onedrive-folder" if os.path.realpath("/usr/local/bin/onedrive-folder") == ME else ME
+    return ENTRY % (name, about, sobre, exe, command, more)
+
+
+def door():
+    """While the cloud is not in it, the folder only has a launcher that opens it (and signs in the first time). Nothing else can be saved there by
+    mistake: it would stay on the disk, hidden by the cloud."""
+    if mounted(MOUNT):
+        return
+    os.makedirs(MOUNT, exist_ok=True)
+    os.chmod(MOUNT, 0o700)
+    write(MOUNT + "/onedrive.desktop", entry("Open OneDrive\nName[pt_BR]=Abrir o OneDrive", "Signs in the first time", "Na primeira vez, entra na conta", "open", ""), 0o755)
+    if os.path.isdir("/run/rootbridge") or os.environ.get("ONEDRIVE_SUDO"):    # the real fusermount3 needs to be able to write in it
+        os.chmod(MOUNT, 0o500)
+
+
+def in_menu():
+    write(H + "/.local/share/applications/onedrive-folder.desktop",
+          entry("OneDrive", "Files of OneDrive, downloaded when you open them", "Arquivos do OneDrive, baixados quando você abre", "open", "Categories=Network;FileTransfer;"), 0o644)
+
+
+def prepare():
+    in_menu()
+    if settings().get("prepared") or os.path.exists(RCONF):     # only once: a bookmark that you delete does not come back
+        return
+    d = settings()["folder"]
+    if os.path.lexists(d) and not os.path.islink(d) and (not os.path.isdir(d) or os.listdir(d)):
+        return say("%s already exists and is not empty: rename it and run 'onedrive-folder setup' to use OneDrive there" % d)
+    bookmark(link(), True)
+    door()
+    settings(prepared=True)
+
+
+def sign_in_expired(at):
+    """Looks in what rclone wrote after this point of the log; tells the person once"""
+    try:
+        with open(LOG, errors="replace") as f:
+            f.seek(at)
+            if "invalid_grant" not in f.read() or os.path.exists(EXPIRED):
+                return
+    except OSError:
+        return
+    write(EXPIRED, "")
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-i", "dialog-warning", "OneDrive", "The sign-in expired. Open OneDrive in the menu to sign in again."])
+
+
 def run():
     """Keeps rclone running; one per user."""
     os.makedirs(CACHE, exist_ok=True)
@@ -511,9 +577,8 @@ def run():
     except OSError:
         return
     lock.seek(0); lock.truncate(); lock.write("%d\n" % os.getpid()); lock.flush()
-    env, bridge = dict(os.environ), False
+    env = dict(os.environ)
     if os.path.isdir("/run/rootbridge") or os.environ.get("ONEDRIVE_SUDO"):
-        bridge = True
         os.makedirs(DATA + "/bin", exist_ok=True)
         for n in ("fusermount3", "fusermount"):
             if os.path.realpath(DATA + "/bin/" + n) != ME:
@@ -535,12 +600,10 @@ def run():
         os._exit(0)
     signal.signal(signal.SIGTERM, leave)
     signal.signal(signal.SIGINT, leave)
-    pause, told = 3, False
+    pause = 3
     while True:
         unmount(MOUNT)                  # left behind by a crash
-        os.makedirs(MOUNT, exist_ok=True)
-        if bridge and not mounted(MOUNT):
-            os.chmod(MOUNT, 0o500)      # without the cloud in it, nothing can be saved in the empty folder by mistake
+        door()
         no_thumbnails()
         if os.path.exists(LOG) and os.path.getsize(LOG) > 2 << 20:
             os.replace(LOG, LOG + ".1")
@@ -554,18 +617,12 @@ def run():
                                          "--log-level", os.environ.get("ONEDRIVE_LOG", "NOTICE"), "--rc", "--rc-addr", "unix://" + RC, "--rc-no-auth",
                                          "--vfs-cache-mode", "full", "--vfs-cache-max-age", "87600h", "--vfs-cache-min-free-space", KEEP_FREE,
                                          "--vfs-write-back", "5s", "--dir-cache-time", "87600h", "--poll-interval", "0", "--buffer-size", "4M",
-                                         "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive"],
+                                         "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive", "--allow-non-empty"],
                                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        threading.Thread(target=watch, args=(lambda: p.poll() is None and child[0] is p,), daemon=True).start()
+        threading.Thread(target=watch, args=(lambda: p.poll() is None and child[0] is p, at), daemon=True).start()
         while p.poll() is None:         # not wait(): it would hold the lock that leave() needs
             time.sleep(1)
-        with open(LOG, errors="replace") as f:
-            f.seek(at)
-            t = f.read()
-        if "invalid_grant" in t and not told:
-            told = True
-            if shutil.which("notify-send"):
-                subprocess.run(["notify-send", "-i", "dialog-warning", "OneDrive", "The sign-in expired. Open OneDrive in the menu to sign in again."])
+        sign_in_expired(at)
         pause = 3 if time.time() - begin > 300 else min(pause * 2, 60)
         time.sleep(pause)
 
@@ -739,12 +796,12 @@ def setup():
     stop()
     write(RCONF, "[%s]\ntype = onedrive\ntoken = %s\ndrive_id = %s\ndrive_type = %s\n" % (REMOTE, json.dumps(token), drive["id"], drive["driveType"]))
     quota = drive.get("quota") or {}
-    settings(folder=d, cid=cid)
+    if os.path.exists(EXPIRED):
+        os.remove(EXPIRED)
+    settings(folder=d, cid=cid, prepared=True)
     bookmark(d, True)
-    exe = "/usr/local/bin/onedrive-folder" if os.path.realpath("/usr/local/bin/onedrive-folder") == ME else ME
-    entry = "[Desktop Entry]\nType=Application\nVersion=1.0\nName=OneDrive\nComment=%s\nExec=%s %s\nIcon=folder-onedrive\nTerminal=false\n%s\n"
-    write(H + "/.config/autostart/onedrive-folder.desktop", entry % ("Shows OneDrive as a folder", exe, "start", "X-GNOME-Autostart-enabled=true"), 0o644)
-    write(H + "/.local/share/applications/onedrive-folder.desktop", entry % ("Files of OneDrive, downloaded when you open them", exe, "open", "Categories=Network;FileTransfer;"), 0o644)
+    in_menu()
+    write(H + "/.config/autostart/onedrive-folder.desktop", entry("OneDrive", "Shows OneDrive as a folder", "Mostra o OneDrive como uma pasta", "start", "X-GNOME-Autostart-enabled=true"), 0o644)
     say("Signed in.%s" % (" In use in the cloud: %.1f of %.0f GB (they are NOT downloaded)." % (quota["used"] / 2**30, quota["total"] / 2**30) if quota.get("total") else ""))
     return start()
 
@@ -763,7 +820,7 @@ def bookmark(d, add):
 
 
 def open_folder():
-    if not os.path.exists(RCONF):
+    if not os.path.exists(RCONF) or os.path.exists(EXPIRED):
         if sys.stdout.isatty() or not shutil.which("xfce4-terminal"):
             return setup() and show()
         return subprocess.run(["xfce4-terminal", "--title=OneDrive", "-x", "sh", "-c", '"$1" open; printf "\\nPress Enter to close this window. "; read _', "_", ME])
@@ -789,7 +846,9 @@ def remove():
     if mounted(MOUNT):
         die("the folder is still in use; close what is open in it")
     bookmark(d, False)
-    for f in (H + "/.config/autostart/onedrive-folder.desktop", H + "/.local/share/applications/onedrive-folder.desktop", RCONF, SETTINGS):
+    if os.path.isdir(MOUNT):
+        os.chmod(MOUNT, 0o700)
+    for f in (H + "/.config/autostart/onedrive-folder.desktop", RCONF, EXPIRED, MOUNT + "/onedrive.desktop"):
         if os.path.exists(f):
             os.remove(f)
     for x in ("vfs", "vfsMeta"):        # copies of files that are in the cloud
@@ -800,6 +859,7 @@ def remove():
         os.remove(d)
     if os.path.isdir(MOUNT):
         os.rmdir(MOUNT)
+    write(SETTINGS, '{"prepared": true}\n')         # the installer does not bring the bookmark back; the menu still has OneDrive, to sign in again
     say("Done. To remove the permission too: https://account.live.com/consent/Manage")
 
 
@@ -819,7 +879,7 @@ def main():
     if a[0] == "url" and len(a) == 2:
         u = url(a[1])
         return print(u) if u else sys.exit(1)
-    f = {"open": open_folder, "setup": setup, "start": start, "stop": stop, "status": status, "free": free, "remove": remove, "run": run}.get(a[0])
+    f = {"open": open_folder, "setup": setup, "start": start, "stop": stop, "status": status, "free": free, "remove": remove, "prepare": prepare, "run": run}.get(a[0])
     if not f or len(a) > 1:
         sys.exit(__doc__)
     f()
