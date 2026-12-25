@@ -7,10 +7,7 @@
   office365 status              shows what is installed and what is missing
   office365 adjust              redoes only the settings, without reinstalling Office
   office365 fonts status|windows|all     downloads Office's cloud fonts all at once
-<<<<<<< HEAD
-=======
   office365 soda previous|newest         goes back to the Soda of before the last update, if it is still here, or to the newest one
->>>>>>> main
   office365 clean               deletes what was only needed to install, and shows the space that each part uses
   office365 stop                stops Office, Wine and the sign-in bridge of this prefix
   office365 composition 2108|new         which windows.ui Office uses (default 2108)
@@ -378,15 +375,12 @@ def old_runners():
     return [d + n for n in json.loads(read(HERE + "/runner.json")).get("previous", ()) if os.path.isdir(d + n) and not os.path.islink(d + n) and R and os.path.realpath(R) != os.path.realpath(d + n)]
 
 
-<<<<<<< HEAD
-=======
 def backup():
     """The Soda of before the last update, wherever this installer or Bottles put it"""
     n = json.loads(read(HERE + "/runner.json")).get("backup")
     return next((d + n for d in (H + "/.local/share/office365/runners/", H + "/.local/share/bottles/runners/") if n and os.path.exists(d + n + "/bin/wine")), "")
 
 
->>>>>>> main
 def in_use(folders):
     for c in glob.glob("/proc/[0-9]*/cmdline"):
         try:
@@ -408,34 +402,6 @@ def clean():
     for x in paths:
         shutil.rmtree(x, ignore_errors=True) if os.path.isdir(x) and not os.path.islink(x) else os.remove(x)
     check("installation files", True, "%s deleted" % mb(n) if paths else "none left")
-<<<<<<< HEAD
-    old = old_runners()
-    if not old:
-        return
-    n, names = size(*old), " and ".join(os.path.basename(x) for x in old)
-    if in_use(old):
-        return say("  the previous Soda is still in use; to delete it later: office365 clean")
-    try:
-        a = input("Delete the previous Soda, which is not used any more (%s, %s)? [Y/n] " % (names, mb(n))).strip().lower() if sys.stdin.isatty() else "no"
-    except EOFError:
-        a = "no"
-    if a in ("", "y", "yes"):
-        for x in old:
-            shutil.rmtree(x)
-        check("previous Soda", True, "%s deleted" % mb(n))
-    else:
-        say("  the previous Soda (%s) stays. To delete it: office365 clean" % mb(n))
-
-
-def space():
-    office_dir, c = P + "/drive_c/Program Files/Microsoft Office", P + "/drive_c"
-    fonts_dir = glob.glob(c + "/users/*/AppData/Local/Microsoft/FontCache")
-    for name, paths in (("Office's Windows (everything)", [P]), ("  Word, Excel, PowerPoint", [office_dir + "/root"]), ("  Office's updates folder", [office_dir + "/Updates"]),
-                        ("  Office installer's own folder", [c + "/ProgramData/Microsoft/ClickToRun", c + "/Program Files/Common Files/Microsoft Shared/ClickToRun"]),
-                        ("  cloud fonts", fonts_dir), ("  temporary files", glob.glob(c + "/users/*/AppData/Local/Temp") + glob.glob(c + "/users/*/Temp") + [c + "/windows/temp"]),
-                        ("Soda", [R]), ("logs", [CACHE])):
-        say("  %-34s %9s" % (name, mb(size(*paths))))
-=======
     spare = backup()
     for old, question, default in (([x for x in old_runners() if x != spare], "Delete the previous Soda, which is not used any more (%s, %s)? [Y/n] ", "y"),
                                    ([x for x in old_runners() if x == spare], "Delete the Soda of before the last update, kept to go back to it if something gets worse (%s, %s)? [y/N] ", "n")):
@@ -475,7 +441,6 @@ def space():
         say("    %-32s %9s" % (n, mb(v)))
     say("  %-34s %9s" % ("Soda", mb(size(R))))
     say("  %-34s %9s" % ("logs", mb(size(CACHE))))
->>>>>>> main
 
 
 def runner(asked):
@@ -1368,14 +1333,8 @@ def install(a):
             os.remove(H + "/.config/autostart/" + f)
     say("Now open Word from the Office 365 menu, click Sign in and type the same account: it is the last step (docs/10).")
     if C["fonts"] != "none":
-<<<<<<< HEAD
-        say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % C["fonts"])
-    if all(c for _, c in RES):
-        clean()
-=======
         say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % ("all, about 1.5 GB" if C["fonts"] == "all" else C["fonts"]))
     clean_if_ready()
->>>>>>> main
     summary()
 
 
@@ -1398,12 +1357,7 @@ def adjust(a):
             defaults()
     if not a.no_account:
         account(sign_in=False)
-<<<<<<< HEAD
-    if all(c for _, c in RES):
-        clean()
-=======
     clean_if_ready()
->>>>>>> main
     summary()
 
 
@@ -1481,11 +1435,7 @@ def main():
             die("STOP: the installation has not finished; it still needs these files")
         clean()
         space()
-<<<<<<< HEAD
-    elif cmd in ("fonts", "composition", "log"):
-=======
     elif cmd in ("fonts", "composition", "log", "soda"):
->>>>>>> main
         if not installed():
             die("STOP: Office is not installed; use: office365 install")
         {"fonts": fonts, "composition": composition, "log": log, "soda": soda}[cmd](a.which)

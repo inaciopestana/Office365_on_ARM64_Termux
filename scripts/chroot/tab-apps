@@ -12,11 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-<<<<<<< HEAD
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast
-=======
 #                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,onedrive
->>>>>>> main
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -38,12 +34,9 @@ CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 # ZapFast: the signed repository, file names and key fingerprint of its own installer (https://zapfast.rocks/install)
 PLENTY_URL=https://pkgs.plenty.is/apt
 PLENTY_KEY_FPR=B0B95BF2B3E883399AD408210F7B5D50F63E25E8
-<<<<<<< HEAD
-=======
 # rclone from its own releases: Ubuntu's is too old for personal OneDrive accounts (it needs 1.75.1)
 RCLONE_VERSION=1.76.1
 RCLONE_SHA256=9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163
->>>>>>> main
 
 info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
@@ -177,12 +170,8 @@ papirus|Papirus icon theme (used in the author'"'"'s XFCE settings)
 chrome|Google Chrome, native ARM64 (official deb from Google), with a choice of language
 claude|Claude Desktop for Linux (beta; official apt repository, key checked)
 xclip|xclip (copies what a command prints to the clipboard)
-<<<<<<< HEAD
-zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key checked)'
-=======
 zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key checked)
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
->>>>>>> main
 
 packages_of() {
   case $1 in
@@ -345,8 +334,6 @@ item_zapfast() {
   links_in_chrome
 }
 
-<<<<<<< HEAD
-=======
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.
 item_onedrive() {
   local v d
@@ -369,7 +356,6 @@ item_onedrive() {
   setpriv --reuid="$U" --regid="$(id -g "$U")" --init-groups env -i HOME="$UH" USER="$U" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin onedrive-folder prepare
 }
 
->>>>>>> main
 # ------------------------------------------------------------------ menu
 select_apps() {
   local sel="${APPS:-}" ids n i l
@@ -420,10 +406,7 @@ cmd_apps() {
       chrome)  item_chrome  || failed="$failed $x" ;;
       claude)  item_claude  || failed="$failed $x" ;;
       zapfast) item_zapfast || failed="$failed $x" ;;
-<<<<<<< HEAD
-=======
       onedrive) item_onedrive || failed="$failed $x" ;;
->>>>>>> main
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;
     esac
