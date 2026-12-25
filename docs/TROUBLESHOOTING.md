@@ -18,6 +18,7 @@
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
+| ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |
 | `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | `another terminal is using Ubuntu, so it stays mounted` after logging out | Close that terminal and run `start stop` |
@@ -35,14 +36,19 @@ names can appear.
 | `PermissionError: … .local/share/office365`, or `STOP: these folders do not belong to your user` | the apps menu of an earlier version left `~/.local` owned by root. In a terminal of the desktop: `sudo chown "$USER": ~/.local ~/.local/share ~/.config`, and run the installation again. Current scripts create the folders with the right owner |
 | Office installer stops | run `office365 install` again. `30117-47` = `offreg.dll`, `30088-45` = `msxml6` (see `install.log`) |
 | `STOP: could not download the installer` | download the Office Deployment Tool in Chrome and run `office365 install --odt ~/Downloads/officedeploymenttool_….exe` |
-| *Sign in* does nothing in Word | Office had not received the list of Microsoft's addresses ([why](11-office-internals.md#the-first-opening)). Close Word and open it again; if needed, `office365 stop` and try once more |
+| *Sign in* does nothing in Word, or says to try again later | Office had not received the list of Microsoft's addresses: the server it was sent to does not answer ([why](11-office-internals.md#the-first-opening)). Update the scripts ([12](12-stage-by-stage.md#update-or-add-an-office-app-later)), which now look for one that answers. `python3 ~/.local/share/office365/launcher/names.py --show` shows which ones do; if none does, check the network |
 | Warning triangle on the account | close the apps, `office365 account`, open Word again |
 | Sign-in finishes in Chrome but nothing happens | Chrome must be allowed to open the `xdg-open` link; check `xdg-mime query default x-scheme-handler/ms-appx-web` → `office365-signin-callback.desktop` |
 | "This account does not have Office" | the account has no Microsoft 365 subscription, or the app was not opened through the launcher |
 | "OneDrive – Personal" missing, or folders inaccessible | an unmodified Soda is in use: `office365 status` must show the runner of [09](09-soda.md) |
 | Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 stop` |
+| Something got worse in Office after an update | close Office and run `office365 soda previous`: it goes back to the Soda of before ([09](09-soda.md#going-back)). `office365 soda newest` returns |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| A gear instead of the icons of Word, Excel and PowerPoint in the taskbar | the scripts are from before 24 December 2026: [update them](12-stage-by-stage.md#update-or-add-an-office-app-later) and open the app again |
+| White slide show in PowerPoint, jagged letters or shapes, a black frame around Office that stays over the other programs | a Soda from before 24 December 2026: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
+| `doc`, `xls` and `ppt` files without Office's icons | they appear from the next time you open the desktop: log out and run `start`. If they do not, `office365 adjust` and again. An empty file always has the blank icon |
+| Lower part of the letters cut in menus | Segoe UI comes with the cloud fonts: `office365 fonts windows`, with the apps closed |
 | Square instead of a symbol | `office365 adjust`; for other fonts, `office365 fonts all` |
 | Fonts with a cloud were not downloaded | see `fonts.log`; open Word's font list once, close Word, or run `office365 fonts all` ([10](10-install-office.md)) |
 | Text too small or too big | `office365 adjust --dpi 120` (96, 120, 144, 168 or 192) |

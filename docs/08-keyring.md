@@ -1,6 +1,6 @@
 # 08 — Keyring (gnome-keyring / Secret Service)
 
-The keyring is where Chrome keeps the keys to its saved passwords, where Claude Desktop keeps its sign-in, and where the Office
+The keyring is where Chrome keeps the keys to its saved passwords, where Claude Desktop keeps its sign-in, where ZapFast keeps the key of its messages, and where the Office
 sign-in bridge keeps the Microsoft account ([11](11-office-internals.md)). All of them talk to it through D-Bus
 (`org.freedesktop.secrets`), so **every program must run inside the same desktop session**.
 
@@ -29,8 +29,8 @@ Back it up by copying `~/.local/share/keyrings/` **with the desktop closed**. Ne
 
 ## Rules that save you trouble
 
-- **Open Chrome only with the command in [07](07-chrome-and-claude.md).** Another route (default browser, `xdg-open`) runs it in a
-  different environment and it loses the keys to what it had stored.
+- **Open Chrome only with the command in [07](07-chrome-and-claude.md).** Another route runs it in a different environment and it loses the keys to
+  what it had stored. Links clicked in other programs are sent through `chrome-launch`, which uses that command.
 - **A vault without a password cannot read back values that contain a backslash.** The entry is written, but comes back empty (0 bytes) as
   soon as the file is read again. Reproduced off the tablet with gnome-keyring 46.1: the text vault loses it, an encrypted vault
   does not. JSON with `\uXXXX` escapes (an accented name is enough) is the usual victim; writing it with `ensure_ascii=False` avoids the

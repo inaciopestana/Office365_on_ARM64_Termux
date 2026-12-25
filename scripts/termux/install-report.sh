@@ -72,7 +72,11 @@ def apt(text, title):
     print("\n== %s (each line: start, time spent INSTALLING; downloads are not included)" % title)
     tot = {}; last = 0
     kinds = (("mesa-vulkan-drivers", "Mesa"), (" sudo nano", "base packages"), (" xfce4 ", "XFCE"), ("gnome-themes-extra", "theme"), ("cabextract", "Office dependencies"),
+<<<<<<< HEAD
              ("google-chrome", "Chrome"), ("claude-desktop", "Claude"), ("zapfast", "ZapFast"), ("upgrade", "upgrade"))
+=======
+             ("google-chrome", "Chrome"), ("claude-desktop", "Claude"), ("zapfast", "ZapFast"), ("rclone", "OneDrive folder"), ("upgrade", "upgrade"))
+>>>>>>> main
     for b in text.split("\n\n"):
         g = dict(l.split(": ", 1) for l in b.strip().splitlines() if ": " in l)
         try: a, z = (D.strptime(g[k], "%Y-%m-%d  %H:%M:%S").timestamp() for k in ("Start-Date", "End-Date"))

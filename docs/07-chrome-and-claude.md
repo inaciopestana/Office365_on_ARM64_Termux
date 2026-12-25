@@ -1,4 +1,4 @@
-# 07 — Chrome and Claude in the chroot
+# 07 — Chrome, Claude and ZapFast in the chroot
 
 > **Status.** Chrome 159.0.8154.112 and Claude Desktop 19.39161.4 run on the author's tablet from the same sources that the apps menu
 > uses, with the launchers shown below. The **menu itself** (`ubuntu-chroot.sh apps`) ran on the tablet in the installation from scratch of 2026-12-24.
@@ -21,6 +21,9 @@
   chrome-launch https://example.com
   ```
   It only accepts addresses and file paths (nothing starting with `-` becomes a Chrome option).
+- **Links clicked in other programs** (ZapFast, Claude…) also go through it. The apps menu creates a hidden launcher,
+  `~/.local/share/applications/chrome-links.desktop`, and makes it the program for `http` and `https` in `~/.config/mimeapps.list` and
+  XFCE's *Web Browser*, so `xdg-open`, `gio open` and `exo-open` end in the exact command above. A browser that you had already chosen there is left alone.
 
 ### Messages in the Termux terminal
 
@@ -81,3 +84,20 @@ Claude Code in the terminal is a different product and is not covered by this me
 *Sources:* [Google's announcement of Chrome for ARM64 Linux](https://blog.google/chromium/bringing-chrome-to-arm64-linux-devices/),
 [OMG! Ubuntu on the arm64 package](https://www.omgubuntu.co.uk/2026/07/chrome-arm64-linux-available), and
 [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux) (Anthropic's documentation).
+
+## ZapFast (WhatsApp)
+
+[ZapFast](https://github.com/crmne/zapfast) is a native WhatsApp client (Rust, OpenGL, MIT licence) with official arm64 packages. It is installed by
+default since 24 December 2026; to leave it out, choose the programs in [`setup.sh`](../setup.sh) or use `APPS=` ([04](04-desktop-xfce-termux-x11.md)).
+
+> **It is not made by WhatsApp or Meta.** Its own documentation warns that an unofficial client may be against WhatsApp's terms and could get an account
+> [restricted or suspended](https://zapfast.rocks/what-is-zapfast/#account-safety). Installing it does nothing to your account: that only starts when you link your phone.
+
+- The apps menu (`zapfast`) does what [its own installer](https://zapfast.rocks/install) does: it downloads the key of the repository `https://pkgs.plenty.is/apt`,
+  **refuses to continue unless the fingerprint is** `B0B95BF2B3E883399AD408210F7B5D50F63E25E8`, and writes `/etc/apt/keyrings/plenty.gpg` and
+  `/etc/apt/sources.list.d/plenty.sources`. From then on it is updated together with Ubuntu (`apt upgrade`).
+- If that repository does not answer, the installation goes on without ZapFast, and the repository is not left behind to disturb Ubuntu's updates.
+- To link: open ZapFast from the menu and scan its code with the phone (*WhatsApp > Linked devices*).
+- The messages stay on the tablet in an encrypted file whose key is in the keyring ([08](08-keyring.md)). If you delete the keyring, you have to link again.
+- Closing the window leaves it running in the tray. To close it for good: `zapfast quit`, or *Quit* in the tray menu.
+- To remove it: `sudo apt remove zapfast && sudo rm /etc/apt/sources.list.d/plenty.sources /etc/apt/keyrings/plenty.gpg`.

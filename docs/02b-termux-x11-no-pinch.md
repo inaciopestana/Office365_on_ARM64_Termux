@@ -48,16 +48,16 @@ The two APKs from that run are stored in this repository: [`apk/`](../apk/) (wit
 
 ### Newer build: same fork **with the author's settings as defaults** (recommended)
 
-A second build, [run 51449853367](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51449853367)
-(branch `no-touchpad-pinch-defaults`, commit `1babc03`, 2026-12-23), adds one commit that changes only the **default values**
-of 11 preferences ([`patches/termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch),
+A second build, [run 51635043682](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51635043682)
+(branch `no-touchpad-pinch-defaults`, commit `e7c308a`, 2026-12-24), changes only the **default values**
+of 12 preferences ([`patches/termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch),
 the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
 
 - `termux-x11-universal-debug-defaults.apk`
 - `termux-x11-universal-sharedUid-debug-defaults.apk`
 
 Checked on the built files (not on the tablet): `unzip -t` clean; package `com.termux.x11`, version code 15; **same signing
-certificate** as the earlier APKs; and the 11 `defaultValue`s read back from the compiled `res/xml/preferences.xml`
+certificate** as the earlier APKs; and the 12 `defaultValue`s read back from the compiled `res/xml/preferences.xml`
 have the new values (table below). This is why a fresh install already matches the screenshots in the next section.
 
 > **Defaults only apply when the app has no saved preferences** (fresh install, or after clearing the app's data).
@@ -147,7 +147,7 @@ install; with any other APK (or an existing install) set it by hand or run `su -
 | Other | Clipboard sharing | on (so `xclip` and copy/paste work between Android and the desktop) |
 | Other | Store prefs for secondary displays separately | off |
 
-The 11 values that differ from upstream's defaults, and what the fork's `-defaults` build changes them to
+The 12 values that differ from upstream's defaults, and what the fork's `-defaults` build changes them to
 (preference key → old default → new default):
 
 | Key | Old | New | Key | Old | New |
@@ -157,7 +157,7 @@ The 11 values that differ from upstream's defaults, and what the fork's `-defaul
 | `preferScancodes` | false | **true** | `tapToMove` | true | **false** |
 | `hardwareKbdScancodesWorkaround` | true | **false** | `zoomFollowsCursor` | true | **false** |
 | `dexMetaKeyCapture` | false | **true** | `fullscreen` | false | **true** |
-| `pauseKeyInterceptingWithEsc` | false | **true** | | | |
+| `pauseKeyInterceptingWithEsc` | false | **true** | `touchMode` (touchscreen input mode) | `1` (trackpad) | **`3`** (direct touch) |
 
 Screenshots (from the author's tablet): [Keyboard (top)](img/termux-x11-keyboard-top.jpg) ·
 [Keyboard (bottom)](img/termux-x11-keyboard-bottom.jpg) · [Pointer (top)](img/termux-x11-pointer-top.jpg) ·
@@ -175,7 +175,7 @@ Screenshots (from the author's tablet): [Keyboard (top)](img/termux-x11-keyboard
 ```sh
 su -c "sh ~/ubuntu-chroot.sh x11-prefs"
 ```
-It force-stops the Termux:X11 app, makes a backup `com.termux.x11_preferences.xml.bak-<date>`, merges the 11 keys above
+It force-stops the Termux:X11 app, makes a backup `com.termux.x11_preferences.xml.bak-<date>`, merges the 12 keys above
 into `/data/data/com.termux.x11/shared_prefs/com.termux.x11_preferences.xml` (other keys are kept), restores the file's
 owner/permissions/SELinux label, and prints the key results. It only writes inside that app's own data folder — no system
 partition is touched. Without root: set the options by hand following the screenshots (the `termux-x11-preference

@@ -58,13 +58,13 @@ branch's build of 2026-12-21, byte for byte (same SHA-256).
 
 - The two defects are real and visible in the source, but **they were not the only cause of freezes**. Two others were in Wine: a lock
   order problem when several layers were drawn in parallel (fixed in the modified Soda) and dialogs hidden behind the window.
-- A black window with the GPU at 0% was seen again on 2026-12-22, the day after this Mesa was built, with Office 2105 and layers
-  drawn in parallel. That case is **not explained**.
-- For that reason the Office launcher also sets two variables, and Office 2108 has been stable with them:
+- A black window with the GPU at 0% was seen again on 2026-12-22, with Office 2105 and layers drawn in parallel. The log of that opening names
+  the driver `git-406c855703`: a build **without** these two fixes, not this one. No freeze has been recorded with this build (`git-8a631f8c95`).
+- The Office launcher still sets two variables from that time, and Office 2108 has been stable with them:
 
 | Variable | Effect | Cost |
 |---|---|---|
-| `GALLIUM_THREAD=0` | Mesa does not hand its work to a separate driver thread | somewhat slower drawing |
+| `GALLIUM_THREAD=0` | Mesa does not hand its work to a separate driver thread | none that could be measured with the Soda of 25 December 2026 ([09](09-soda.md#faster-since-soda-office365-r4)) |
 | `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time (only matters with the new `windows.ui`, see [11](11-office-internals.md)) | somewhat slower drawing |
 
 - Using lfdevs' newest release instead (`MESA=latest`) should work for the desktop, Chrome and games. With Office it brings the two
@@ -123,7 +123,7 @@ glxinfo -B | grep -i -E 'renderer|version'
 
 ## Updating Mesa (manual)
 
-1. In Termux (no root): `rm ~/ubuntu-dl/mesa.tar.gz && sh ~/ubuntu-chroot.sh fetch` (downloads both again; the rootfs is checked again).
+1. In Termux (no root): `rm -f ~/ubuntu-dl/mesa.tar.gz && sh ~/ubuntu-chroot.sh fetch` (downloads both again; the rootfs is checked again).
 2. In the chroot (as root, `start run bash`): `apt-mark unhold <the packages>`, reinstall them from Ubuntu (`apt-get install --reinstall …`),
    extract the new tarball over it (`tar -xzp -C / -f …`), `ldconfig`, `apt-mark hold …`.
    *(Procedure derived from `install`; there is no `mesa-update` subcommand yet — to do.)*

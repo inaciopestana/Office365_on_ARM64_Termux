@@ -2,23 +2,7 @@
 
 Word, Excel and PowerPoint (Microsoft 365, version 2108) running **natively on Ubuntu 26.04 ARM64**, inside a chroot on a **Galaxy Tab S9 Wi-Fi
 (SM-X710)**, without unlocking the bootloader: XFCE desktop on Termux:X11, **accelerated Adreno GPU**, a personal Microsoft account, OneDrive
-folders and saving to OneDrive. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
-
-This repository has the scripts and the step-by-step guides to repeat it.
-
-| Part | Content | Guides |
-|---|---|---|
-| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
-| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md) |
-| | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
-
-What was really tested, and what was not, is in [Verification status](#verification-status).
-
-> **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
-> Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
-> reboot. The scripts were written for this tablet and firmware; on any other device, review everything before running it.
-
----
+folders and saving to OneDrive, and OneDrive as a folder of the desktop, on demand. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
 ## Step 0 — everything starts with DFRoot (temporary root)
 
@@ -27,22 +11,6 @@ is not available), so the route is a **temporary root**: a kernel exploit that l
 The tool used is **[DFRoot v4.7](https://github.com/diabl0w/DFRoot/releases/tag/v4.7)**, with KernelSU for Samsung `samsung-v2.2`
 (see [docs/01-temporary-root-dfroot.md](docs/01-temporary-root-dfroot.md)). Root lasts **until the next reboot**;
 afterwards you simply repeat the procedure.
-
-## Reference device (measured on the author's tablet)
-
-| Item | Value |
-|---|---|
-| Model | Galaxy Tab S9 Wi-Fi, `SM-X710` (Snapdragon 8 Gen 2, Adreno 740) |
-| Build (`ro.build.display.id`) | `BP4A.251205.006.X710XXS6EZF1` |
-| Firmware / bootloader | `X710XXS6EZF1` (the `S6` is bootloader **binary 6**) |
-| Android / One UI | Android 16 (SDK 36), One UI 8.5 |
-| Security patch | 2026-06-05 |
-| CSC | `ZTO` |
-| **Kernel** | `5.15.189-android13-8-33413632-abX710XXS6EZF1` — `#1 SMP PREEMPT Thu Jun 18 02:34:07 UTC 2026` |
-| Architecture | `aarch64`, **4 KB** pages, with `paca pacg` (no `fpac`) and `i8mm`, `bf16`, `bti` |
-
-More details, and how to collect yours: [docs/DEVICE.md](docs/DEVICE.md).
-**Do not update the firmware** (turn off automatic updates): temporary root depends on the exact build.
 
 ## Quick start
 
@@ -59,11 +27,15 @@ apps you want (Word, Excel and PowerPoint by default). Then you can leave the ta
 
 **2.** In the desktop, a window asks whether you accept Microsoft's terms and installs Office. At the end Chrome opens: sign in to your Microsoft account.
 
-**3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account. Done.
+**3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account.
+
+**4.** To see your OneDrive in the file manager, click **OneDrive** in Thunar's side pane, double-click **Open OneDrive** and sign in. Files are only downloaded when you
+open them ([more](docs/13-onedrive.md)). Done.
 
 From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
 
-**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 9 GB in the end.
+**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 10 GB in the end,
+1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
 If something fails, run the same command again: it continues from where it stopped.
 
 Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
@@ -71,10 +43,24 @@ Doing it by hand, other options, updating and adding apps later: [12 – stage b
 
 ## Repository map
 
+This repository has the scripts and the step-by-step guides to repeat it.
+
+| Part | Content | Guides |
+|---|---|---|
+| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
+| | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
+
+What was really tested, and what was not, is in [Verification status](#verification-status).
+
+> **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
+> Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
+> reboot. The scripts were written for this tablet and firmware; on any other device, review everything before running it.
+
 | Path | What it is |
 |---|---|
 | [`setup.sh`](setup.sh) | The single command of the quick start |
-| [`docs/DEVICE.md`](docs/DEVICE.md) | Reference device (build, kernel) and how to collect yours |
+| [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why the firmware must not be updated, and how to collect yours |
 | [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: temporary root |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
 | [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork that stops the touchpad pinch-zooming the screen (build, patch, install; APKs in `apk/`) |
@@ -82,35 +68,41 @@ Doing it by hand, other options, updating and adding apps later: [12 – stage b
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
 | [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | **Why a modified Mesa** (FD740/KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
-| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command) and Claude in the chroot |
+| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude and ZapFast (WhatsApp) in the chroot |
 | [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring): how it is set up, with or without a password |
 | [`docs/09-soda.md`](docs/09-soda.md) | The modified Soda (Wine + FEX): what was fixed, download, how to build |
 | [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
 | [`docs/11-office-internals.md`](docs/11-office-internals.md) | How the launcher, the sign-in and each adjustment work |
 | [`docs/12-stage-by-stage.md`](docs/12-stage-by-stage.md) | The same installation by hand, answers without questions, updating, time and space measured |
+| [`docs/13-onedrive.md`](docs/13-onedrive.md) | OneDrive as a folder in Thunar: files are only downloaded when you open them |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
 | [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
-| [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (11 preference defaults) |
+| [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (12 preference defaults) |
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `gpu-info.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-23): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-24): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Office's icons on files, no black frame over the other programs, and the OneDrive folder in Thunar.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r1);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r4);
+- the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
+- the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
+- ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
+- the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
+  crash, lost connection, expired sign-in;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
@@ -118,14 +110,17 @@ animations, 150% scale.
 
 **From scratch on the author's tablet (2026-12-24):** Termux reinstalled and a new Ubuntu: XFCE, the other programs, Soda, Office, the account in Chrome, **the first sign-in on a clean
 Office**, and opening a OneDrive document all worked. Two things needed help and were changed afterwards: a folder with the wrong owner stopped the Office stage once, and *Sign in* did nothing in
-the first opening of Word ([why](docs/11-office-internals.md#the-first-opening)). The cloud fonts were downloading by themselves from Microsoft's real server.
+the first opening of Word. The cloud fonts were downloading by themselves from Microsoft's real server.
 
-**Simulated only (written after that test):** the single command and its questions, the look applied by default, unmounting at logout, the prepared first opening, the choice of Office
-apps, and the English version of the scripts. Also `x11-prefs` and the keyboard and language choices.
+**From scratch once more, with the single command, on the same day:** the questions, the English scripts and all the stages ran to the end without help, and the account signed in without
+leaving the desktop, but only on a later try. That led to the cause: [a server of Microsoft that does not answer](docs/11-office-internals.md#the-first-opening). The launcher now looks for one that
+does. Word on the tablet then used the address chosen by the launcher in three openings out of three, and the list arrived in 7 s; the bad server did not come up in those minutes.
+
+**Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, and the keyboard and language choices.
 
 **Never done yet:**
 
-- the current single command, from beginning to end, on the tablet; and any of this by someone other than the author;
+- any of this by someone other than the author;
 - Outlook, OneNote, Access and Publisher;
 - long use of the published Soda package: it joins, in one build, fixes that were confirmed on the tablet one by one;
 - other models and firmwares, work or school accounts, the microphone.
@@ -150,4 +145,6 @@ This repository is licensed under the **[GNU General Public License v3.0](LICENS
 
 - `office/bridge/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/data/office-symbols-arm64.ttf`:
   Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
-- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription.
+- **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription. The icons of Word, Excel and PowerPoint, and those of
+  their files, come from your own installation; the one of the *Office 365* menu is downloaded from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Microsoft_365_(2022).svg) (public domain there, a
+  trademark of Microsoft).

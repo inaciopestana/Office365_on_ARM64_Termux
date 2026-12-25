@@ -36,8 +36,8 @@ connection takes longer. It does this:
 | Windows prefix | creates `~/.wine-office365` |
 | Office 16.0.14326.20348 | Word, Excel and PowerPoint only, updates off, with the percentage on screen |
 | Adjustments | scale, language, OneDrive folders, symbols, menus, crash guard ([11](11-office-internals.md)) |
-| First opening | Word opens by itself and closes in about 1 minute, so that *Sign in* works the first time you use it ([why](11-office-internals.md#the-first-opening)). Do not use it yet |
-| Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files |
+| First opening | Word opens by itself and closes in less than 1 minute, so that *Sign in* works the first time you use it ([why](11-office-internals.md#the-first-opening)). Do not use it yet |
+| Menu and files | *Office 365* menu with Word, Excel and PowerPoint; they become the default apps for `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt` and `.pptx`, and appear in *Open with* for `.rtf`, `.csv`, templates and macro files. These files get, in Thunar, on the desktop and in every other program, the icons that Windows shows ([11](11-office-internals.md#icons-of-the-files)) |
 | Account | **Chrome opens for you to sign in to Microsoft.** At the end, allow it to open the `xdg-open` link |
 
 If something fails or you close the terminal, open the desktop again (the terminal comes back until the installation ends) or run
@@ -49,10 +49,12 @@ Open **Applications menu → Office 365 → Word**, click **Sign in** and use th
 send to Microsoft; answer as you prefer. Office then loads the licence and
 OneDrive. If the account shows a triangle, close Word and open it again.
 
+To have the same OneDrive as a folder in Thunar, see [13](13-onedrive.md): a double click on a document there opens it in Office straight from the cloud.
+
 ### 4. Fonts (automatic)
 
 Office lists hundreds of fonts with a small cloud and downloads each one only when you use it. After you close the first app, the launcher
-downloads **all of them at once** in the background, including the Windows 10 ones, from the same Microsoft server and into the same
+downloads **all of them at once** in the background (about 1.5 GB), including the Windows 10 ones, from the same Microsoft server and into the same
 folder that Office uses. They appear the next time you open Word. It happens once; if it fails, it tries again the next time an app closes.
 
 - Office itself brings the list of fonts. If nothing was downloaded, open Word's font list, choose a font that has the cloud and close Word.
@@ -68,6 +70,7 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 account` | checks the account and signs in again if needed |
 | `office365 adjust` | redoes the adjustments without reinstalling |
 | `office365 stop` | ends Office, Wine and the sign-in bridge |
+| `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
 | `office365 fonts status`, `windows` or `all` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
 | `office365 composition new` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
 | `office365 log on` / `off` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
@@ -97,7 +100,8 @@ Everything lives in these places; delete them with the desktop's file manager or
 ~/.config/office365, ~/.cache/office365
 ~/.local/bin/office365, ~/.local/bin/office365-signin-callback
 ~/.local/share/applications/office365-*.desktop, ~/.config/menus/applications-merged/office365.menu
-~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*.png
+~/.local/share/desktop-directories/office365.directory, ~/.local/share/icons/hicolor/*/apps/office365-*
+~/.local/share/mime/packages/office365-icons.xml (then: update-mime-database ~/.local/share/mime), ~/.local/share/icons/*/*/mimetypes/office365-file-*
 ~/.config/autostart/office365-setup.desktop (only if the installation did not finish)
 ```
 

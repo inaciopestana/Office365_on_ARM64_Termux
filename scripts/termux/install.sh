@@ -55,12 +55,12 @@ chmod 755 "$P/start" "$P/chroot-audio"
 # chroot files (apps, keyboard, XFCE settings): they stay in ~/tab-chroot-files and ubuntu-chroot.sh takes them to the rootfs
 REPO=$D/../..
 FILES=$H/tab-chroot-files
-for f in "$REPO/scripts/chroot/tab-apps" "$REPO/scripts/chroot/tab-session-init" "$REPO/scripts/chroot/chrome-launch" \
+for f in "$REPO/scripts/chroot/tab-apps" "$REPO/scripts/chroot/tab-session-init" "$REPO/scripts/chroot/chrome-launch" "$REPO/scripts/chroot/onedrive-folder" \
          "$REPO/config/xfce/xsettings.xml" "$REPO/config/xfce/autostart/center-windows.desktop"; do
   [ -f "$f" ] || { echo "ERROR: missing $f (clone the whole repository)"; exit 1; }
 done
 mkdir -p "$FILES/chroot" "$FILES/xfce/autostart" || exit 1
-for f in tab-apps tab-session-init chrome-launch; do tr -d '\r' < "$REPO/scripts/chroot/$f" > "$FILES/chroot/$f"; done
+for f in tab-apps tab-session-init chrome-launch onedrive-folder; do tr -d '\r' < "$REPO/scripts/chroot/$f" > "$FILES/chroot/$f"; done
 bash -n "$FILES/chroot/tab-apps" 2>/dev/null || { echo "ERROR: syntax error in tab-apps"; exit 1; }
 cp "$REPO"/config/xfce/*.xml "$REPO"/config/xfce/*.rc "$FILES/xfce/"
 cp "$REPO"/config/xfce/autostart/* "$FILES/xfce/autostart/"

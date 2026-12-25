@@ -1,8 +1,8 @@
 # 09 — The modified Soda (Wine 11 + FEX for ARM64)
 
 **Soda** is the Wine build made by the [Bottles](https://usebottles.com) developers. On ARM64 it joins Wine (native ARM64 and ARM64EC code)
-with [FEX-Emu](https://github.com/FEX-Emu/FEX), which runs the x86/x64 parts of Windows programs. Office 2108 is x64 with some ARM64EC
-libraries, so both halves are used all the time.
+with [FEX-Emu](https://github.com/FEX-Emu/FEX), which runs the x86/x64 parts of Windows programs. Almost all of Office 2108 is
+native ARM64EC code; the x64 part is small, but both call each other all the time.
 
 The official Soda 38/39 for ARM64 did not run Office on this tablet: first no window opened, then came crashes, freezes and OneDrive
 errors. The author's fork, [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64) (branch
@@ -21,8 +21,8 @@ the checksums. The `-symbols` file of the release is only for debugging.
 
 ## What was fixed for Office
 
-The patches are in the fork's `wine-tkg-userpatches/` folder and are applied in alphabetical order on Valve's Wine `0509a0b6`. The last eight are
-also copied in [`office/patches/`](../office/patches/README.md).
+The patches are in the fork's `wine-tkg-userpatches/` folder and are applied in alphabetical order on Valve's Wine `0509a0b6`. The last ones (`*-office-01` and on) are
+also copied in [`office/patches/`](../office/patches/README.md), with the one for FEX.
 
 | Where | Defect in Wine | What you saw in Office |
 |---|---|---|
@@ -39,21 +39,69 @@ also copied in [`office/patches/`](../office/patches/README.md).
 | `shell32`, `comdlg32` | the file dialog only knew Wine's own folders | *Browse* and *Save As* showed lines without names in OneDrive |
 | `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (Office 2105) |
 | `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
+| `dxgi` | `SetMaximumFrameLatency()` not implemented for Direct3D 10 and 11 | PowerPoint's slide show was a white screen |
+| `winex11` | Office's shadow windows stayed above full-screen windows | a black rectangle over the slide show |
+| `winex11` | the same windows, drawn without a compositing manager and above every program | a black frame around Office, visible over the other apps |
+| `dwrite` | letters fitted to the pixel grid, with the size cut to whole pixels and at whole pixels | steps in the curves of the letters, uneven spacing |
+| `d2d1` | no antialiasing for shapes and large text; strokes did not follow cubic curves; arcs were straight lines | jagged shapes, lines and slide titles; curves drawn as straight lines |
+| `d2d1` | pictures drawn much smaller skipped pixels | rough photos and icons |
+| `win32u` | menus drawn with old ClearType (new option `SmoothText`) | color fringes in the letters of menus and boxes |
+
+### Smooth letters and shapes
+
+Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
+old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
+them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+## Faster, since `soda-office365-r4`
+
+Measured on the author's tablet on 25 December 2026, in one run that alternated the two versions (24 pages and 30 letters in each opening; the averages of two openings per version):
+
+| | Word | Excel | PowerPoint |
+|---|---|---|---|
+| a page appears after the key | 72 → 51 ms | 78 → 52 ms | 308 → 230 ms |
+| opening, until the window is calm | 18.0 → 14.4 s | 11.5 → 9.6 s | 16.0 → 14.9 s |
+| processor time to open | 18.7 → 13.6 s | 10.4 → 7.4 s | 12.8 → 9.8 s |
+| a typed letter appears | 42 → 34 ms | | |
+
+The looks and the animations are the same: nothing was turned off. The time was going to work that nobody needed:
+
+| Where | What was slow | How much |
+|---|---|---|
+| `dwrite` | each glyph measured or drawn made a new size of the font, and FreeType ran the font's own programs again | 39% of Word's interface thread when the ribbon changes, 26% when scrolling; 33% of Excel's for the ribbon |
+| `wined3d`, `wineserver` | the interface thread waited for the GPU each time a shared picture changed hands (`IDXGIKeyedMutex`) | 32% of Word's interface thread and about half of PowerPoint's when scrolling |
+| `win32u`, `wineserver` | `GetWindow()` asked the server each time | 38% of Excel's interface thread when scrolling |
+| `ntdll` | the DLLs of Office 2108 export native functions with an older sequence of instructions, which Wine did not know: each call went through the x64 emulator | 138 ns instead of 2 |
+| FEX | native code that calls x64 code never looked in the first block cache, and took a global lock | 135 ns instead of 15 |
+
+Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the same run, so it stays off.
+
+### Going back
+
+An update keeps the Soda of before. With Office closed:
+
+```sh
+office365 soda previous     # the one of before the update
+office365 soda newest       # the newest again (`office365 install` and `adjust` also return to it)
+```
+
+`office365 clean` asks whether to delete the old one. It can always be downloaded again: [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3).
 
 ## Two copies of `windows.ui.dll`
 
 `windows.ui.dll` draws the layers of the Office window. The runner carries two versions:
 
 - its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for Office **2105**;
-- `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`: **the one Office 2108 was used and validated with** (scrolling, menu
-  animations and speed all good).
+- `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`, kept for reference.
 
-The installer registers the second one, only inside the Office prefix. To try the new one: `office365 composition new`; to go back:
-`office365 composition 2108`. Whether the new one is better or worse with 2108 has not been measured.
+The installer registers the second one inside the Office prefix, **but it is not the one that runs**. Checked on 2026-12-25: Wine chooses its own
+libraries by the name written inside the file, and both say `windows.ui.dll`, so the runner's copy is always loaded. For the same reason
+`office365 composition new` and `office365 composition 2108` give the same result. What Office 2108 has been used and approved with is therefore the
+runner's `windows.ui.dll`, with `WINE_UI_SERIAL=1`.
 
 ## Build it yourself
 
-GitHub Actions, in a fork of the fork (free on public repositories; the published build took 27 minutes). When you fork, untick the option that copies only the
+GitHub Actions, in a fork of the fork (free on public repositories; the published build took about 30 minutes). When you fork, untick the option that copies only the
 default branch: the code is in the branch `link-records-39-geometries`.
 
 ```sh

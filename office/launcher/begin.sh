@@ -23,6 +23,15 @@ for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.
     export FEX_APP_CONFIG="$O365_RUNNER/share/fex-emu/Config.json" FEX_APP_CONFIG_LOCATION="$O365_RUNNER/share/fex-emu" DISPLAY="${DISPLAY:-:0}"
     mapfile -t FILES < <(printf %s "${OFFICE_FILES:-}"); unset OFFICE_FILES
     [ ! -f "$O365_DIR/data/names.so" ] || export LD_PRELOAD="$O365_DIR/data/names.so${LD_PRELOAD:+:$LD_PRELOAD}"
+<<<<<<< HEAD
+=======
+    # animations: the list of experiments that this app downloaded the last time (see below), only if it is not open
+    open_now=0; for q in $(pgrep -f "$APP\\.EXE"); do [ "$(var "$q" WINEPREFIX)" != "$O365_PREFIX" ] || open_now=1; done
+    R="$(mktemp --suffix=.reg)"
+    [ "$open_now" = 1 ] || python3 "$HERE/experiments.py" "$O365_PREFIX/user.reg" "$APP" > "$R"
+    [ ! -s "$R" ] || timeout 15 "$O365_RUNNER/bin/wine" reg import "Z:${R//\//\\}" >/dev/null 2>&1 || true
+    rm -f "$R"
+>>>>>>> main
     exec "$O365_RUNNER/bin/wine" "C:\\Program Files\\Microsoft Office\\root\\Office16\\$APP.EXE" "${FILES[@]}"
   fi
 done

@@ -1,0 +1,925 @@
+#!/usr/bin/env python3
+"""OneDrive as a folder of the desktop, on demand: ~/OneDrive shows every file, and a file is only downloaded when it is opened.
+
+usage: onedrive-folder [command]     (without a command: signs in the first time, then opens the folder)
+  setup           sign in to the Microsoft account (Chrome opens; you sign in there) and turn the folder on
+  start | stop    show or hide the folder; it is shown by itself when the desktop opens
+  status          is it on, how much is kept on the disk, what is still to be uploaded
+  free            delete the copies kept on the disk (the files stay in the cloud)
+  office cloud    Word, Excel and PowerPoint open the files of the folder straight from the cloud: AutoSave, versions (default)
+  office local    ... or through the folder, like any other program
+  remove          turn it off and forget the sign-in; nothing is deleted in the cloud
+  prepare         used by the installer: puts it in the menu and in the bookmarks of the file manager, once
+
+A file that you opened stays on the disk. When it changes in the cloud, the copy is updated; when it is deleted there, the copy
+leaves the disk the next time the desktop opens.
+Based on rclone (https://rclone.org, MIT). It never deletes anything in the cloud by itself, but the folder IS the cloud: what you delete
+in it is deleted in OneDrive (and goes to OneDrive's recycle bin)."""
+import array, calendar, ctypes, fcntl, glob, http.client, json, os, re, shutil, signal, socket, sqlite3, stat, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+
+H = os.path.expanduser("~")
+ME = os.path.realpath(__file__)
+CONF = H + "/.config/onedrive-folder"
+RCONF, SETTINGS = CONF + "/rclone.conf", CONF + "/settings.json"
+DATA = H + "/.local/share/onedrive-folder"
+CACHE = H + "/.cache/onedrive-folder"
+LOG = CACHE + "/rclone.log"
+RC = CACHE + "/rclone.sock"
+EXPIRED = CACHE + "/sign-in-expired"
+MOUNT = DATA + "/OneDrive"              # ~/OneDrive is a link to it: file managers do not list a drive that is inside a hidden folder
+REMOTE = "onedrive"
+BRIDGE = "/run/rootbridge/req"          # sudo of ubuntu-chroot.sh: Samsung kills setuid programs such as fusermount3
+KEEP_FREE = "4G"                        # with less than this free on the disk, the copies used longest ago are dropped
+CLOUD_TYPES = ("doc", "docx", "docm", "dot", "dotx", "dotm", "xls", "xlsx", "xlsm", "xlsb", "ppt", "pptx", "pptm", "pps", "ppsx", "ppsm")
+
+
+def say(t):
+    print(t, flush=True)
+
+
+def die(t):
+    sys.exit("onedrive-folder: " + t)
+
+
+def settings(**new):
+    try:
+        with open(SETTINGS) as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        s = {}
+    if new:
+        s.update(new)
+        write(SETTINGS, json.dumps(s, indent=1) + "\n")
+    s.setdefault("folder", H + "/OneDrive")
+    s.setdefault("office", "cloud")
+    return s
+
+
+def write(p, t, mode=0o600):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    fd = os.open(p + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w") as f:
+        f.write(t)
+    os.chmod(p + ".new", mode)
+    os.replace(p + ".new", p)
+
+
+def mounted(d):
+    enc = d.replace("\\", "\\134").replace(" ", "\\040")
+    with open("/proc/self/mounts") as f:
+        return any(l.split(" ")[1] == enc and l.split(" ")[2].startswith("fuse") for l in f)
+
+
+# ------------------------------------------------------------------ mounting without setuid
+# rclone runs as the user and asks the program "fusermount3" for the mount. That one is setuid, which Samsung's DEFEX kills, so rclone finds this
+# script under that name instead: it asks for the mount through the sudo of the chroot and hands the open /dev/fuse over to rclone.
+def fusermount():
+    args = sys.argv[1:]
+    opts, d = "", args[-1]
+    if "-o" in args:
+        opts = args[args.index("-o") + 1]
+    if "-u" in args:
+        sys.exit(subprocess.run(["sudo", sys.executable, "-I", ME, "root-unmount", os.path.abspath(d)] + ["lazy"] * ("-z" in args), stdin=subprocess.DEVNULL).returncode)
+    base = "/tmp/.onedrive-%d-%d" % (os.getuid(), os.getpid())
+    with socket.socket(socket.AF_UNIX) as s:
+        old = os.umask(0o177)
+        s.bind(base)
+        os.umask(old)
+        try:
+            s.listen(1)
+            s.settimeout(20)
+            p = subprocess.Popen(["sudo", sys.executable, "-I", ME, "root-mount", base, os.path.abspath(d), opts], stdin=subprocess.DEVNULL, stdout=sys.stderr)
+            c, _ = s.accept()
+            _, fds, _, _ = socket.recv_fds(c, 16, 1)
+            c.close()
+            if p.wait(20) or not fds:
+                sys.exit("the folder could not be mounted")
+        except socket.timeout:
+            sys.exit("the sudo of the chroot did not answer; close the desktop and open it again with 'start'")
+        finally:
+            os.unlink(base)
+    with socket.socket(fileno=int(os.environ["_FUSE_COMMFD"])) as out:
+        out.sendmsg([b"\0"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", fds))])
+
+
+UTAB = "/run/mount/utab"                # option for the file managers: no .Trash folder in the cloud
+
+
+def utab(d, add):
+    enc = d.replace("\\", "\\134").replace(" ", "\\040")
+    try:
+        with open(UTAB) as f:
+            ls = [l for l in f if (" TARGET=%s " % enc) not in " " + l]
+    except OSError:
+        ls = []
+    if add:
+        ls.append("SRC=OneDrive TARGET=%s ROOT=/ OPTS=x-gvfs-notrash\n" % enc)
+    os.makedirs(os.path.dirname(UTAB), exist_ok=True)
+    with open(UTAB + ".new", "w") as f:
+        f.writelines(ls)
+    os.replace(UTAB + ".new", UTAB)
+
+
+def root_mount(sock, d, opts):
+    a, b = os.lstat(d), os.lstat(sock)
+    if not stat.S_ISDIR(a.st_mode) or not stat.S_ISSOCK(b.st_mode) or a.st_uid != b.st_uid or os.path.realpath(d) != d:
+        sys.exit("root-mount: %s is not a folder of the user" % d)
+    if not os.path.exists("/dev/fuse"):
+        os.mknod("/dev/fuse", stat.S_IFCHR | 0o600, os.makedev(10, 229))
+    fd = os.open("/dev/fuse", os.O_RDWR | os.O_CLOEXEC)
+    data = "fd=%d,rootmode=40000,user_id=%d,group_id=%d" % (fd, a.st_uid, a.st_gid)
+    data += "".join("," + o for o in opts.split(",") if o == "default_permissions" or re.fullmatch(r"max_read=\d+", o))
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.mount(b"OneDrive", os.fsencode(d), b"fuse.rclone", ctypes.c_ulong(2 | 4), data.encode()):   # MS_NOSUID | MS_NODEV
+        e = ctypes.get_errno()
+        sys.exit("root-mount: mount: %s" % os.strerror(e))
+    try:
+        utab(d, True)
+    except OSError:
+        pass
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(sock)
+        socket.send_fds(s, [b"\0"], [fd])
+
+
+def root_unmount(d, lazy):
+    with open("/proc/self/mounts") as f:
+        if not any(l.split(" ")[1] == d.replace(" ", "\\040") and l.split(" ")[2] == "fuse.rclone" for l in f):
+            return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.umount2(os.fsencode(d), 2 if lazy else 0):                    # MNT_DETACH
+        sys.exit("root-unmount: %s" % os.strerror(ctypes.get_errno()))
+    try:
+        utab(d, False)
+    except OSError:
+        pass
+
+
+def unmount(d):
+    if not mounted(d):
+        return
+    if os.path.exists(BRIDGE) or os.environ.get("ONEDRIVE_SUDO"):
+        subprocess.run(["sudo", sys.executable, "-I", ME, "root-unmount", d, "lazy"], stdin=subprocess.DEVNULL)
+    else:
+        subprocess.run([shutil.which("fusermount3") or "fusermount", "-u", "-z", d])
+
+
+# ------------------------------------------------------------------ the copies on the disk
+def copies():
+    """(path in the folder, info, file with the information, file with the copy) of everything that rclone keeps"""
+    base = CACHE + "/vfsMeta/" + REMOTE
+    for d, _, fs in os.walk(base):
+        for f in fs:
+            m = d + "/" + f
+            rel = os.path.relpath(m, base)
+            try:
+                with open(m) as h:
+                    yield rel, json.load(h), m, CACHE + "/vfs/" + REMOTE + "/" + rel
+            except (OSError, ValueError):
+                continue
+
+
+def whole(info):
+    r = info.get("Rs") or []
+    return info.get("Size", 0) > 0 and len(r) == 1 and r[0]["Pos"] == 0 and r[0]["Size"] >= info["Size"]
+
+
+def stamp(info):
+    """(size, second) of the version in the cloud that the copy came from"""
+    m = re.match(r"(\d+),(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:\.\d+)? \+0000 UTC", info.get("Fingerprint", ""))
+    return (int(m[1]), calendar.timegm(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) if m else None
+
+
+GONE = CACHE + "/gone.json"
+
+
+def prune():
+    """Only while rclone is not running, because it does not notice that a copy was removed: drops the copies of files deleted in the cloud, and the
+    beginnings of files that some program read only to find out their type."""
+    try:
+        with open(GONE) as f:
+            gone = json.load(f)
+        os.remove(GONE)
+    except (OSError, ValueError):
+        gone = {}
+    for rel, info, meta, copy in list(copies()):
+        part = sum(r["Size"] for r in info.get("Rs") or [])
+        if not info.get("Dirty") and (gone.get(rel) == info.get("Fingerprint", "?") or part <= 2 << 20 and part < info.get("Size", 0)):
+            for f in (copy, meta):
+                if os.path.exists(f):
+                    os.remove(f)
+
+
+def keep_fresh(d, tried):
+    """Updates the copies of the files that changed in the cloud and notes the ones of files that are gone. Files never opened are not touched."""
+    gone, seen = {}, {}
+    for rel, info, _, _ in copies():
+        if info.get("Dirty") or not stamp(info):
+            continue
+        p = d + "/" + rel
+        parent, name = os.path.split(p)
+        try:
+            if parent not in seen:
+                seen[parent] = set(os.listdir(parent))
+            if name not in seen[parent]:
+                raise FileNotFoundError
+            s = os.stat(p)
+        except FileNotFoundError:
+            if mounted(d):
+                gone[rel] = info["Fingerprint"]
+            continue
+        except OSError:
+            continue                    # no internet now
+        now = (s.st_size, int(s.st_mtime))
+        if now == stamp(info) or not whole(info) or tried.get(rel, (0, 0))[0] == now and tried[rel][1] >= 5:
+            continue
+        tried[rel] = (now, tried[rel][1] + 1 if rel in tried and tried[rel][0] == now else 1)
+        try:
+            with open(p, "rb", buffering=0) as f:       # rclone sees that its copy is old and downloads the file again as it is read
+                while f.read(1 << 20):
+                    pass
+        except OSError:
+            pass
+    if gone or os.path.exists(GONE):
+        write(GONE, json.dumps(gone))
+
+
+# ------------------------------------------------------------------ the lists of the folders
+# rclone keeps the list of a folder in memory and here it never expires. What renews it is Microsoft's list of changes (delta): a small question every
+# 30 s, "what changed since the last time?". The changes come with the ids of the item and of its folder, not with a path, so the names are kept here.
+class Unix(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(RC)
+
+
+def rc(command, timeout=60, **args):
+    c = Unix("localhost", timeout=timeout)
+    try:
+        c.request("POST", "/" + command, json.dumps(args), {"Content-Type": "application/json"})
+        return json.loads(c.getresponse().read())
+    finally:
+        c.close()
+
+
+FOLDER, SHARED, NOTEBOOK = 1, 2, 3          # shared: a folder of someone else; notebook: of OneNote, which rclone does not show
+OTHERS = int(os.environ.get("ONEDRIVE_OTHERS", 300))
+
+
+class Changes:
+    def __init__(self):
+        self.db = sqlite3.connect(CACHE + "/names.db", check_same_thread=False)
+        self.db.executescript("CREATE TABLE IF NOT EXISTS item (id TEXT PRIMARY KEY, parent TEXT, name TEXT, kind INT) WITHOUT ROWID;"
+                              "CREATE INDEX IF NOT EXISTS parents ON item (parent); CREATE TABLE IF NOT EXISTS memo (k TEXT PRIMARY KEY, v TEXT);")
+        with open(RCONF) as f:
+            self.drive = re.search(r"(?m)^drive_id = (.+)$", f.read())[1]
+        if self.memo("drive") != self.drive:
+            self.forget()
+
+    def memo(self, k, v=None):
+        if v is not None:
+            self.db.execute("INSERT OR REPLACE INTO memo VALUES (?, ?)", (k, v))
+        x = self.db.execute("SELECT v FROM memo WHERE k = ?", (k,)).fetchone()
+        return x[0] if x else ""
+
+    def forget(self):
+        with self.db:
+            self.db.execute("DELETE FROM item")
+            self.db.execute("DELETE FROM memo")
+            self.memo("drive", self.drive)
+
+    def count(self):
+        return self.db.execute("SELECT count(*) FROM item").fetchone()[0]
+
+    def get(self, u, again=True):
+        with open(RCONF) as f:              # rclone renews the permission and writes it here
+            token = json.loads(re.search(r"(?m)^token = (.+)$", f.read())[1])["access_token"]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": "Bearer " + token}), timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code != 401 or not again:
+                raise
+        # rclone only renews the permission (every hour) when it needs it: gives it a reason
+        if "invalid_grant" in str(rc("vfs/refresh")) and not os.path.exists(EXPIRED):
+            note("the sign-in expired (invalid_grant)")
+        return self.get(u, False)
+
+    def ask(self):
+        """{id of the folder: names in it that changed, came or went}; None if there is nothing to compare with (the first time)"""
+        old = self.memo("link")
+        u = old or "https://graph.microsoft.com/v1.0/drives/%s/root/delta" % self.drive
+        found, first = {}, not old
+        try:
+            with self.db:                   # everything or nothing
+                while u:
+                    d = self.get(u)
+                    for i in d.get("value", ()):
+                        self.item(i, found)
+                    u = d.get("@odata.nextLink", "")
+                self.memo("link", d["@odata.deltaLink"])
+        except urllib.error.HTTPError as e:
+            if e.code == 410 and old:       # Microsoft forgot where we were: from the beginning
+                self.forget()
+                self.ask()
+                return None
+            raise
+        return None if first else found
+
+    def item(self, i, found):
+        me, up = i["id"].upper(), ((i.get("parentReference") or {}).get("id") or "").upper()
+        was = self.db.execute("SELECT parent, name FROM item WHERE id = ?", (me,)).fetchone()
+        name = (i.get("remoteItem") or {}).get("name") or i.get("name", "")
+        if "deleted" in i:
+            self.db.execute("DELETE FROM item WHERE id = ?", (me,))
+            if up:
+                found.setdefault(up, set())
+            if was and was[0]:
+                found.setdefault(was[0], set()).add(was[1])
+            return
+        if "root" in i or not up:
+            up = ""
+        elif was and was[0] and was != (up, name):
+            found.setdefault(was[0], set()).add(was[1])
+        kind = NOTEBOOK if "package" in i else SHARED if "remoteItem" in i else FOLDER if "folder" in i or "root" in i else 0
+        self.db.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?)", (me, up, name, kind))
+        if up:
+            found.setdefault(up, set()).add(name)
+
+    def path(self, i):
+        """Path of a folder inside OneDrive, or None if it is not known"""
+        names = []
+        for _ in range(100):
+            x = self.db.execute("SELECT parent, name FROM item WHERE id = ?", (i,)).fetchone()
+            if not x:
+                return None
+            if not x[0]:
+                return "/".join(reversed(names))
+            names.append(x[1])
+            i = x[0]
+        return None
+
+
+def renew(p):
+    """Asks for the list of one folder now; if that is not possible, for the next time somebody opens it"""
+    if any(v != "OK" for v in (rc("vfs/refresh", **({"dir": p} if p else {})).get("result") or {}).values()):
+        rc("vfs/forget", **({"dir": p} if p else {}))
+
+
+def tell(found, changes):
+    """Renews in rclone the lists of the folders that changed, and makes the windows of the file manager that show them notice it."""
+    paths = {changes.path(i): names for i, names in found.items()}
+    if None in paths or len(paths) > 40:
+        rc("vfs/forget")
+    known = sorted((p, n) for p, n in paths.items() if p is not None)
+    for p, names in known[:40]:
+        seen, places = [], {os.path.join(MOUNT, p, n) for n in sorted(names)[:50]}
+        for x in places:                    # a file that is gone cannot be found any more: takes hold of it before
+            try:
+                seen.append(os.open(x, os.O_PATH | os.O_NOFOLLOW))
+            except OSError:
+                pass
+        renew(p)
+        # rclone ignores the mode, but the kernel announces "attributes changed" to whoever is watching
+        for x in ["/proc/self/fd/%d" % f for f in seen] + sorted(places) + [os.path.join(MOUNT, p)]:
+            try:
+                os.chmod(x, stat.S_IMODE(os.stat(x).st_mode))
+            except OSError:
+                pass
+        for f in seen:
+            os.close(f)
+
+
+def preload(changes):
+    """Brings the lists of all folders at once, so that not even the first click waits. Only names, sizes and dates."""
+    if not 0 < changes.count() <= 100000:
+        return
+    r = rc("vfs/refresh", timeout=1800, recursive="true").get("result") or {}
+    # rclone trusts the order in which Microsoft sends the items, which is not promised: checks folder by folder with the names kept here
+    folders = {i: changes.path(i) for i, in changes.db.execute("SELECT id FROM item WHERE kind = ?", (FOLDER,)).fetchall()}
+    folders = sorted((p.count("/") + bool(p), p, i) for i, p in folders.items() if p is not None)
+    for _, p, i in folders if r.get("") == "OK" else folders[:300]:
+        want = {n for n, in changes.db.execute("SELECT name FROM item WHERE parent = ? AND kind != ?", (i, NOTEBOOK))}
+        try:
+            missing = want - set(os.listdir(os.path.join(MOUNT, p)))
+        except OSError:
+            p, missing = os.path.dirname(p), True
+        if missing:
+            renew(p)
+
+
+def ask_for_whole_lists():
+    """rclone may list everything with a single request. As an option of the command line it would change the folder where rclone keeps the copies."""
+    with open(RCONF) as f:
+        t = f.read()
+    if not re.search(r"(?m)^delta = ", t):
+        with open(RCONF + ".new", "w", opener=lambda n, f: os.open(n, f, 0o600)) as f:
+            f.write(re.sub(r"(?m)^(type = onedrive)$", r"\1\ndelta = true", t, count=1))
+        os.replace(RCONF + ".new", RCONF)
+
+
+def watch(alive, at):
+    """Runs beside rclone: asks for the changes and passes them on. If it cannot, the lists are renewed every 5 minutes, as if there were no notice."""
+    changes, tried, fresh, others, more, failed, loaded = None, {}, 0, 0, 0, 0, False
+    every = float(os.environ.get("ONEDRIVE_POLL", 30))
+    while alive():
+        if mounted(MOUNT):
+            try:
+                changes = changes or Changes()
+                found = changes.ask()
+                failed = 0
+                if found is None and loaded:
+                    rc("vfs/forget")
+                if found:
+                    tell(found, changes)
+                if not loaded:
+                    loaded = True
+                    preload(changes)
+                if time.time() - others > OTHERS:    # changes in the folders of other people are not announced here
+                    others = time.time()
+                    for i, in changes.db.execute("SELECT id FROM item WHERE kind = ?", (SHARED,)).fetchall():
+                        if changes.path(i):
+                            rc("vfs/forget", dir=changes.path(i))
+                if found:
+                    more = 4            # a download may fail, or the file be in use: looks again in the next rounds
+                    time.sleep(1.5)     # what the kernel knows about a file is good for 1 s
+                if more or time.time() - fresh > 600:
+                    more = max(0, more - 1)
+                    keep_fresh(MOUNT, tried)
+                    fresh = time.time()
+            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, http.client.HTTPException) as e:
+                now = time.time()
+                if not failed:
+                    failed = now
+                    note("changes: %s %s" % (type(e).__name__, e))
+                    sign_in_expired(at)
+                if now - failed > 300:
+                    failed = now
+                    try:
+                        rc("vfs/forget")
+                        keep_fresh(MOUNT, tried)
+                    except (OSError, ValueError, http.client.HTTPException):
+                        pass
+        time.sleep(every)
+
+
+def note(t):
+    with open(LOG, "a") as f:
+        f.write(time.strftime("%Y/%m/%d %H:%M:%S ") + t[:300] + "\n")
+
+
+# ------------------------------------------------------------------ the folder
+def rclone_version():
+    try:
+        v = subprocess.run(["rclone", "version"], stdout=subprocess.PIPE, text=True).stdout
+        return tuple(int(x) for x in re.search(r"rclone v(\d+)\.(\d+)\.(\d+)", v).groups())
+    except (OSError, AttributeError):
+        return None
+
+
+def link():
+    """~/OneDrive -> the place where rclone puts the files"""
+    d = settings()["folder"]
+    if os.path.islink(d) and os.readlink(d) == MOUNT:
+        return d
+    if os.path.lexists(d):
+        try:
+            os.rmdir(d)
+        except OSError:
+            die("%s already exists and is not empty; rename it first" % d)
+    os.symlink(MOUNT, d)
+    return d
+
+
+def no_thumbnails():
+    """Thumbnails would download the files of every folder that you look at: the thumbnail service (tumbler), if it is installed, skips this one."""
+    for src in (H + "/.config/tumbler/tumbler.rc", "/etc/xdg/tumbler/tumbler.rc"):
+        if not os.path.exists(src):
+            continue
+        with open(src) as f:
+            t = f.read()
+        mine = [settings()["folder"], MOUNT]
+        new = re.sub(r"(?m)^Excludes=(.*)$", lambda m: "Excludes=" + ";".join([x for x in m[1].split(";") if x and x not in mine] + mine), t)
+        if new != t:
+            write(H + "/.config/tumbler/tumbler.rc", new, 0o644)
+        return
+
+
+ENTRY = """[Desktop Entry]
+Type=Application
+Version=1.0
+Name=%s
+Comment=%s
+Comment[pt_BR]=%s
+Exec=%s %s
+Icon=folder-onedrive
+Terminal=false
+%s
+"""
+
+
+def entry(name, about, sobre, command, more):
+    exe = "/usr/local/bin/onedrive-folder" if os.path.realpath("/usr/local/bin/onedrive-folder") == ME else ME
+    return ENTRY % (name, about, sobre, exe, command, more)
+
+
+DOOR = MOUNT + "/Open OneDrive"
+TYPE = "application/x-onedrive-folder"
+
+
+def door():
+    """While the cloud is not in it, the folder only has a file that opens it with a double click (and signs in the first time). Nothing else can be
+    saved there by mistake: it would stay on the disk, hidden by the cloud."""
+    if mounted(MOUNT):
+        return
+    os.makedirs(MOUNT, exist_ok=True)
+    os.chmod(MOUNT, 0o700)
+    write(DOOR, "OneDrive is off. Open this file, or OneDrive in the menu, to see your files here. The first time it asks you to sign in.\n", 0o644)
+    if os.path.isdir("/run/rootbridge") or os.environ.get("ONEDRIVE_SUDO"):    # the real fusermount3 needs to be able to write in it
+        os.chmod(MOUNT, 0o500)
+
+
+def in_menu():
+    """The entry in the menu, which is also the program that opens the file of door(): a launcher in that folder would be refused as untrusted"""
+    share = H + "/.local/share/"
+    write(share + "applications/onedrive-folder.desktop",
+          entry("OneDrive", "Files of OneDrive, downloaded when you open them", "Arquivos do OneDrive, baixados quando você abre", "open",
+                "Categories=Network;FileTransfer;\nMimeType=%s;" % TYPE), 0o644)
+    write(share + "mime/packages/onedrive-folder.xml", """<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+ <mime-type type="%s"><comment>OneDrive</comment><icon name="folder-onedrive"/><generic-icon name="folder-remote"/><glob pattern="%s" weight="80"/></mime-type>
+</mime-info>
+""" % (TYPE, os.path.basename(DOOR)), 0o644)
+    if shutil.which("update-mime-database"):
+        subprocess.run(["update-mime-database", share + "mime"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    f, line = H + "/.config/mimeapps.list", TYPE + "=onedrive-folder.desktop"
+    try:
+        with open(f) as h:
+            t = h.read()
+    except OSError:
+        t = ""
+    if TYPE + "=" not in t:
+        head = "[Default Applications]\n"
+        write(f, t.replace(head, head + line + "\n", 1) if head in t else t + ("\n" if t and not t.endswith("\n") else "") + head + line + "\n", 0o644)
+
+
+def prepare():
+    in_menu()
+    if settings().get("prepared") or os.path.exists(RCONF):     # only once: a bookmark that you delete does not come back
+        return
+    d = settings()["folder"]
+    if os.path.lexists(d) and not os.path.islink(d) and (not os.path.isdir(d) or os.listdir(d)):
+        return say("%s already exists and is not empty: rename it and run 'onedrive-folder setup' to use OneDrive there" % d)
+    bookmark(link(), True)
+    door()
+    settings(prepared=True)
+
+
+def sign_in_expired(at):
+    """Looks in what rclone wrote after this point of the log; tells the person once"""
+    try:
+        with open(LOG, errors="replace") as f:
+            f.seek(at)
+            if "invalid_grant" not in f.read() or os.path.exists(EXPIRED):
+                return
+    except OSError:
+        return
+    write(EXPIRED, "")
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-i", "dialog-warning", "OneDrive", "The sign-in expired. Open OneDrive in the menu to sign in again."])
+
+
+def run():
+    """Keeps rclone running; one per user."""
+    os.makedirs(CACHE, exist_ok=True)
+    os.chmod(CACHE, 0o700)
+    lock = open(CACHE + "/lock", "a+")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    lock.seek(0); lock.truncate(); lock.write("%d\n" % os.getpid()); lock.flush()
+    if not os.path.exists(H + "/.local/share/mime/packages/onedrive-folder.xml"):       # signed in with an earlier version
+        in_menu()
+    env = dict(os.environ)
+    if os.path.isdir("/run/rootbridge") or os.environ.get("ONEDRIVE_SUDO"):
+        os.makedirs(DATA + "/bin", exist_ok=True)
+        for n in ("fusermount3", "fusermount"):
+            if os.path.realpath(DATA + "/bin/" + n) != ME:
+                if os.path.lexists(DATA + "/bin/" + n):
+                    os.remove(DATA + "/bin/" + n)
+                os.symlink(ME, DATA + "/bin/" + n)
+        env["PATH"] = DATA + "/bin:" + env.get("PATH", "/usr/bin:/bin")
+    child = [None]
+
+    def leave(*_):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if child[0] and child[0].poll() is None:
+            child[0].terminate()
+            try:
+                child[0].wait(12)
+            except subprocess.TimeoutExpired:
+                child[0].kill()
+        unmount(MOUNT)
+        os._exit(0)
+    signal.signal(signal.SIGTERM, leave)
+    signal.signal(signal.SIGINT, leave)
+    pause = 3
+    while True:
+        unmount(MOUNT)                  # left behind by a crash
+        door()
+        under = os.open(MOUNT, os.O_RDONLY | os.O_DIRECTORY)
+        no_thumbnails()
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 2 << 20:
+            os.replace(LOG, LOG + ".1")
+        if os.path.exists(RC):
+            os.remove(RC)
+        prune()
+        ask_for_whole_lists()
+        begin = time.time()
+        at = os.path.getsize(LOG) if os.path.exists(LOG) else 0
+        child[0] = p = subprocess.Popen(["rclone", "mount", REMOTE + ":", MOUNT, "--config", RCONF, "--cache-dir", CACHE, "--log-file", LOG,
+                                         "--log-level", os.environ.get("ONEDRIVE_LOG", "NOTICE"), "--rc", "--rc-addr", "unix://" + RC, "--rc-no-auth",
+                                         "--vfs-cache-mode", "full", "--vfs-cache-max-age", "87600h", "--vfs-cache-min-free-space", KEEP_FREE,
+                                         "--vfs-write-back", "5s", "--dir-cache-time", "87600h", "--poll-interval", "0", "--buffer-size", "4M",
+                                         "--vfs-read-ahead", "0", "--umask", "077", "--volname", "OneDrive", "--allow-non-empty"],
+                                        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Thread(target=watch, args=(lambda: p.poll() is None and child[0] is p, at), daemon=True).start()
+        while p.poll() is None:         # not wait(): it would hold the lock that leave() needs
+            if under is not None and mounted(MOUNT):
+                # a window that was already open still watches the folder underneath: this change in it makes the window read everything again
+                os.fchmod(under, stat.S_IMODE(os.fstat(under).st_mode))
+                os.close(under)
+                under = None
+            time.sleep(1 if under is None else 0.2)
+        if under is not None:
+            os.close(under)
+        sign_in_expired(at)
+        pause = 3 if time.time() - begin > 300 else min(pause * 2, 60)
+        time.sleep(pause)
+
+
+def pid():
+    try:
+        with open(CACHE + "/lock") as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return 0                        # nobody holds it
+    except OSError as e:
+        if isinstance(e, FileNotFoundError):
+            return 0
+    with open(CACHE + "/lock") as f:
+        return int(f.read().strip() or 0)
+
+
+def start(quiet=False):
+    if not os.path.exists(RCONF):
+        die("not signed in yet; run: onedrive-folder setup")
+    d = link()
+    if not pid():
+        subprocess.Popen([sys.executable, ME, "run"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(80):
+        if mounted(MOUNT):
+            if not quiet:
+                say("OneDrive is in %s" % d)
+            return True
+        time.sleep(0.5)
+    if not quiet:
+        say("OneDrive did not open yet; it keeps trying. The last messages:\n" + tail())
+    return False
+
+
+def tail(n=5):
+    try:
+        with open(LOG, errors="replace") as f:
+            ls = f.read().splitlines()[-n:]
+    except OSError:
+        return "  (none)"
+    return "\n".join("  " + re.sub(r"(?i)((access|refresh)_token\W+|Bearer )[\w.!*$~-]+", r"\1<hidden>", l)[:300] for l in ls) or "  (none)"
+
+
+def stop():
+    p = pid()
+    if p:
+        os.kill(p, signal.SIGTERM)
+        for _ in range(60):
+            if not pid():
+                break
+            time.sleep(0.5)
+    unmount(MOUNT)
+
+
+def status():
+    d = settings()["folder"]
+    say("folder        %s, %s" % (d, "not signed in yet" if not os.path.exists(RCONF) else "the sign-in expired; open it from the menu to sign in again" if os.path.exists(EXPIRED)
+                                   else "on" if mounted(MOUNT) else "trying to connect" if pid() else "off"))
+    n = size = 0
+    todo = []
+    for rel, info, _, copy in copies():
+        try:
+            size += os.stat(copy).st_blocks * 512
+        except OSError:
+            continue
+        n += 1
+        if info.get("Dirty"):
+            todo.append(rel)
+    say("on the disk   %d files opened before, %.1f MB (the rest is only in the cloud)" % (n, size / 1e6))
+    try:
+        with sqlite3.connect("file:%s/names.db?mode=ro" % CACHE, uri=True) as db:
+            say("lists         %d files and folders; renewed when Microsoft says that something changed" % max(0, db.execute("SELECT count(*) FROM item").fetchone()[0] - 1))
+    except sqlite3.Error:
+        pass
+    say("to upload     %s" % (", ".join(todo[:5]) + (" and %d more" % (len(todo) - 5) if len(todo) > 5 else "") if todo else "nothing"))
+    say("Office files  %s" % ("open straight from the cloud" if cloud_address() and settings()["office"] == "cloud" else "open through the folder"))
+    say("messages\n" + tail())
+
+
+def free():
+    busy = set()
+    for f in glob.glob("/proc/[0-9]*/fd/*"):
+        try:
+            if os.readlink(f).startswith(MOUNT + "/"):
+                busy.add(os.readlink(f)[len(MOUNT) + 1:])
+        except OSError:
+            pass
+    if busy:
+        die("close these files first: " + ", ".join(sorted(busy)[:5]))
+    on = bool(pid())
+    stop()
+    n = 0
+    for _, info, meta, copy in copies():
+        if not info.get("Dirty"):
+            for f in (copy, meta):
+                if os.path.exists(f):
+                    n += os.stat(f).st_blocks * 512
+                    os.remove(f)
+    say("%.1f MB freed; the files are still in the cloud" % (n / 1e6))
+    if on:
+        start()
+
+
+# ------------------------------------------------------------------ Office opens the file in the cloud, like in Windows
+def cloud_address():
+    c = settings().get("cid", "")
+    return "https://d.docs.live.net/%s/" % c if re.fullmatch(r"[0-9a-f]{16}", c) else ""
+
+
+def url(p):
+    """Address in the cloud of an Office file of the folder, or nothing: then it is opened as a common file."""
+    s = settings()
+    p, base = os.path.realpath(p), cloud_address()
+    rel = os.path.relpath(p, os.path.realpath(MOUNT))
+    if s["office"] != "cloud" or not base or rel.startswith("..") or not mounted(MOUNT) or p.rsplit(".", 1)[-1].lower() not in CLOUD_TYPES or not os.path.isfile(p):
+        return ""
+    for r, info, _, _ in copies():
+        if r == rel and info.get("Dirty"):
+            return ""                   # the cloud does not have the latest version yet
+    return base + urllib.parse.quote(rel)
+
+
+# ------------------------------------------------------------------ sign-in
+def open_link(u):
+    c = H + "/.local/bin/chrome-launch"     # Chrome may only be opened this way (docs/07)
+    if os.path.exists(c) and subprocess.run([c, u]).returncode == 0:
+        say("Chrome is opening. Choose the account of your OneDrive there and allow rclone to use the files.")
+    else:
+        say("Open this address in the browser of this tablet, sign in and allow rclone to use the files:\n  " + u)
+
+
+def sign_in():
+    p = subprocess.Popen(["rclone", "authorize", "onedrive", "--auth-no-open-browser", "--config", "/dev/null"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    out, seen = [], False
+    try:
+        for l in p.stdout:
+            out.append(l)
+            m = re.search(r"http://127\.0\.0\.1:\d+/auth\?state=\S+", l)
+            if m and not seen:
+                seen = True
+                open_link(m[0])
+        p.wait()
+    finally:
+        if p.poll() is None:
+            p.terminate()
+    m = re.search(r"--->\s*(\{.*?\})\s*<---", "".join(out), re.S)
+    if not m:
+        die("the sign-in did not finish: " + (re.sub(r"\s+", " ", out[-1])[:200] if out else "no answer from rclone"))
+    return json.loads(m[1])
+
+
+def setup():
+    v = rclone_version()
+    if not v or v < (1, 75, 1):
+        die("rclone 1.75.1 or newer is needed (found: %s)" % (".".join(map(str, v)) if v else "none"))
+    d = link()
+    say("OneDrive as a folder: the files stay in the cloud and are only downloaded when you open them.")
+    token = sign_in()
+    # rclone's own questions fail for some personal accounts: the drive is asked for here
+    q = urllib.request.Request("https://graph.microsoft.com/v1.0/me/drive", headers={"Authorization": "Bearer " + token["access_token"]})
+    try:
+        with urllib.request.urlopen(q, timeout=60) as r:
+            drive = json.load(r)
+    except OSError as e:
+        die("Microsoft did not say which OneDrive belongs to the account (%s); run it again" % e)
+    if not re.fullmatch(r"[\w!.-]+", drive["id"]) or not re.fullmatch(r"\w+", drive["driveType"]):
+        die("Microsoft answered something unexpected")
+    cid = ""
+    if drive["driveType"] == "personal":
+        ids = [drive["id"], ((drive.get("owner") or {}).get("user") or {}).get("id") or ""]
+        cid = next((x.lower().zfill(16) for x in ids if re.fullmatch(r"[0-9A-Fa-f]{12,16}", x)), "")
+    stop()
+    write(RCONF, "[%s]\ntype = onedrive\ntoken = %s\ndrive_id = %s\ndrive_type = %s\n" % (REMOTE, json.dumps(token), drive["id"], drive["driveType"]))
+    quota = drive.get("quota") or {}
+    if os.path.exists(EXPIRED):
+        os.remove(EXPIRED)
+    settings(folder=d, cid=cid, prepared=True)
+    bookmark(d, True)
+    in_menu()
+    write(H + "/.config/autostart/onedrive-folder.desktop", entry("OneDrive", "Shows OneDrive as a folder", "Mostra o OneDrive como uma pasta", "start", "X-GNOME-Autostart-enabled=true"), 0o644)
+    say("Signed in.%s" % (" In use in the cloud: %.1f of %.0f GB (they are NOT downloaded)." % (quota["used"] / 2**30, quota["total"] / 2**30) if quota.get("total") else ""))
+    return start()
+
+
+def bookmark(d, add):
+    f = H + "/.config/gtk-3.0/bookmarks"
+    u = "file://" + urllib.parse.quote(d)
+    try:
+        with open(f) as h:
+            ls = h.read().splitlines()
+    except OSError:
+        ls = []
+    new = [l for l in ls if l.split(" ")[0] != u] if not add else ls if any(l.split(" ")[0] == u for l in ls) else ls + [u + " OneDrive"]
+    if new != ls:
+        write(f, "\n".join(new) + "\n", 0o644)
+
+
+def open_folder():
+    if not os.path.exists(RCONF) or os.path.exists(EXPIRED):
+        if sys.stdout.isatty() or not shutil.which("xfce4-terminal"):
+            return setup() and show()
+        return subprocess.run(["xfce4-terminal", "--title=OneDrive", "-x", "sh", "-c", '"$1" open; printf "\\nPress Enter to close this window. "; read _', "_", ME])
+    if start(quiet=True):
+        return show()
+    m = "OneDrive did not open. " + tail(1).strip()
+    if shutil.which("notify-send") and not sys.stdout.isatty():
+        subprocess.run(["notify-send", "-i", "dialog-warning", "OneDrive", m[:300]])
+    die(m)
+
+
+def show():
+    if os.environ.get("DISPLAY") and shutil.which("thunar"):
+        subprocess.Popen(["thunar", settings()["folder"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def remove():
+    todo = [r for r, i, _, _ in copies() if i.get("Dirty")]
+    if todo:
+        die("still to be uploaded: %s. Run 'onedrive-folder start' and wait, or there would be a loss" % ", ".join(todo[:5]))
+    d = settings()["folder"]
+    stop()
+    if mounted(MOUNT):
+        die("the folder is still in use; close what is open in it")
+    bookmark(d, False)
+    if os.path.isdir(MOUNT):
+        os.chmod(MOUNT, 0o700)
+    for f in (H + "/.config/autostart/onedrive-folder.desktop", RCONF, EXPIRED, DOOR):
+        if os.path.exists(f):
+            os.remove(f)
+    for x in ("vfs", "vfsMeta"):        # copies of files that are in the cloud
+        shutil.rmtree(CACHE + "/" + x, ignore_errors=True)
+    if os.path.exists(CACHE + "/names.db"):
+        os.remove(CACHE + "/names.db")
+    if os.path.islink(d):
+        os.remove(d)
+    if os.path.isdir(MOUNT):
+        os.rmdir(MOUNT)
+    write(SETTINGS, '{"prepared": true}\n')         # the installer does not bring the bookmark back; the menu still has OneDrive, to sign in again
+    say("Done. To remove the permission too: https://account.live.com/consent/Manage")
+
+
+def main():
+    if os.path.basename(sys.argv[0]).startswith("fusermount"):
+        return fusermount()
+    a = sys.argv[1:] or ["open"]
+    if a[0] == "root-mount" and len(a) == 4 and os.geteuid() == 0:
+        return root_mount(*a[1:])
+    if a[0] == "root-unmount" and len(a) in (2, 3) and os.geteuid() == 0:
+        return root_unmount(a[1], len(a) == 3)
+    if os.geteuid() == 0 and not os.environ.get("ONEDRIVE_TEST"):
+        die("run it as the desktop user, without sudo")
+    if a[0] == "open":                  # the file manager adds the file of door()
+        a = a[:1]
+    if a[0] == "office" and a[1:] in (["cloud"], ["local"]):
+        settings(office=a[1])
+        return status()
+    if a[0] == "url" and len(a) == 2:
+        u = url(a[1])
+        return print(u) if u else sys.exit(1)
+    f = {"open": open_folder, "setup": setup, "start": start, "stop": stop, "status": status, "free": free, "remove": remove, "prepare": prepare, "run": run}.get(a[0])
+    if not f or len(a) > 1:
+        sys.exit(__doc__)
+    f()
+
+
+if __name__ == "__main__":
+    main()

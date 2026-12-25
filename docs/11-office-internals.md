@@ -12,6 +12,7 @@ menu / file  →  open.sh / open-file.sh  one app at a time (lock), errors in a 
              →  launch.sh               sign-in bridge, then Wine
 ```
 
+`open-file.sh` gives Office the Windows path of the file (`Z:\…`), or, for a file of the [OneDrive folder](13-onedrive.md#word-excel-and-powerpoint), its address in the cloud.
 All of them are in `~/.local/share/office365/launcher` and read `~/.config/office365/environment.sh`. Logs are in `~/.cache/office365`.
 
 | Variable set by `begin.sh` | Why |
@@ -19,6 +20,8 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 | `IDENTITY_MSA_TICKET=1` | turns on the personal-account part of the bridge |
 | `GALLIUM_THREAD=0`, `WINE_UI_SERIAL=1` | avoid the black window ([05](05-gpu-mesa-kgsl.md)) |
 | `RES_OPTIONS=single-request-reopen timeout:1 attempts:4` | name lookups took 10 s in the Android network; now 0.4 s for 10 addresses |
+| `OFFICE365_NAMES`, and `LD_PRELOAD` in `launch.sh` | an address of Microsoft that answers: [the first opening](#the-first-opening) |
+| `SteamAppId=office365-winword` (or `-excel`, `-powerpnt`) | Soda comes from Valve's Wine, which gives every window the class `steam_proton`: the taskbar showed a gear and mixed the three apps. With this the class is `steam_app_office365-winword`, the one in the launchers' `StartupWMClass`. It has nothing to do with Steam |
 | `LC_ALL`, `LANG` | the Windows side takes its language and formats from here |
 
 ## Signing in
@@ -54,19 +57,46 @@ signing in again.**
 | `offreg.dll`, `msxml6.dll` from Microsoft, the `ClickToRunSvc` service | the Click-to-Run installer stops with 30117-47 or 30088-45 without them |
 | `mshtml` with Wine Gecko | Office's **Sign in** button shows a web page inside Office |
 | CLSID `{12F0008F-2113-482A-80B3-FD5E91C12313}` → `WXPNSE.DLL` | Office's extension for cloud folders. The installation leaves it unregistered under Wine, and saving to OneDrive was cancelled without a message |
-| 12 `Windows.UI.*` classes → `windows.ui.2108.dll` | the validated `windows.ui` ([09](09-soda.md)) |
+| 12 `Windows.UI.*` classes → `windows.ui.2108.dll` | registered, but Wine loads the runner's own copy ([09](09-soda.md)) |
 | font *Office Symbols ARM64*, replacing *Segoe UI Symbol* | the check mark of the AutoSave button (U+E10B) was a square. The font is a subset of DejaVu Sans with that mark drawn by us |
+| `SmoothText` in `HKCU\Software\Wine\Fonts` | menus and boxes are drawn with GDI: smooth letters without the color fringes of old ClearType, like the rest of Office ([09](09-soda.md#smooth-letters-and-shapes)) |
+| Segoe UI copied from Office's cloud fonts to `Windows/Fonts` | menus only know the fonts of Windows. With another one, the letters go down and their lower part is cut. It is copied by itself, inside this prefix, when the cloud fonts are ready |
 | `version.dll` for the three apps | guard against a rare crash while opening, below |
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
-| `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening | Office downloads a list of experiments that turned menu animations off from the second opening on |
+| `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening; when another app is already open, only the lists of the app being opened | Office downloads a list of experiments that turned menu animations off from the second opening on. Word, Excel and PowerPoint each have their own list |
 
 ### The first opening
 
 Before anything else, Office asks `officeclient.microsoft.com` for a list with the addresses of Microsoft's services, among them the sign-in page, and keeps it in
-`WebServiceCache`. In the first opening of Word after the clean installation of 2026-12-24 that request timed out after 30 s, twice, and without the list the *Sign in* button did
-nothing. The next time Word was opened, two minutes later, the server answered in 0.3 s and the sign-in worked. **Why it timed out is not known**: Microsoft's installer had obtained
-its own list from the same server, through the same Wine, half an hour earlier. So the installer now opens Word once by itself, waits for the list to be stored (up to three
-attempts) and closes it. Word's own log shows this as `Failed to load config service`; `sh scripts/termux/install-report.sh --sign-in` collects those lines.
+`WebServiceCache`. Without that list the *Sign in* button does nothing, or says to try again later.
+
+**The name sometimes leads to a server that does not answer.** On 2026-12-24, on the author's network, it alternated between `52.110.9.x`, which connected in 0.02 s every time, and
+`52.109.108.83`, which never answered: not to Word, not to Ubuntu outside Wine, and not to a machine at GitHub in the United States either. When Word gets the second one it waits
+30 s, gives up and asks again half a minute later, with the same luck. That is why the first clean installations only signed in on a later try. Neither Wine nor Office is at
+fault, and nothing in Wine's certificate checks (0.1 s) or in the desktop session matters.
+
+What the launcher does about it, at every opening:
+
+1. `launcher/names.py` asks this Ubuntu and each of its name servers for the address, connects to the answers and takes the first one that proves, with its certificate, that it is
+   Microsoft's. It takes about 0.1 s, in the background, and asks again if none answers.
+2. `data/names.so` (source in `office/source/names`), loaded with `LD_PRELOAD` only in the Office processes, gives that address to Office for this one name, for 15 minutes. All other
+   names, and this one if no address was found, go to the system as always.
+
+At the end of the installation Word also opens once by itself, to store the list, and closes. To see what your network says:
+`python3 ~/.local/share/office365/launcher/names.py --show`. Word's own log shows the failure as `Failed to load config service`
+(`sh scripts/termux/install-report.sh --sign-in` collects those lines).
+
+### Icons of the files
+
+`doc`, `docx`, `xls`, `xlsx`, `ppt` and `pptx` (and the macro, template and slide show variants) have in Ubuntu the icons that Windows shows:
+
+- They come out of the installed Office: `wordicon.exe`, `xlicons.exe` and `pptico.exe`. Office's registry says which picture of each file belongs to each type
+  (`Word.Document.12\DefaultIcon` = `wordicon.exe,13`, for example). Nothing of Microsoft is in this repository.
+- `~/.local/share/mime/packages/office365-icons.xml` gives each file type an icon name of our own (`office365-file-docx`…), and the pictures go to
+  `~/.local/share/icons`. The desktop looks in its icon theme first, and only then in the common folder, so every installed theme gets links to them there:
+  Papirus, Adwaita and the others keep their own files, and changing the theme does not lose the icons.
+- An empty file (0 bytes) keeps the blank icon: Linux looks at the size before the name.
+- `office365 adjust` does it again, for example after installing another icon theme.
 
 ### The crash guard (`version.dll`)
 
