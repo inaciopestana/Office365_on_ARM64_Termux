@@ -58,11 +58,12 @@ them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WIN
 `windows.ui.dll` draws the layers of the Office window. The runner carries two versions:
 
 - its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for Office **2105**;
-- `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`: **the one Office 2108 was used and validated with** (scrolling, menu
-  animations and speed all good).
+- `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`, kept for reference.
 
-The installer registers the second one, only inside the Office prefix. To try the new one: `office365 composition new`; to go back:
-`office365 composition 2108`. Whether the new one is better or worse with 2108 has not been measured.
+The installer registers the second one inside the Office prefix, **but it is not the one that runs**. Checked on 2026-12-25: Wine chooses its own
+libraries by the name written inside the file, and both say `windows.ui.dll`, so the runner's copy is always loaded. For the same reason
+`office365 composition new` and `office365 composition 2108` give the same result. What Office 2108 has been used and approved with is therefore the
+runner's `windows.ui.dll`, with `WINE_UI_SERIAL=1`.
 
 ## Build it yourself
 

@@ -57,13 +57,13 @@ signing in again.**
 | `offreg.dll`, `msxml6.dll` from Microsoft, the `ClickToRunSvc` service | the Click-to-Run installer stops with 30117-47 or 30088-45 without them |
 | `mshtml` with Wine Gecko | Office's **Sign in** button shows a web page inside Office |
 | CLSID `{12F0008F-2113-482A-80B3-FD5E91C12313}` → `WXPNSE.DLL` | Office's extension for cloud folders. The installation leaves it unregistered under Wine, and saving to OneDrive was cancelled without a message |
-| 12 `Windows.UI.*` classes → `windows.ui.2108.dll` | the validated `windows.ui` ([09](09-soda.md)) |
+| 12 `Windows.UI.*` classes → `windows.ui.2108.dll` | registered, but Wine loads the runner's own copy ([09](09-soda.md)) |
 | font *Office Symbols ARM64*, replacing *Segoe UI Symbol* | the check mark of the AutoSave button (U+E10B) was a square. The font is a subset of DejaVu Sans with that mark drawn by us |
 | `SmoothText` in `HKCU\Software\Wine\Fonts` | menus and boxes are drawn with GDI: smooth letters without the color fringes of old ClearType, like the rest of Office ([09](09-soda.md#smooth-letters-and-shapes)) |
 | Segoe UI copied from Office's cloud fonts to `Windows/Fonts` | menus only know the fonts of Windows. With another one, the letters go down and their lower part is cut. It is copied by itself, inside this prefix, when the cloud fonts are ready |
 | `version.dll` for the three apps | guard against a rare crash while opening, below |
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
-| `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening | Office downloads a list of experiments that turned menu animations off from the second opening on |
+| `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening; when another app is already open, only the lists of the app being opened | Office downloads a list of experiments that turned menu animations off from the second opening on. Word, Excel and PowerPoint each have their own list |
 
 ### The first opening
 
