@@ -71,11 +71,12 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 adjust` | redoes the adjustments without reinstalling |
 | `office365 stop` | ends Office, Wine and the sign-in bridge |
 | `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
+| `office365 soda previous` / `newest` | goes back to the older Soda that was kept, or to the newest one ([09](09-soda.md#going-back)) |
 | `office365 fonts status`, `windows` or `all` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
-| `office365 composition new` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
+| `office365 composition new` / `2108` | meant to switch `windows.ui`; it makes no difference today ([09](09-soda.md#two-copies-of-windowsuidll)) |
 | `office365 log on` / `off` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
 
-To update these scripts later, repeat steps 1 and 2: Office is not installed again.
+To update later: [12](12-stage-by-stage.md#only-soda-and-the-scripts-of-office). Office is not installed again.
 
 Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
 `--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefix FOLDER`, `--apps word,excel,powerpoint` (also `outlook`, `onenote`, `access`, `publisher`, **never tested here**), `--no-account`, `--no-menu`,

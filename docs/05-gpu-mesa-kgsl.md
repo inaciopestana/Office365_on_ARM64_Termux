@@ -65,7 +65,7 @@ branch's build of 2026-12-21, byte for byte (same SHA-256).
 | Variable | Effect | Cost |
 |---|---|---|
 | `GALLIUM_THREAD=0` | Mesa does not hand its work to a separate driver thread | none that could be measured with the Soda of 25 December 2026 ([09](09-soda.md#faster-since-soda-office365-r4)) |
-| `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time (only matters with the new `windows.ui`, see [11](11-office-internals.md)) | somewhat slower drawing |
+| `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time | none with Office 2108, which hardly uses those layers ([09](09-soda.md#two-copies-of-windowsuidll)) |
 
 - Using lfdevs' newest release instead (`MESA=latest`) should work for the desktop, Chrome and games. With Office it brings the two
   defects back unless they have been fixed there in the meantime; this was not checked.

@@ -108,11 +108,12 @@ office365 soda previous     # the older one
 office365 soda newest       # the newest again (`office365 install` and `adjust` also return to it)
 ```
 
-`office365 clean` asks whether to delete the old one. It can always be downloaded again: [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3).
+After an update, and in `office365 clean`, you are asked about the Sodas that were replaced: Enter deletes the ones not needed any more and keeps the one above. It can always be downloaded again: [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3).
 
 ## Two copies of `windows.ui.dll`
 
-`windows.ui.dll` draws the layers of the Office window. The runner carries two versions:
+`windows.ui.dll` draws the window of newer versions of Office in layers. Office 2108 draws its own window with Direct3D instead (its log says `AirSpaceWinCompIsEnabled=false`), so
+this library matters little to it. The runner carries two versions:
 
 - its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for Office **2105**;
 - `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`, kept for reference.
@@ -143,6 +144,6 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 ```
 
 `office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
-file dialog in a local folder and in a simulated cloud folder, and the loading of the second `windows.ui`. The same checks fail on the
-earlier runner, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
+file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, and the loading of
+the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
 the release.

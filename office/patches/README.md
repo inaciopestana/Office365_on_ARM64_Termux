@@ -33,4 +33,5 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 
 Patches 15–17 gave no measurable gain with Office 2108; 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
 
-Tests 1–8 and part of 15–20 ran on x86-64, 9–23 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9, 10 and 22 were confirmed in use; patch 8 has only been simulated.
+Tests 1–8 and part of 15–20 ran on x86-64, 9–23 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9–14, 22 and 23 were confirmed in use and 18–21 were
+measured; 15–17 are in use, without a gain; what patch 8 avoids has only been simulated.

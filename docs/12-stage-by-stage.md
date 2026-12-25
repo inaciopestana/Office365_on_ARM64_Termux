@@ -73,9 +73,19 @@ Close the desktop and run the quick-start command again, or:
 cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-all.sh
 ```
 
-Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one (1.4 GB), which stays: with Office closed,
-`office365 soda previous` goes back to it, and `office365 clean` offers to delete it. Programs that joined the default list later (xclip, ZapFast, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
+Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one (1.4 GB). At the end it asks about
+the old ones; one is kept to [go back to](09-soda.md#going-back) unless you say otherwise. Programs that joined the default list later (xclip, ZapFast, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
 Nothing is ever removed by unticking it. Until 24 December 2026 the scripts were in Portuguese: an installation made with them is converted by itself.
+
+### Only Soda and the scripts of Office
+
+In a terminal of the desktop, with Word, Excel and PowerPoint closed:
+
+```sh
+D="$(mktemp -d)" && curl -fL https://github.com/inaciopestana/Office365_on_ARM64_Termux/archive/refs/heads/main.tar.gz | tar -xz -C "$D" --strip-components=1 && python3 "$D/office/office365.py" adjust
+```
+
+It brings the newest scripts, installs a newer Soda if there is one, and does the adjustments again. Office, its documents and the sign-in are not touched.
 
 ## Only Office, on an Ubuntu 26.04 ARM64 that you already have
 
