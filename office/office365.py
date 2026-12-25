@@ -21,7 +21,8 @@ Options of install:
   --apps word,excel     which apps (default word,excel,powerpoint). outlook, onenote, access and publisher can be chosen too, but were
                         never tested here. To add one later, run install again with the new list; nothing is ever removed
   --no-account --no-menu --no-defaults    skip these steps
-  --fonts all           Office's cloud fonts, downloaded by themselves when the first app is closed: all (default), windows or none
+  --fonts all           Office's cloud fonts, downloaded by themselves when the first app is closed: all (default, about 1.5 GB),
+                        windows or none
   --accept-terms        you have already read and accept Microsoft's terms (without it, the installer asks)
 No password, ticket or e-mail address is shown on the screen. You need a Microsoft 365 subscription of your own."""
 import argparse, base64, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
@@ -413,13 +414,17 @@ def clean():
 
 
 def space():
-    office_dir, c = P + "/drive_c/Program Files/Microsoft Office", P + "/drive_c"
-    fonts_dir = glob.glob(c + "/users/*/AppData/Local/Microsoft/FontCache")
-    for name, paths in (("Office's Windows (everything)", [P]), ("  Word, Excel, PowerPoint", [office_dir + "/root"]), ("  Office's updates folder", [office_dir + "/Updates"]),
-                        ("  Office installer's own folder", [c + "/ProgramData/Microsoft/ClickToRun", c + "/Program Files/Common Files/Microsoft Shared/ClickToRun"]),
-                        ("  cloud fonts", fonts_dir), ("  temporary files", glob.glob(c + "/users/*/AppData/Local/Temp") + glob.glob(c + "/users/*/Temp") + [c + "/windows/temp"]),
-                        ("Soda", [R]), ("logs", [CACHE])):
-        say("  %-34s %9s" % (name, mb(size(*paths))))
+    c = P + "/drive_c"
+    parts = [("Word, Excel, PowerPoint", [c + "/Program Files/Microsoft Office"]),
+             ("cloud fonts", glob.glob(c + "/users/*/AppData/Local/Microsoft/FontCache")),
+             ("Click-to-Run (Office needs it)", [c + "/ProgramData/Microsoft/ClickToRun", c + "/Program Files/Common Files/Microsoft Shared/ClickToRun"]),
+             ("temporary files", glob.glob(c + "/users/*/AppData/Local/Temp") + glob.glob(c + "/users/*/Temp") + [c + "/windows/temp"])]
+    all_, sizes = size(P), [(n, size(*p)) for n, p in parts]
+    say("  %-34s %9s" % ("Office and its Windows", mb(all_)))
+    for n, v in sizes + [("Windows itself (Wine)", all_ - sum(v for _, v in sizes))]:
+        say("    %-32s %9s" % (n, mb(v)))
+    say("  %-34s %9s" % ("Soda", mb(size(R))))
+    say("  %-34s %9s" % ("logs", mb(size(CACHE))))
 
 
 def runner(asked):
@@ -1298,7 +1303,7 @@ def install(a):
             os.remove(H + "/.config/autostart/" + f)
     say("Now open Word from the Office 365 menu, click Sign in and type the same account: it is the last step (docs/10).")
     if C["fonts"] != "none":
-        say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % C["fonts"])
+        say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % ("all, about 1.5 GB" if C["fonts"] == "all" else C["fonts"]))
     if all(c for _, c in RES):
         clean()
     summary()

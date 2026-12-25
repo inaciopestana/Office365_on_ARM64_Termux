@@ -34,7 +34,8 @@ open them ([more](docs/13-onedrive.md)). Done.
 
 From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
 
-**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 9 GB in the end.
+**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 10 GB in the end,
+1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
 If something fails, run the same command again: it continues from where it stopped.
 
 Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:

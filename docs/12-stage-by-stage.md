@@ -21,8 +21,8 @@ old libraries fails with `CANNOT LINK EXECUTABLE`), downloads this repository to
 
 Measured on 2026-12-24, from the logs of a clean installation on a Galaxy Tab S9 (Snapdragon 8 Gen 2). To measure yours: `sh scripts/termux/install-report.sh`.
 
-Space at the end of that installation: **9.2 GB** (Office and its Windows prefix 4.0, Soda 1.4, Ubuntu and its programs 3.0, Termux 0.4, the rest is cache). The current scripts
-delete what is only needed to install (0.6 GB of Ubuntu packages, and the packages of Ubuntu, Mesa, Soda, Gecko and of Microsoft's installer: about 0.4 GB), and Office's cloud fonts, still downloading at that moment, add some hundreds of MB.
+Space: **about 10 GB** once everything is downloaded: Office and its Windows prefix 5.6 (the apps 2.5, the cloud fonts 1.5, Windows itself 1.4, Click-to-Run and temporary files 0.2),
+Soda 1.4, Ubuntu and its programs about 3, Termux 0.4. The scripts delete what is only needed to install (0.6 GB of Ubuntu packages, and the packages of Ubuntu, Mesa, Soda, Gecko and of Microsoft's installer: about 0.4 GB). `office365 clean` shows the space that each part of Office uses.
 
 ## Answers without questions
 

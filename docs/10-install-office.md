@@ -54,7 +54,7 @@ To have the same OneDrive as a folder in Thunar, see [13](13-onedrive.md): a dou
 ### 4. Fonts (automatic)
 
 Office lists hundreds of fonts with a small cloud and downloads each one only when you use it. After you close the first app, the launcher
-downloads **all of them at once** in the background, including the Windows 10 ones, from the same Microsoft server and into the same
+downloads **all of them at once** in the background (about 1.5 GB), including the Windows 10 ones, from the same Microsoft server and into the same
 folder that Office uses. They appear the next time you open Word. It happens once; if it fails, it tries again the next time an app closes.
 
 - Office itself brings the list of fonts. If nothing was downloaded, open Word's font list, choose a font that has the cloud and close Word.
