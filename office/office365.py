@@ -7,6 +7,7 @@
   office365 status              shows what is installed and what is missing
   office365 adjust              redoes only the settings, without reinstalling Office
   office365 fonts status|windows|all     downloads Office's cloud fonts all at once
+  office365 soda previous|newest         goes back to the Soda of before the last update, if it is still here, or to the newest one
   office365 clean               deletes what was only needed to install, and shows the space that each part uses
   office365 stop                stops Office, Wine and the sign-in bridge of this prefix
   office365 composition 2108|new         which windows.ui Office uses (default 2108)
@@ -374,6 +375,12 @@ def old_runners():
     return [d + n for n in json.loads(read(HERE + "/runner.json")).get("previous", ()) if os.path.isdir(d + n) and not os.path.islink(d + n) and R and os.path.realpath(R) != os.path.realpath(d + n)]
 
 
+def backup():
+    """The Soda of before the last update, wherever this installer or Bottles put it"""
+    n = json.loads(read(HERE + "/runner.json")).get("backup")
+    return next((d + n for d in (H + "/.local/share/office365/runners/", H + "/.local/share/bottles/runners/") if n and os.path.exists(d + n + "/bin/wine")), "")
+
+
 def in_use(folders):
     for c in glob.glob("/proc/[0-9]*/cmdline"):
         try:
@@ -395,22 +402,25 @@ def clean():
     for x in paths:
         shutil.rmtree(x, ignore_errors=True) if os.path.isdir(x) and not os.path.islink(x) else os.remove(x)
     check("installation files", True, "%s deleted" % mb(n) if paths else "none left")
-    old = old_runners()
-    if not old:
-        return
-    n, names = size(*old), " and ".join(os.path.basename(x) for x in old)
-    if in_use(old):
-        return say("  the previous Soda is still in use; to delete it later: office365 clean")
-    try:
-        a = input("Delete the previous Soda, which is not used any more (%s, %s)? [Y/n] " % (names, mb(n))).strip().lower() if sys.stdin.isatty() else "no"
-    except EOFError:
-        a = "no"
-    if a in ("", "y", "yes"):
-        for x in old:
-            shutil.rmtree(x)
-        check("previous Soda", True, "%s deleted" % mb(n))
-    else:
-        say("  the previous Soda (%s) stays. To delete it: office365 clean" % mb(n))
+    spare = backup()
+    for old, question, default in (([x for x in old_runners() if x != spare], "Delete the previous Soda, which is not used any more (%s, %s)? [Y/n] ", "y"),
+                                   ([x for x in old_runners() if x == spare], "Delete the Soda of before the last update, kept to go back to it if something gets worse (%s, %s)? [y/N] ", "n")):
+        if not old:
+            continue
+        n, names = size(*old), " and ".join(os.path.basename(x) for x in old)
+        if in_use(old):
+            say("  the previous Soda is still in use; to delete it later: office365 clean")
+            continue
+        try:
+            a = (input(question % (names, mb(n))).strip().lower() or default) if sys.stdin.isatty() else "no"
+        except EOFError:
+            a = "no"
+        if a in ("y", "yes"):
+            for x in old:
+                shutil.rmtree(x)
+            check("previous Soda", True, "%s deleted" % mb(n))
+        else:
+            say("  the previous Soda (%s) stays. To delete it: office365 clean%s" % (mb(n), ". To go back to it: office365 soda previous" if old == [spare] else ""))
 
 
 def clean_if_ready():
@@ -474,6 +484,20 @@ def runner(asked):
     done = CACHE + "/" + info["file"]
     if os.path.exists(done):   # already installed; it would only take space
         os.remove(done)
+
+
+def soda(which):
+    if which not in ("previous", "newest"):
+        die("use: office365 soda previous|newest")
+    if is_open():
+        die("STOP: save and close Office first")
+    old = backup()
+    if which == "previous" and not old:
+        die("STOP: the previous Soda is not here any more. It is in https://github.com/inaciopestana/soda_arm64/releases (install --runner FILE)")
+    close_wine()   # each Soda talks only to its own server
+    runner(old if which == "previous" else "")
+    close_wine()
+    say("RESULT: ok. Office now opens with %s" % os.path.basename(R) + (". To return: office365 soda newest" if which == "previous" else ""))
 
 
 def odt(asked):
@@ -1395,7 +1419,7 @@ def main():
         ap.add_argument("--fonts", choices=("all", "windows", "none"))
         for o in ("--no-account", "--no-menu", "--no-defaults", "--accept-terms"):
             ap.add_argument(o, action="store_true")
-    elif cmd in ("fonts", "composition", "log"):
+    elif cmd in ("fonts", "composition", "log", "soda"):
         ap.add_argument("which")
     elif cmd not in ("account", "status", "stop", "clean"):
         die("unknown command: %s\n%s" % (cmd, __doc__ % ()))
@@ -1411,10 +1435,10 @@ def main():
             die("STOP: the installation has not finished; it still needs these files")
         clean()
         space()
-    elif cmd in ("fonts", "composition", "log"):
+    elif cmd in ("fonts", "composition", "log", "soda"):
         if not installed():
             die("STOP: Office is not installed; use: office365 install")
-        {"fonts": fonts, "composition": composition, "log": log}[cmd](a.which)
+        {"fonts": fonts, "composition": composition, "log": log, "soda": soda}[cmd](a.which)
     else:
         {"status": status, "stop": stop}[cmd]()
 

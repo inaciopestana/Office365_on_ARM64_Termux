@@ -97,7 +97,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Offi
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r4);
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;

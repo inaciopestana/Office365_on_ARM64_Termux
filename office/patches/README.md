@@ -1,7 +1,7 @@
 # Wine patches written for Office
 
 Copies of the last patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
-(`*-office-01` to `*-office-14`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+(`*-office-01` to `*-office-21`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
 Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
 
 | # | Patch | Tests |
@@ -20,5 +20,15 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 12 | `d2d1-antialiasing` | `d2d1:d2d1`: 17,153 checks, same results as before; a scene with text, shapes and curves compared by eye |
 | 13 | `win32u-smooth-text-option` | menu text compared by eye |
 | 14 | `winex11-office-shadows-invisible-and-below-other-programs` | windows like Office's in xfwm4 without a compositor: pictures alone, covered by another program and in full screen; resizing by the four edges |
+| 15 | `win32u-layered-window-copies` | windows with layers drawn at random, the same pixels as before |
+| 16 | `winex11-shared-memory-by-descriptor` | the same, with and without shared memory (Android's kernel has no SysV shared memory) |
+| 17 | `windows-ui-draw-only-changed-layers` | 1,020 random changes, the same pixels as before. Only for Office versions newer than 2108 |
+| 18 | `ntdll-arm64ec-older-fast-forward-sequence` | calls in both directions, in four threads: the same results, 138 → 2 ns |
+| 19 | `win32u-window-tree-in-shared-memory` | 2 million answers compared with the server's while windows were created, moved and destroyed: all equal |
+| 20 | `wined3d-keyed-mutex-without-waiting` | up to 4 devices passing 8 pictures around in random order, each picture checked: none wrong, no deadlock |
+| 21 | `dwrite-keep-font-sizes-and-faces` | 1,080 labels measured and drawn: identical, 0.87 → 0.04 ms each |
+| FEX | `fex-arm64ec-entry-l1-lookup` | applies on FEX `76adaa0f`: x64 Clang and Python with the same output as before |
 
-Tests 1–8 ran on x86-64, 9–14 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9 and 10 were confirmed in use; patch 8 has only been simulated.
+Patches 15–17 gave no measurable gain with Office 2108; 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
+
+Tests 1–8 and part of 15–20 ran on x86-64, 9–21 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9 and 10 were confirmed in use; patch 8 has only been simulated.
