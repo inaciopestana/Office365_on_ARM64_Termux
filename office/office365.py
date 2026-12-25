@@ -413,6 +413,12 @@ def clean():
         say("  the previous Soda (%s) stays. To delete it: office365 clean" % mb(n))
 
 
+def clean_if_ready():
+    """At the end of install and adjust. The sign-in does not need these files, so an account that is still missing does not keep them here."""
+    if complete() and all(c for n, c in RES if n != "Microsoft account"):
+        clean()
+
+
 def space():
     c = P + "/drive_c"
     parts = [("Word, Excel, PowerPoint", [c + "/Program Files/Microsoft Office"]),
@@ -1304,8 +1310,7 @@ def install(a):
     say("Now open Word from the Office 365 menu, click Sign in and type the same account: it is the last step (docs/10).")
     if C["fonts"] != "none":
         say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % ("all, about 1.5 GB" if C["fonts"] == "all" else C["fonts"]))
-    if all(c for _, c in RES):
-        clean()
+    clean_if_ready()
     summary()
 
 
@@ -1328,8 +1333,7 @@ def adjust(a):
             defaults()
     if not a.no_account:
         account(sign_in=False)
-    if all(c for _, c in RES):
-        clean()
+    clean_if_ready()
     summary()
 
 
