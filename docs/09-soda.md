@@ -46,12 +46,27 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `d2d1` | no antialiasing for shapes and large text; strokes did not follow cubic curves; arcs were straight lines | jagged shapes, lines and slide titles; curves drawn as straight lines |
 | `d2d1` | pictures drawn much smaller skipped pixels | rough photos and icons |
 | `win32u` | menus drawn with old ClearType (new option `SmoothText`) | color fringes in the letters of menus and boxes |
+| `win32u` | "are windows animated?" (`SPI_GETANIMATION`) was always answered with no; in Windows the default is yes | no animations in Excel ([below](#animations-in-excel-since-soda-office365-r5)) |
 
 ### Smooth letters and shapes
 
 Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
 old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
 them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+### Animations in Excel, since `soda-office365-r5`
+
+In Word and PowerPoint the ribbon slides and fades when you change tab or open File. In Excel it changed at once, even with *Provide feedback with animation*
+ticked. The GPU and the speed had nothing to do with it: Excel asks Windows, when it starts, whether windows are animated (`SPI_GETANIMATION`), and turns all its
+own animations off if they are not. Word does not ask. Wine always answered no. Measured on the author's tablet on 25 December 2026:
+
+| frames drawn in Excel | answer "no" (before) | answer "yes" | Word, to compare |
+|---|---|---|---|
+| change of tab | 4 to 5 | 39 | 38 to 39 |
+| opening File | 9 | 54 | 77 |
+
+Soda now reads the answer from `MinAnimate` in `HKCU\Control Panel\Desktop\WindowMetrics`, which is on when it is missing, as in Windows. To have Excel without
+animations, untick its own option, or set that value (text) to `0`.
 
 ## Faster, since `soda-office365-r4`
 
@@ -78,10 +93,10 @@ Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the
 
 ### Going back
 
-An update keeps the Soda of before. With Office closed:
+An update keeps an older Soda to go back to: `soda-office365-r3`, the one from before the work on speed, or else r4 if that is the one you had. With Office closed:
 
 ```sh
-office365 soda previous     # the one of before the update
+office365 soda previous     # the older one
 office365 soda newest       # the newest again (`office365 install` and `adjust` also return to it)
 ```
 

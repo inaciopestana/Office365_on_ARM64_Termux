@@ -45,6 +45,7 @@ names can appear.
 | Something got worse in Office after an update | close Office and run `office365 soda previous`: it goes back to the Soda of before ([09](09-soda.md#going-back)). `office365 soda newest` returns |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| Animations in Word and PowerPoint, none in Excel | a Soda older than `soda-office365-r5`: update ([12](12-stage-by-stage.md)); or *Provide feedback with animation* is off in Excel's options, under Advanced ([09](09-soda.md#animations-in-excel-since-soda-office365-r5)) |
 | A gear instead of the icons of Word, Excel and PowerPoint in the taskbar | the scripts are from before 24 December 2026: [update them](12-stage-by-stage.md#update-or-add-an-office-app-later) and open the app again |
 | White slide show in PowerPoint, jagged letters or shapes, a black frame around Office that stays over the other programs | a Soda from before 24 December 2026: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
 | `doc`, `xls` and `ppt` files without Office's icons | they appear from the next time you open the desktop: log out and run `start`. If they do not, `office365 adjust` and again. An empty file always has the blank icon |

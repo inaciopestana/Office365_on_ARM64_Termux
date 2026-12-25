@@ -376,9 +376,9 @@ def old_runners():
 
 
 def backup():
-    """The Soda of before the last update, wherever this installer or Bottles put it"""
-    n = json.loads(read(HERE + "/runner.json")).get("backup")
-    return next((d + n for d in (H + "/.local/share/office365/runners/", H + "/.local/share/bottles/runners/") if n and os.path.exists(d + n + "/bin/wine")), "")
+    """The Soda to go back to: the first one of the list that is here, wherever this installer or Bottles put it"""
+    folders = (H + "/.local/share/office365/runners/", H + "/.local/share/bottles/runners/")
+    return next((d + n for n in json.loads(read(HERE + "/runner.json")).get("backup", ()) for d in folders if os.path.exists(d + n + "/bin/wine")), "")
 
 
 def in_use(folders):
