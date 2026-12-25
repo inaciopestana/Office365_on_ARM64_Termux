@@ -90,14 +90,14 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-24): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-25): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Office's icons on files, no black frame over the other programs, and the OneDrive folder in Thunar.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, Office's icons on files, no black frame over the other programs, and the OneDrive folder in Thunar.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r5);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r6);
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;

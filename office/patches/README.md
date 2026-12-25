@@ -1,7 +1,7 @@
 # Wine patches written for Office
 
 Copies of the last patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
-(`*-office-01` to `*-office-22`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+(`*-office-01` to `*-office-23`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
 Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
 
 | # | Patch | Tests |
@@ -28,8 +28,9 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 20 | `wined3d-keyed-mutex-without-waiting` | up to 4 devices passing 8 pictures around in random order, each picture checked: none wrong, no deadlock |
 | 21 | `dwrite-keep-font-sizes-and-faces` | 1,080 labels measured and drawn: identical, 0.87 → 0.04 ms each |
 | 22 | `win32u-window-animation-setting` | on by default, kept in the registry when a program changes it; on the tablet, a change of tab in Excel draws 39 frames instead of 4 or 5 when the answer is "yes" |
+| 23 | `dwrite-color-glyphs-out-of-order` | the 5,520, 2,966 and 6,154 colored icons of three fonts of Office are all found (before: 2,775, 1,479 and 2,278), and drawn to compare by eye; a made-up font with its list out of order |
 | FEX | `fex-arm64ec-entry-l1-lookup` | applies on FEX `76adaa0f`: x64 Clang and Python with the same output as before |
 
 Patches 15–17 gave no measurable gain with Office 2108; 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
 
-Tests 1–8 and part of 15–20 ran on x86-64, 9–22 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9 and 10 were confirmed in use; patch 8 has only been simulated.
+Tests 1–8 and part of 15–20 ran on x86-64, 9–23 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9, 10 and 22 were confirmed in use; patch 8 has only been simulated.

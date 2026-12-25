@@ -47,12 +47,20 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `d2d1` | pictures drawn much smaller skipped pixels | rough photos and icons |
 | `win32u` | menus drawn with old ClearType (new option `SmoothText`) | color fringes in the letters of menus and boxes |
 | `win32u` | "are windows animated?" (`SPI_GETANIMATION`) was always answered with no; in Windows the default is yes | no animations in Excel ([below](#animations-in-excel-since-soda-office365-r5)) |
+| `dwrite` | the colors of a glyph were not found in fonts that list them out of order, like the icon fonts of Office | half of the icons without color, border icons without their dotted lines ([below](#icons-with-all-their-colors-since-soda-office365-r6)) |
 
 ### Smooth letters and shapes
 
 Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
 old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
 them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+### Icons with all their colors, since `soda-office365-r6`
+
+About half of the colored icons of the ribbon and the menus came out in a single color (*Increase Indent*, *Delete* cells, the eraser…), and the border icons had a few loose
+dots where dotted lines should be. Office keeps these icons in fonts with colors (`OFFSYM*.TTF`), and Wine looked for the colors of a glyph as if the font listed them in
+order, as the format asks. These fonts do not: in the regular one, 2,745 of the 5,520 colored icons were not found, and Office then draws a simpler icon in the color of the
+text. Now, when the quick search finds nothing, `dwrite` looks at the whole list: all of them are found.
 
 ### Animations in Excel, since `soda-office365-r5`
 
@@ -93,7 +101,7 @@ Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the
 
 ### Going back
 
-An update keeps an older Soda to go back to: `soda-office365-r3`, the one from before the work on speed, or else r4 if that is the one you had. With Office closed:
+An update keeps an older Soda to go back to: `soda-office365-r3`, the one from before the work on speed, or else the last one you had. With Office closed:
 
 ```sh
 office365 soda previous     # the older one
