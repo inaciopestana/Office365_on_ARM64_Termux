@@ -87,6 +87,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
+| [`config/audacious/`](config/audacious/README.md) | The author's Audacious settings, for a new installation |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |

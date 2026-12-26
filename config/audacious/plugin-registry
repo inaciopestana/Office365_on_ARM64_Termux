@@ -1,0 +1,11 @@
+format 11
+general /usr/lib/aarch64-linux-gnu/audacious/General/statusicon.so
+stamp 0
+version 48
+flags 1
+name Status Icon
+domain audacious-plugins
+priority 0
+about 1
+config 1
+enabled 1

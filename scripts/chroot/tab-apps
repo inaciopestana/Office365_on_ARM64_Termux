@@ -462,7 +462,14 @@ audacious_sound() {
 audacious_tray() { [ ! -f /usr/local/share/tab-chroot/audacious-tray.so ] || preload_command audacious audacious-tray.so; }
 item_audacious() {
   audacious_sound || warn "Audacious may need Output > PulseAudio chosen by hand"
-  apt_missing audacious && audacious_tray
+  apt_missing audacious || return 1
+  audacious_tray
+  # the author's settings (config/audacious), only for someone who does not have any yet
+  local c=$UH/.config/audacious f
+  if [ ! -e "$c" ] && [ -f /usr/local/share/tab-chroot/audacious/config ]; then
+    user_dir "$c" && for f in config plugin-registry; do cp "/usr/local/share/tab-chroot/audacious/$f" "$c/$f" && chmod 644 "$c/$f"; done
+    own "$c"
+  fi
 }
 cmd_integration() {
   local share=/usr/local/share/tab-chroot b x
