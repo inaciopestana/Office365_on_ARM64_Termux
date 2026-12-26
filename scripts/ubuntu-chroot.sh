@@ -57,7 +57,7 @@ PATH=/system/bin:/system/xbin:$TBIN:$PATH
 
 # name shown in the terminal (user@TabS9): the model of the device, unless TAB_NAME gives another
 if [ -z "${TAB_NAME:-}" ]; then
-  TAB_NAME=$(getprop ro.product.model 2>/dev/null | tr -c 'A-Za-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//')
+  TAB_NAME=$(getprop ro.product.model 2>/dev/null | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/-/g; s/^-//; s/-$//')
   case $TAB_NAME in SM-X71[0-9]*) TAB_NAME=TabS9 ;; esac
 fi
 case $TAB_NAME in ''|-*|*[!A-Za-z0-9-]*) TAB_NAME=Android ;; esac
@@ -167,7 +167,8 @@ cmd_check() {
   echo "/data:    $(grep ' /data ' /proc/mounts | head -n1)"
   df -h /data 2>/dev/null | tail -n1
   ls -l /dev/kgsl-3d0 2>&1
-  echo "graphics: $(graphics) ($(gpu_model | grep . || echo 'no Adreno found'))"
+  if [ -e /dev/kgsl-3d0 ]; then m=$(gpu_model); m=${m:-model not readable}; else m='no Adreno GPU here'; fi
+  echo "graphics: $(graphics) ($m)"
   ls -ld /dev/dma_heap /dev/ion 2>&1
   [ -f "$DL/rootfs.tar.gz" ] && echo "rootfs.tar.gz: ok" || echo "rootfs.tar.gz: missing (run fetch)"
   if [ "$(graphics)" = software ]; then echo "mesa.tar.gz:   not needed"
@@ -419,8 +420,11 @@ if [ "$phase" = base ]; then
 
   locale-gen en_US.UTF-8 pt_BR.UTF-8
   update-locale LANG=pt_BR.UTF-8
-  ln -sf /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
-  echo America/Sao_Paulo > /etc/timezone
+  # the time zone of Android
+  tz=${5:-}; case $tz in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) tz=America/Sao_Paulo ;; esac
+  [ -f "/usr/share/zoneinfo/$tz" ] || tz=America/Sao_Paulo
+  ln -sf "/usr/share/zoneinfo/$tz" /etc/localtime
+  echo "$tz" > /etc/timezone
 
   # Android groups (network and graphics for a non-root user)
   getent group aid_inet     >/dev/null || groupadd -g 3003 aid_inet
@@ -523,14 +527,14 @@ KGSL_EOF
   do_mount
 
   info "installing the base packages"
-  enter root /bin/bash /root/setup-inside.sh base "$U" "$TAB_NAME" "${PW:+given}" || { do_umount; die "base setup failed"; }
+  enter root /bin/bash /root/setup-inside.sh base "$U" "$TAB_NAME" "${PW:+given}" "$(getprop persist.sys.timezone 2>/dev/null)" || { do_umount; die "base setup failed"; }
   if [ -n "$PW" ]; then
     printf '%s:%s\n' "$U" "$PW" | enter root /usr/sbin/chpasswd \
       || info "warning: the password was not accepted. Set it later with: start run passwd $U"
     PW=
   fi
 
-  if [ "$G" = adreno ]; then info "installing Ubuntu's Mesa + the Mesa with KGSL on top ($(gpu_model))"
+  if [ "$G" = adreno ]; then info "installing Ubuntu's Mesa + the Mesa with KGSL on top"
   else info "installing Ubuntu's Mesa. No Adreno 6xx, 7xx or 8xx GPU: the processor draws everything, which is slower"; fi
   enter root /bin/bash /root/setup-inside.sh gpu-pre || { do_umount; die "gpu-pre failed"; }
   if [ "$G" = adreno ]; then

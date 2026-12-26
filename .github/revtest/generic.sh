@@ -7,7 +7,7 @@ useradd -M -d $P/home -s /bin/bash termux; echo 'termux ALL=(ALL) NOPASSWD: ALL'
 ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln -s /bin/mksh /system/bin/sh
 f() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
 f $P/usr/bin/su '[ "$1" = -c ] && shift; exec sudo -n env -u TAB_NAME PATH=/system/bin:/usr/sbin:/usr/bin:/sbin:/bin /system/bin/sh -c "$1"'
-f $P/usr/bin/pulseaudio 'exit 0'; f /system/bin/getprop 'case $1 in ro.product.model) echo "'$([ $CASE = software ] && echo "Pixel 9 Pro" || echo SM-X710)'" ;; esac'
+f $P/usr/bin/pulseaudio 'exit 0'; f /system/bin/getprop 'NAME="SM-X710"; ZONE=America/Sao_Paulo; [ -e /dev/kgsl-3d0 ] || { NAME="Pixel 9 Pro"; ZONE=Europe/Lisbon; }; case $1 in ro.product.model) echo "$NAME" ;; persist.sys.timezone) echo "$ZONE" ;; esac'
 f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'exit 0'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
 f /system/bin/app_process 'mkdir -p /tmp/.X11-unix; mount --bind "$TMPDIR/.X11-unix" /tmp/.X11-unix; exec Xvfb :0 -ac -screen 0 1600x1000x24'
 [ $CASE = software ] || : > /dev/kgsl-3d0
@@ -16,15 +16,15 @@ else mkdir -p $P/home/repo; cp -r "$W"/. $P/home/repo/; fi
 chown -R termux $P
 echo "@@ files"; echo "case $CASE"
 sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm UBUNTU_USER=maria UBUNTU_PASS=segredo OFFICE_APPS=none APPS=none OFFICE_LANG=en-US KB=us NO_START=1 sh $P/home/repo/scripts/termux/install-all.sh < /dev/null > /tmp/inst.log 2>&1; echo "install-all exit $?"
-grep -aE "^####|^Graphics|^  +draws|^==> (installing|done|installed|using)|STOPPED|ERROR|warning|Done|hold" /tmp/inst.log | cut -c1-200; [ -e /data/local/ubuntu/installed ] || tail -20 /tmp/inst.log
+grep -aE "^####|^Graphics|^  +draws|^==> (installing|done|installed|using)|STOPPED|ERROR|warning|Done|hold" /tmp/inst.log | grep -v "update-alternatives\|internal storage" | cut -c1-200; [ -e /data/local/ubuntu/installed ] || tail -20 /tmp/inst.log
 R=/data/local/ubuntu/rootfs; S=$P/home/ubuntu-chroot.sh; root() { $P/usr/bin/su -c "$1"; }
-echo "-- what decides"; ls $R/etc/profile.d | tr '\n' ' '; echo; cat $R/etc/environment; cat $R/etc/hostname; chroot $R apt-mark showhold | tr '\n' ' '; echo; ls $R/usr/lib/aarch64-linux-gnu | grep libgallium | tr '\n' ' '; echo; root "sh $S check" 2>&1 | grep -iE "graphics|mesa|kgsl"; ls $P/home/ubuntu-dl 2>&1
+echo "-- what decides"; ls $R/etc/profile.d | tr '\n' ' '; echo; cat $R/etc/environment; cat $R/etc/hostname $R/etc/timezone; readlink $R/etc/localtime; chroot $R apt-mark showhold | tr '\n' ' '; echo; ls $R/usr/lib/aarch64-linux-gnu | grep libgallium | tr '\n' ' '; echo; root "sh $S check" 2>&1 | grep -iE "graphics|mesa|kgsl"; ls $P/home/ubuntu-dl 2>&1
 if [ $CASE != software ]; then
   # every file of the installed Ubuntu, except what changes by itself
   ( cd $R; find . -xdev \( -path ./var/log -o -path ./var/cache -o -path ./var/lib/apt -o -path ./proc -o -path ./sys -o -path ./dev -o -path ./tmp -o -path ./run \) -prune -o -type f -print0 | sort -z | xargs -0 sha256sum ) | grep -vE "machine-id|/etc/shadow|ld.so.cache|__pycache__|ssl/|\.pyc|icon-theme.cache" > /tmp/list.txt; wc -l < /tmp/list.txt; echo "@@@LIST"; xz -9 < /tmp/list.txt | base64 -w 3000 | sed 's/^/LIST /'; echo "@@@LISTEND"
-  cp $R/usr/bin/startxfce4 /tmp/keep; printf '#!/bin/sh\nenv | sort > /tmp/env.txt\n' > $R/usr/bin/startxfce4
+  cp $R/usr/bin/startxfce4 /tmp/keep; printf '#!/bin/sh\nenv | sort > /home/maria/env.txt\n' > $R/usr/bin/startxfce4
   timeout 90 $P/usr/bin/su -c "sh $S desktop" < /dev/null > /tmp/d.log 2>&1; grep -vE "WARN|^$" /tmp/d.log | tail -15
-  echo "-- session"; grep -vE "DBUS|^_|PWD|SHLVL" $R/tmp/env.txt; grep graphics $R/home/maria/.desktop.log
+  echo "-- session"; grep -vE "DBUS|^_|PWD|SHLVL" $R/home/maria/env.txt; grep graphics $R/home/maria/.desktop.log
 else
   $P/usr/bin/su -c "sh $S desktop" < /dev/null > /tmp/d.log 2>&1 & sleep 35
   cat > $R/tmp/look.sh <<'L'
@@ -36,3 +36,5 @@ L
   chroot $R pkill -x glxgears; chroot $R su - maria -c 'set -a; . /tmp/e; set +a; xfce4-session-logout --logout' ; sleep 12; tail -6 /tmp/d.log; echo "mounts left: $(grep -c /data/local/ubuntu /proc/mounts)"; grep graphics $R/home/maria/.desktop.log
   convert /tmp/s.png -quality 75 -resize 900x /tmp/s.jpg; echo "@@@ s"; base64 -w 3000 /tmp/s.jpg; echo "@@@ end"
 fi
+
+exit 0
