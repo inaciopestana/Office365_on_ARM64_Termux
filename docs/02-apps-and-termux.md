@@ -4,7 +4,7 @@
 
 | App | Purpose | Where to get it |
 |---|---|---|
-| **Termux** | shell; runs `start` and `su` | the Termux project's GitHub or F-Droid (**not** the Play Store version). The `sharedUid` variant of Termux:X11 needs the one from **GitHub** |
+| **Termux** | shell; runs `start` and `su` | the Termux project's [GitHub releases](https://github.com/termux/termux-app/releases) (file ending in `arm64-v8a.apk`) or F-Droid (**not** the Play Store version). The `sharedUid` variant of Termux:X11 needs the one from **GitHub** |
 | **Termux:X11** (APK, package `com.termux.x11`) | screen for the XFCE desktop | the author uses a **fork with a second monitor and without touchpad pinch-zoom**: see [02b](02b-termux-x11-no-pinch.md). The stock app also works, without these two: [termux/termux-x11](https://github.com/termux/termux-x11/releases/tag/nightly) (nightly) |
 | **KernelSU manager** | authorizing Termux's `su` | KernelSU for Samsung [`samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), used by the author; see [step 0](01-temporary-root-dfroot.md) |
 | *(optional)* Termux:API | only to try the microphone ([06](06-storage-and-audio.md)) | same source as Termux |

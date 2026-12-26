@@ -14,7 +14,12 @@ afterwards you simply repeat the procedure.
 
 ## Quick start
 
-You need the temporary root of step 0 active, Termux authorized in KernelSU, about **15 GB free** and a **Microsoft 365 subscription of your own**.
+You need:
+
+- **Termux**, from [its releases page on GitHub](https://github.com/termux/termux-app/releases): in the release marked *Latest*, open *Assets* and install the file that ends in
+  `arm64-v8a.apk`. Do not use the Play Store version.
+- The temporary root of step 0 active, with Termux authorized in KernelSU.
+- About **15 GB free** and a **Microsoft 365 subscription of your own**.
 
 **1.** Open Termux and paste this (without `su`):
 
