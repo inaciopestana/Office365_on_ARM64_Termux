@@ -619,6 +619,14 @@ GTK_EOF
     touch "$HOME/.config/.dark-applied"
   fi
 fi
+# Claude Desktop and other programs that "follow the system" do not look at the theme of XFCE: they ask the desktop portal, which answers with
+# this setting. Applied once, and only if the theme is a dark one; what you choose later stays. To apply it again: rm ~/.config/tab-chroot/color-scheme-applied
+M="$HOME/.config/tab-chroot/color-scheme-applied"
+if [ ! -f "$M" ] && command -v gsettings >/dev/null 2>&1 \
+   && { [ ! -f "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml" ] || grep -qi 'name="ThemeName".*dark' "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"; } \
+   && dbus-run-session -- gsettings set org.gnome.desktop.interface color-scheme prefer-dark >/dev/null 2>&1; then
+  mkdir -p "${M%/*}" && : > "$M"
+fi
 # keyboard: ABNT2 (br) by default. To change it: su -c "sh ubuntu-chroot.sh keyboard" (writes ~/.config/tab-chroot/kbd = "model layout [variant]").
 # applied now and again by the session's autostart (after xfsettingsd)
 KBD="abnt2 br"
