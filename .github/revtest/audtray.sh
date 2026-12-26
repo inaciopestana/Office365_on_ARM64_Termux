@@ -17,6 +17,7 @@ cd ~; export LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=XFCE PATH=/usr/local/bi
 bar() { sleep ${2:-2}; import -window root r.png; convert r.png -gravity southeast -crop 520x60+0+0 +repage -scale 200% bar-$1.png; }
 stat() { echo "$1: audacious says $(audtool --playback-status 2>&1); button $(xdotool search --name 'Audacious play-pause' 2>/dev/null | wc -l)"; }
 press() { w=$(xdotool search --name "$1" 2>/dev/null | tail -1); [ -n "$w" ] || { echo "no window $1"; return; }; eval $(xdotool getwindowgeometry --shell $w); xdotool mousemove $((X + WIDTH / 2)) $((Y + HEIGHT / 2)); sleep .5; xdotool click $2; echo "clicked $1 (${WIDTH}x$HEIGHT at $X,$Y) with button $2"; sleep 1.5; }
+K=~/.local/share/keyrings; mkdir -p $K; printf '[keyring]\ndisplay-name=Default keyring\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > $K/Default_keyring.keyring; printf Default_keyring > $K/default; chmod 700 $K; chmod 600 $K/*
 audacious /tmp/tone.wav > a0.log 2>&1 & sleep 8; audtool --shutdown; sleep 3; ls ~/.config/audacious; F=~/.config/audacious/plugin-registry; head -12 $F; grep -n -A8 "statusicon" $F | head -24
 grep -n "use_qt" ~/.config/audacious/config
 echo "@@ status icon on, without the library"; python3 - <<'P'
@@ -28,7 +29,7 @@ for i,l in enumerate(t):
 open(p,"w").write("\n".join(t))
 P
 (claude-desktop --no-sandbox >/dev/null 2>&1 &); (zapfast >/dev/null 2>&1 &); sleep 25
-/usr/bin/audacious /tmp/tone.wav > a1.log 2>&1 & sleep 8; bar plain; import -window root full.png; audtool --shutdown; sleep 3
+/usr/bin/audacious /tmp/tone.wav > a1.log 2>&1 & sleep 8; bar plain; echo "plain: $(grep -vE 'INFO|^$' a1.log | head -3)"; import -window root full.png; audtool --shutdown; sleep 3; echo "plain, at the end: $(grep -vE 'INFO|^$' a1.log | head -3)"
 echo "@@ with the library"; audacious /tmp/tone.wav > a2.log 2>&1 & sleep 8; stat playing; bar playing; p=$(pgrep -n -x audacious); tr '\0' '\n' < /proc/$p/environ | grep -c PRELOAD; grep -c audacious-tray /proc/$p/maps
 press 'Audacious play-pause' 1; stat "after one click"; bar paused; press 'Audacious play-pause' 1; stat "after another"; bar again
 xwininfo -root -tree | grep -iE "audacious" | head

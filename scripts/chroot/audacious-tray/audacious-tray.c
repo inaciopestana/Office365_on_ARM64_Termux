@@ -1,6 +1,6 @@
 /* Loaded only into Audacious (GTK interface), for its icon in the tray:
- *  - the old kind of tray icon only accepts GTK's fixed sizes (24, 32, 48...), so it came out smaller than the ones of other programs. Here the
- *    icon is drawn in the exact size that the panel gives it;
+ *  - the icon themes have a small drawing with wide margins for the tray, so it came out smaller than the ones of other programs. Here it is the
+ *    icon of the program, without its margins, in the exact size that the panel gives it;
  *  - beside it, a button that plays or pauses the music with one click, and shows which of the two it does.
  * Both are there while the "Status Icon" plugin of Audacious is on. Build: build.sh (audacious-tray.so) */
 #define _GNU_SOURCE
@@ -46,24 +46,51 @@ static void text_color(GdkRGBA *c) /* of the theme, for the drawing of the butto
     gtk_widget_destroy(w);
 }
 
+/* the drawing without its transparent margins, as large as fits in the box */
+static GdkPixbuf *fit(GdkPixbuf *p, int box)
+{
+    int w = gdk_pixbuf_get_width(p), h = gdk_pixbuf_get_height(p), n = gdk_pixbuf_get_n_channels(p), stride = gdk_pixbuf_get_rowstride(p);
+    int x, y, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    const guchar *d = gdk_pixbuf_get_pixels(p);
+    GdkPixbuf *part, *out;
+    double k;
+    if (!gdk_pixbuf_get_has_alpha(p))
+        return g_object_ref(p);
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++)
+            if (d[y * stride + x * n + 3] > 40) {
+                x0 = MIN(x0, x), x1 = MAX(x1, x);
+                y0 = MIN(y0, y), y1 = MAX(y1, y);
+            }
+    if (x1 < x0)
+        return g_object_ref(p);
+    w = x1 - x0 + 1, h = y1 - y0 + 1;
+    k = (double)box / MAX(w, h);
+    part = gdk_pixbuf_new_subpixbuf(p, x0, y0, w, h);
+    out = gdk_pixbuf_scale_simple(part, MAX(1, (int)(w * k + 0.5)), MAX(1, (int)(h * k + 0.5)), GDK_INTERP_BILINEAR);
+    g_object_unref(part);
+    return out;
+}
+
 static void draw(GtkStatusIcon *icon)
 {
     const char *name = g_object_get_data(G_OBJECT(icon), "tab-name");
     int size = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(icon), "tab-size"));
     GtkIconInfo *info;
-    GdkPixbuf *picture = NULL;
+    GdkPixbuf *picture = NULL, *fitted;
     GdkRGBA color;
-    if (!name || size < 8 || !(info = gtk_icon_theme_lookup_icon(gtk_icon_theme_get_default(), name, size, GTK_ICON_LOOKUP_FORCE_SIZE)))
+    if (!name || size < 8 || !(info = gtk_icon_theme_lookup_icon(gtk_icon_theme_get_default(), name, size * 2, GTK_ICON_LOOKUP_FORCE_SIZE)))
         return;
     if (gtk_icon_info_is_symbolic(info)) {
         text_color(&color);
         picture = gtk_icon_info_load_symbolic(info, &color, NULL, NULL, NULL, NULL, NULL);
     } else
         picture = gtk_icon_info_load_icon(info, NULL);
-    if (picture) {
-        gtk_status_icon_set_from_pixbuf(icon, picture);
-        g_object_unref(picture);
+    if (picture && (fitted = fit(picture, icon == button ? size * 2 / 3 : size - 2))) {
+        gtk_status_icon_set_from_pixbuf(icon, fitted);
+        g_object_unref(fitted);
     }
+    g_clear_object(&picture);
     g_object_unref(info);
 }
 
@@ -151,7 +178,7 @@ __attribute__((visibility("default"))) GtkStatusIcon *gtk_status_icon_new_from_i
         next = (GtkStatusIcon * (*)(const char *))dlsym(RTLD_NEXT, "gtk_status_icon_new_from_icon_name");
     icon = next(name);
     if (icon && name && !strncmp(name, "audacious", 9)) {
-        exact(icon, name);
+        exact(icon, gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), "audacious") ? "audacious" : name);
         g_idle_add(add_button, g_object_ref(icon));
     }
     return icon;
