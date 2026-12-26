@@ -12,12 +12,13 @@
 typedef struct _GFileInfo GFileInfo;
 typedef int gboolean;
 extern const char *g_file_info_get_name(GFileInfo *info) __attribute__((weak));
+extern gboolean g_file_info_has_attribute(GFileInfo *info, const char *attribute) __attribute__((weak));
 
 #define LIST "/usr/local/share/tab-chroot/thunar-hidden.list"
 #define OWN_LIST "/.config/tab-chroot/thunar-hidden.list" /* in the home: replaces the other one; empty = hide nothing */
 #define MAX 100
 
-static char *patterns[MAX];
+static char *patterns[MAX]; /* a name that begins with ! is never hidden */
 static int count;
 static gboolean (*next)(GFileInfo *, const char *);
 
@@ -73,11 +74,11 @@ __attribute__((visibility("default"))) gboolean g_file_info_get_attribute_boolea
     gboolean answer = next ? next(info, attribute) : 0;
     const char *name;
     int i;
-    if (answer || !info || !attribute || strcmp(attribute, "standard::is-hidden") || !g_file_info_get_name
-        || !(name = g_file_info_get_name(info)))
+    if (!count || !info || !attribute || strcmp(attribute, "standard::is-hidden") || !g_file_info_get_name
+        || !g_file_info_has_attribute || !g_file_info_has_attribute(info, "standard::name") || !(name = g_file_info_get_name(info)))
         return answer;
     for (i = 0; i < count; i++)
-        if (!fnmatch(patterns[i], name, FNM_CASEFOLD))
-            return 1;
-    return 0;
+        if (!fnmatch(patterns[i] + (patterns[i][0] == '!'), name, FNM_CASEFOLD))
+            return patterns[i][0] != '!';
+    return answer;
 }

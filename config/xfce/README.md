@@ -12,7 +12,7 @@ plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean
 | `xfwm4.xml` | theme `Default-xhdpi`, buttons `O\|SHMC`, windows centered, compositor **off**, 1 workspace |
 | `xfce4-desktop.xml` | wallpaper: Ubuntu 26.04's *Resolute Raccoon* (dimmed), from the package `ubuntu-wallpapers-resolute`; the image is not in this repository |
 | `pointers.xml`, `keyboards.xml` | pointer acceleration 1.7 for Termux:X11's mouse; Num Lock on |
-| `thunar.xml` | compact view, hidden files shown, 32 px side-pane icons |
+| `thunar.xml` | compact view, hidden files not shown (`Ctrl+H` shows them; the author's had them shown until 26 December 2026), 32 px side-pane icons |
 
 Apply with `su -c "sh ~/ubuntu-chroot.sh xfce-config"` (desktop must be stopped; backups are kept as `*.bak-<date>`).
 The DPI is selectable there (96/120/144/168/192 = 100%…200%); panel and Docklike sizes were tuned for 144 and are not rescaled.

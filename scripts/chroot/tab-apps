@@ -443,6 +443,8 @@ INTEGRATION=/usr/local/share/tab-chroot/integration-1      # end mark, used by i
 cmd_integration() {
   local share=/usr/local/share/tab-chroot b f x
   apt_up || return 1
+  # What tells the programs that follow the system that it is dark: the desktop portal, and gsettings for start-desktop
+  apt_missing xdg-desktop-portal xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend dconf-service libglib2.0-bin || return 1
   # Sound. Programs that use ALSA (ZapFast, for example) reach Termux's PulseAudio through ALSA's own plugin; docs/06
   apt_missing libasound2-plugins libpulse0 || return 1
   if [ ! -e /etc/asound.conf ] || grep -q tab-chroot /etc/asound.conf; then
@@ -460,6 +462,9 @@ cmd_integration() {
     b=/usr/local/bin/thunar
     printf '%s\n' '#!/bin/sh' '# written by tab-chroot: Thunar with the library that hides the files of thunar-hidden.list' \
       "L=$share/thunar-hidden.so" '[ ! -r "$L" ] || export LD_PRELOAD="$L${LD_PRELOAD:+:$LD_PRELOAD}"' 'exec /usr/bin/thunar "$@"' > "$b" && chmod 755 "$b" && ln -sfn thunar /usr/local/bin/Thunar
+    # it only works with "Show Hidden Files" off, which used to be on in the settings of this repository: turned off once
+    x=$UH/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
+    if [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! pgrep -u "$U" -x xfconfd >/dev/null 2>&1; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
     mkdir -p /usr/local/share/dbus-1/services
     for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
       ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"
@@ -467,7 +472,7 @@ cmd_integration() {
   fi
   apt-get clean
   : > "$INTEGRATION"
-  info "sound for every program, and Thunar's hidden files: ready (they take effect when the desktop opens again)"
+  info "dark preference, sound for every program and Thunar's hidden files: ready (they take effect when the desktop opens again)"
 }
 
 # ------------------------------------------------------------------ the author's XFCE settings
