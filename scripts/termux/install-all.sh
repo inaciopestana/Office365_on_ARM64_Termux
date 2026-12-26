@@ -75,6 +75,8 @@ else as_root "$V sh $S desktop-install" </dev/null || stop "XFCE installation"; 
 case ",$APPS," in *,all,*|*,xclip,*) exists /usr/bin/xclip || as_root "$V APPS=xclip sh $S apps" </dev/null || echo "warning: xclip was not installed" ;; esac
 case ",$APPS," in *,all,*|*,zapfast,*) exists /usr/bin/zapfast || as_root "$V APPS=zapfast sh $S apps" </dev/null || echo "warning: ZapFast was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,onedrive,*) exists /usr/local/bin/onedrive-folder || as_root "$V APPS=onedrive sh $S apps" </dev/null || echo "warning: the OneDrive folder was not installed; everything else works without it" ;; esac
+# sound for ALSA programs and Thunar's hidden files: added on 26 December 2026
+exists /usr/local/share/tab-chroot/integration-1 || as_root "$V sh $S integration" </dev/null || echo "warning: ZapFast and other ALSA programs may have no sound; see docs/06"
 # until 26 December 2026 the launcher of Claude (with --no-sandbox) was not made, because its name in the package was not recognized
 C=share/applications/com.anthropic.Claude.desktop
 if exists "/usr/$C" && ! exists "/home/$N/.local/$C"; then as_root "$V APPS=claude sh $S apps" </dev/null || echo "warning: the launcher of Claude was not made; see docs/07"; fi

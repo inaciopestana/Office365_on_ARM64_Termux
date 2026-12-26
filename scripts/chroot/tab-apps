@@ -7,7 +7,7 @@
 #     su -c "sh $HOME/ubuntu-chroot.sh chrome-language"     (change Chrome's language)
 #     su -c "sh $HOME/ubuntu-chroot.sh xfce-config"         (apply the author's XFCE settings)
 #
-# Subcommands:  apps | keyboard | chrome-language | xfce-config
+# Subcommands:  apps | keyboard | chrome-language | xfce-config | integration
 #
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
@@ -438,6 +438,38 @@ EOF
   info "the shortcut Shift+Super+S -> xfce4-screenshooter -r -c will be applied in the next desktop session"
 }
 
+# ------------------------------------------------------------------ what every program finds in the system, also the ones installed later
+INTEGRATION=/usr/local/share/tab-chroot/integration-1      # end mark, used by install-all.sh
+cmd_integration() {
+  local share=/usr/local/share/tab-chroot b f x
+  apt_up || return 1
+  # Sound. Programs that use ALSA (ZapFast, for example) reach Termux's PulseAudio through ALSA's own plugin; docs/06
+  apt_missing libasound2-plugins libpulse0 || return 1
+  if [ ! -e /etc/asound.conf ] || grep -q tab-chroot /etc/asound.conf; then
+    printf '%s\n' '# written by tab-chroot: there is no sound card here, ALSA goes to PulseAudio (/etc/pulse/client.conf.d says which server)' \
+      'pcm.!default { type pulse hint { show on description "Android (PulseAudio of Termux)" } }' 'ctl.!default { type pulse }' > /etc/asound.conf
+  fi
+  # Audacious prefers PipeWire, which does not run here, and does not try another output when it fails: without that plugin it takes PulseAudio
+  f=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo aarch64-linux-gnu)/audacious/Output/pipewire.so
+  if [ -z "$(dpkg-divert --list "$f")" ]; then
+    mkdir -p /usr/local/lib/tab-chroot
+    dpkg-divert --quiet --local --rename --divert /usr/local/lib/tab-chroot/audacious-pipewire.so --add "$f" || warn "Audacious may need Output > PulseAudio chosen by hand"
+  fi
+  # Thunar: the pictures and system files that Windows creates by itself are hidden files (Ctrl+H shows them); docs/04
+  if [ -x /usr/bin/thunar ] && [ -f "$share/thunar-hidden.so" ]; then
+    b=/usr/local/bin/thunar
+    printf '%s\n' '#!/bin/sh' '# written by tab-chroot: Thunar with the library that hides the files of thunar-hidden.list' \
+      "L=$share/thunar-hidden.so" '[ ! -r "$L" ] || export LD_PRELOAD="$L${LD_PRELOAD:+:$LD_PRELOAD}"' 'exec /usr/bin/thunar "$@"' > "$b" && chmod 755 "$b" && ln -sfn thunar /usr/local/bin/Thunar
+    mkdir -p /usr/local/share/dbus-1/services
+    for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
+      ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"
+    done
+  fi
+  apt-get clean
+  : > "$INTEGRATION"
+  info "sound for every program, and Thunar's hidden files: ready (they take effect when the desktop opens again)"
+}
+
 # ------------------------------------------------------------------ the author's XFCE settings
 cmd_xfce_config() {
   local src=/usr/local/share/tab-chroot/xfce dpi="${XFCE_DPI:-144}" ch cur x
@@ -494,5 +526,6 @@ case "${1:-apps}" in
   keyboard)        cmd_keyboard ;;
   chrome-language) cmd_chrome_language ;;
   xfce-config)     cmd_xfce_config ;;
+  integration)     cmd_integration ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;
 esac
