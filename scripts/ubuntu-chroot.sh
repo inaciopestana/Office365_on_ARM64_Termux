@@ -590,6 +590,21 @@ XML_EOF
     dbus-run-session -- xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false >/dev/null 2>&1 || true
   fi
 fi
+# an external display is placed at the right of the main one by Termux:X11 (docs/02b), so XFCE does not need to ask what to do with it.
+# Only when nothing was chosen yet: what you set in Settings > Display > Advanced stays
+XF="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/displays.xml"
+if [ ! -f "$XF" ]; then
+  mkdir -p "$(dirname "$XF")"
+  cat > "$XF" <<'XML_EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="displays" version="1.0">
+  <property name="Notify" type="int" value="0"/>
+</channel>
+XML_EOF
+elif ! grep -q 'name="Notify"' "$XF"; then
+  # nothing of XFCE is running yet, so the file can be changed directly
+  sed -i -E -e 's|^(<channel name="displays"[^>]*)/>|\1>\n</channel>|' -e 's|^(<channel name="displays"[^>]*[^/])>|\1>\n  <property name="Notify" type="int" value="0"/>|' "$XF"
+fi
 # dark theme (Adwaita-dark) as the default, applied once; change it later as you like.
 # To apply it again: rm ~/.config/.dark-applied
 if [ ! -f "$HOME/.config/.dark-applied" ]; then
@@ -765,6 +780,9 @@ cmd_office() {
   case $of_i in [a-z][a-z]-[A-Z][A-Z]|[a-z][a-z][a-z]-[A-Z][A-Z]) ;; *) die "invalid OFFICE_LANG: $of_i (e.g. pt-BR, en-US)" ;; esac
   of_a=${OFFICE_APPS:-}
   case $of_a in *[!a-z,]*) die "invalid OFFICE_APPS: $of_a (e.g. word,excel,powerpoint)" ;; esac
+  # the day the person accepted Microsoft's terms at the beginning (setup.sh); empty: the desktop asks
+  of_t=${OFFICE_TERMS:-}
+  case $of_t in ''|[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) die "invalid OFFICE_TERMS" ;; esac
   of_free=$(df -k "$R" | awk 'END {print $(NF-2)}')
   # with Office already installed this only updates the files: the space is not needed
   [ ! -d "$R/home/$of_u/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16" ] || of_free=
@@ -778,7 +796,7 @@ cmd_office() {
   info "installing the Office dependencies"
   enter root /bin/bash /usr/local/share/tab-chroot/office/dependencies.sh "$of_i" || die "the Office dependencies failed"
   if [ "${OFFICE_AUTO:-1}" = 1 ]; then
-    enter root /bin/bash /usr/local/share/tab-chroot/office/first-run.sh prepare "$of_u" "$of_i" "$of_a" || die "could not prepare the first run"
+    enter root /bin/bash /usr/local/share/tab-chroot/office/first-run.sh prepare "$of_u" "$of_i" "$of_a" "$of_t" || die "could not prepare the first run"
     info "done. Open the desktop with 'start': the Office installation begins by itself in a terminal"
   else
     info "done. In a terminal of the desktop: python3 /usr/local/share/tab-chroot/office/office365.py install --language $of_i${of_a:+ --apps $of_a}"

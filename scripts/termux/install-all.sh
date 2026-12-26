@@ -89,11 +89,12 @@ else as_root "$V sh $S xfce-config" </dev/null || echo "warning: the look was no
 if [ "$OFFICE_APPS" = none ]; then took; echo; echo "Done, without Office."
 else
   stage "6/7 What Office needs from Ubuntu" "less than 1 minute"
-  as_root "OFFICE_LANG=$OFFICE_LANG OFFICE_APPS=$OFFICE_APPS sh $S office" </dev/null || stop "Office dependencies"
+  as_root "OFFICE_LANG=$OFFICE_LANG OFFICE_APPS=$OFFICE_APPS OFFICE_TERMS=${OFFICE_TERMS:-} sh $S office" </dev/null || stop "Office dependencies"
   took
   echo; echo "######## 7/7 Office"
-  echo "         This stage runs inside the desktop, which opens now. A terminal there asks whether you accept Microsoft's terms"
-  echo "         and then installs: about 5 minutes, plus the download of about 3 GB. At the end, Chrome opens for you to sign in."
+  echo "         This stage runs inside the desktop, which opens now, in a terminal: about 5 minutes, plus the download of about 3 GB."
+  if [ -n "${OFFICE_TERMS:-}" ]; then echo "         You do not need to press anything until Chrome opens, at the end, for you to sign in."
+  else echo "         If it asks whether you accept Microsoft's terms, answer there. At the end, Chrome opens for you to sign in."; fi
 fi
 s=$(($(date +%s) - BEGIN)); echo "$(date '+%Y-%m-%d %H:%M:%S') total until the desktop: ${s}s" >> "$LOG"
 echo; echo "Total until here: $((s / 60)) min. From now on, to open the desktop, just type:  start"

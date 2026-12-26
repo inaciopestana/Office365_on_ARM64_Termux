@@ -1,8 +1,9 @@
 #!/bin/bash
 # Ties the Office installation to the first time the desktop opens.
-#   first-run.sh prepare USER LANGUAGE [APPS]    (root, called by 'ubuntu-chroot.sh office')
+#   first-run.sh prepare USER LANGUAGE [APPS [TERMS]]   (root, called by 'ubuntu-chroot.sh office')
 #   first-run.sh run LANGUAGE [APPS]             (user, in a terminal opened by the autostart)
 # APPS: word,excel,powerpoint (without it, the installer asks)
+# TERMS: the day the person accepted Microsoft's terms in Termux (without it, the installer asks)
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 case "${1:-}" in
@@ -27,12 +28,17 @@ Exec=xfce4-terminal --title="Office 365" -x bash $HERE/first-run.sh run $L $APPS
 X-GNOME-Autostart-enabled=true
 EOT
     chown "$U:$G" "$A/office365-setup.desktop"
+    if [ -n "${5:-}" ]; then
+      install -d -o "$U" -g "$G" "$UH/.config/office365"
+      echo "$5" > "$UH/.config/office365/terms-accepted"; chown "$U:$G" "$UH/.config/office365/terms-accepted"
+    fi
     ;;
   run)
     F="$HOME/.config/autostart/office365-setup.desktop"
     set -- "${2:-pt-BR}" "${3:-}"
     CMD=(python3 "$HERE/office365.py" install --language "$1" ${2:+--apps "$2"})
-    echo "Office 365 will be installed now. First a question; after it you can leave the tablet alone."
+    if [ -e "$HOME/.config/office365/terms-accepted" ] && [ -n "$2" ]; then echo "Office 365 will be installed now. You can leave the tablet alone."
+    else echo "Office 365 will be installed now. If there is a question, answer it; after it you can leave the tablet alone."; fi
     echo "It downloads about 3 GB (the time depends on your internet) and works for about 5 minutes besides that."
     echo "At the end, Chrome opens for you to sign in to your Microsoft account."
     echo
@@ -47,5 +53,5 @@ EOT
     fi
     printf 'Press Enter to close this window. '; read -r _ || true
     ;;
-  *) sed -n '2,5p' "$0"; exit 1 ;;
+  *) sed -n '2,6p' "$0"; exit 1 ;;
 esac
