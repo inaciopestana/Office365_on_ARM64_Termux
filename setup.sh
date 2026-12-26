@@ -144,7 +144,31 @@ options() { # the list of what will be installed; Enter accepts everything
     esac
   done
 }
-save_answers() { # never the password
+terms_needed() { # not if this Ubuntu already has Office, or the answer
+  [ "$OFFICE_APPS" != none ] || return 1
+  [ "$(as_root 'cd /data/local/ubuntu/rootfs/home 2>/dev/null && for h in *; do
+    if [ -e "$h/.config/office365/terms-accepted" ] || [ -d "$h/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16" ] ||
+       grep -qs "\"terms\"" "$h/.config/office365/config.json"; then echo yes; break; fi; done' 2>/dev/null)" != yes ]
+}
+ask_terms() { # only a person can accept them, here: the answer is for this installation, never read from outside nor kept with the others
+  OFFICE_TERMS=
+  { [ -t 0 ] && terms_needed; } || return 0      # without an answer, the desktop asks before installing Office
+  t_u=https://www.microsoft.com/useterms
+  echo
+  echo "Office belongs to Microsoft and needs your own Microsoft 365 subscription. Microsoft's installer will run without a window,"
+  echo "so its terms are asked now: $t_u"
+  while :; do
+    printf "Have you read and do you accept Microsoft's terms for Office? [y = yes, n = no, o = open them in the browser]: "
+    read -r t_r || t_r=n
+    case $t_r in
+      y|Y|yes|Yes|YES) OFFICE_TERMS=$(date +%Y-%m-%d); return 0 ;;
+      n|N|no|No|NO) echo "All right. The rest is installed, and the desktop asks again before installing Office."; return 0 ;;
+      o|O) termux-open-url "$t_u" 2>/dev/null || echo "The browser did not open. The address is $t_u" ;;
+      *) echo "Type y, n or o." ;;
+    esac
+  done
+}
+save_answers() { # never the password, nor the acceptance of the terms
   ( umask 077; for v in UBUNTU_USER OFFICE_APPS OFFICE_LANG KB LOOK XFCE_DPI APPS X11_CHOICE; do eval "printf ': \"\${%s:=%s}\"\n' \"$v\" \"\$$v\""; done > "$ANSWERS" )
 }
 ask_all() { # everything that needs a person before the installation starts
@@ -159,9 +183,10 @@ ask_all() { # everything that needs a person before the installation starts
   [ "$known" = 1 ] || [ ! -t 0 ] || options
   check_answers
   save_answers
+  ask_terms
   [ "$KB" = "$was_kb" ] || export KB_CHANGED=1
   [ "$LOOK$XFCE_DPI" = "$was_look" ] || export LOOK_CHANGED=1
-  export UBUNTU_USER="${UBUNTU_USER:-}" OFFICE_APPS OFFICE_LANG KB LOOK XFCE_DPI APPS X11_CHOICE ANSWERED=1
+  export UBUNTU_USER="${UBUNTU_USER:-}" OFFICE_APPS OFFICE_LANG KB LOOK XFCE_DPI APPS X11_CHOICE OFFICE_TERMS ANSWERED=1
 }
 
 get_repo() {

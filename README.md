@@ -28,9 +28,10 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_
 ```
 
 It asks your user name and password for Ubuntu and shows a list of what will be installed. **Enter** accepts it, or type a number to change something, such as which Office
-apps you want (Word, Excel and PowerPoint by default). Then you can leave the tablet alone until the desktop opens.
+apps you want (Word, Excel and PowerPoint by default). The last question is whether you accept [Microsoft's terms](https://www.microsoft.com/useterms) for Office. Then you can leave the
+tablet alone: the desktop opens by itself and Office is installed there.
 
-**2.** In the desktop, a window asks whether you accept Microsoft's terms and installs Office. At the end Chrome opens: sign in to your Microsoft account.
+**2.** At the end Chrome opens: sign in to your Microsoft account. If a window asks for a password for a new *keyring*, you may leave it blank ([more](docs/08-keyring.md)).
 
 **3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account.
 
@@ -112,7 +113,8 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
-  first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested separately.
+  first questions (sign-in and privacy), so no document was edited there. The question about Microsoft's terms was added after these runs and tested
+  separately; since 2026-12-26 it is asked at the beginning, in Termux, which was tested with a simulated Termux and not yet on the tablet.
 
 **From scratch on the author's tablet (2026-12-24):** Termux reinstalled and a new Ubuntu: XFCE, the other programs, Soda, Office, the account in Chrome, **the first sign-in on a clean
 Office**, and opening a OneDrive document all worked. Two things needed help and were changed afterwards: a folder with the wrong owner stopped the Office stage once, and *Sign in* did nothing in

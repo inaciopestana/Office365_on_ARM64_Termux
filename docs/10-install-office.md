@@ -25,8 +25,9 @@ su -c "OFFICE_LANG=en-US sh $HOME/ubuntu-chroot.sh office"           # or in ano
 start
 ```
 
-A terminal titled *Office 365* opens by itself and runs `office365 install`. It first asks whether you accept
-[Microsoft's terms](https://www.microsoft.com/useterms) (`y` = yes), because Microsoft's own installer then runs without a window. The Office stage took about 10 minutes on the author's tablet; a slower
+A terminal titled *Office 365* opens by itself and runs `office365 install`. Microsoft's own
+installer runs without a window, so you have to accept [its terms](https://www.microsoft.com/useterms) before: the single command of the quick start asks at the beginning, in Termux; if you
+did not answer there, or are doing it by hand, this terminal asks (`y` = yes). The Office stage took about 10 minutes on the author's tablet; a slower
 connection takes longer. It does this:
 
 | Stage | What happens |

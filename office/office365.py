@@ -32,6 +32,7 @@ H = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.realpath(__file__))
 DIR = H + "/.local/share/office365"
 CONF, ENVF = H + "/.config/office365/config.json", H + "/.config/office365/environment.sh"
+TERMS = H + "/.config/office365/terms-accepted"  # written by first-run.sh when the person accepted them at the beginning, in Termux
 CACHE = H + "/.cache/office365"
 CHROME = H + "/.local/bin/chrome-launch"
 DATA = os.environ.get("XDG_DATA_HOME") or H + "/.local/share"
@@ -1277,6 +1278,13 @@ def summary(ok="open it from the Office 365 menu or with: office365 word"):
 def terms(a):
     """Microsoft's installer runs without a window; the one who accepts the terms is the person, here."""
     if installed() or a.accept_terms or C.get("terms"):
+        return
+    early = read(TERMS).strip() if os.path.exists(TERMS) else ""
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", early):
+        say("Microsoft's terms (https://www.microsoft.com/useterms): you accepted them at the beginning, on %s." % early)
+        C["terms"] = early
+        save()
+        os.remove(TERMS)
         return
     say("Office belongs to Microsoft and needs your own Microsoft 365 subscription.")
     say("Terms: https://www.microsoft.com/useterms")

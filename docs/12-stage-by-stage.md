@@ -40,7 +40,8 @@ Any of these before the command, for example `UBUNTU_USER=maria OFFICE_APPS=word
 | `MESA=latest` | the build in `mesa/` | newest lfdevs release ([05](05-gpu-mesa-kgsl.md)) |
 | `NO_START=1` | opens the desktop at the end | |
 
-The answers (never the password) are kept in `~/.office365-setup`, so running the command again asks nothing. `ASK=1` asks again.
+The answers are kept in `~/.office365-setup`, so running the command again does not repeat the questions. `ASK=1` asks again. The password and the acceptance of Microsoft's terms
+are never kept there: they are asked again until Ubuntu and the Office stage have them. Without a terminal, the terms are asked in the desktop.
 
 ## By hand
 
