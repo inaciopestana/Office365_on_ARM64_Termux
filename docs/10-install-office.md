@@ -25,8 +25,9 @@ su -c "OFFICE_LANG=en-US sh $HOME/ubuntu-chroot.sh office"           # or in ano
 start
 ```
 
-A terminal titled *Office 365* opens by itself and runs `office365 install`. It first asks whether you accept
-[Microsoft's terms](https://www.microsoft.com/useterms) (`y` = yes), because Microsoft's own installer then runs without a window. The Office stage took about 10 minutes on the author's tablet; a slower
+A terminal titled *Office 365* opens by itself and runs `office365 install`. Microsoft's own
+installer runs without a window, so you have to accept [its terms](https://www.microsoft.com/useterms) before: the single command of the quick start asks at the beginning, in Termux; if you
+did not answer there, or are doing it by hand, this terminal asks (`y` = yes). The Office stage took about 10 minutes on the author's tablet; a slower
 connection takes longer. It does this:
 
 | Stage | What happens |
@@ -71,15 +72,26 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 adjust` | redoes the adjustments without reinstalling |
 | `office365 stop` | ends Office, Wine and the sign-in bridge |
 | `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
+| `office365 soda previous` / `newest` | goes back to the older Soda that was kept, or to the newest one ([09](09-soda.md#going-back)) |
 | `office365 fonts status`, `windows` or `all` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
-| `office365 composition new` / `2108` | switches `windows.ui` ([09](09-soda.md)) |
+| `office365 composition new` / `2108` | meant to switch `windows.ui`; it makes no difference today ([09](09-soda.md#two-copies-of-windowsuidll)) |
 | `office365 log on` / `off` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
 
-To update these scripts later, repeat steps 1 and 2: Office is not installed again.
+To update later: [12](12-stage-by-stage.md#only-soda-and-the-scripts-of-office). Office is not installed again.
 
 Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (100% to 200%; the default is 150%),
 `--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefix FOLDER`, `--apps word,excel,powerpoint` (also `outlook`, `onenote`, `access`, `publisher`, **never tested here**), `--no-account`, `--no-menu`,
 `--no-defaults`, `--fonts all|windows|none`, `--accept-terms` (you have read and accept the terms; skips the question).
+
+## Present on an external display
+
+You need the [Termux:X11 with a second monitor](02b-termux-x11-no-pinch.md#second-monitor) (the one that the quick start installs) and Soda `soda-office365-r7` or newer.
+
+1. Connect the display, before or after you open the desktop. A window of Termux:X11 opens there with the rest of the desktop; with wireless DeX it can take some seconds.
+2. In PowerPoint, tab *Slide Show*, choose **Automatic** in the list *Monitor*, and leave *Use Presenter View* on. PowerPoint remembers it.
+3. Press **F5**. The slides fill the external display; the tablet shows the current slide, the next one and your notes.
+
+If the slides open on the tablet, *Monitor* is set to the main monitor.
 
 ## Good to know
 

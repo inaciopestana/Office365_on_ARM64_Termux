@@ -38,7 +38,8 @@ shows the **SM-X710 `X710XXS6EZF1` (kernel 5.15.189)** as *Tested* with Root My 
 1. Install the **DFRoot `v4.7`** app and then the **KernelSU `samsung-v2.2`** APK from the table above.
 2. Open the tool, choose the manager (KernelSU) and run the exploit. If it fails, **try again** (it is probabilistic).
    If the log says *SUCCESS* but there is no root, DFRoot's README suggests turning off *Auto Soft Reboot* in its settings.
-3. When KernelSU shows "root active", go to *Superuser* and **authorize Termux** (and only Termux).
+3. When KernelSU shows "root active", go to *Superuser* and **authorize Termux** (and only Termux). Termux must be installed already:
+   [GitHub releases](https://github.com/termux/termux-app/releases), see [02](02-apps-and-termux.md).
 4. In Termux, test:
    ```sh
    su -c id        # must show uid=0(root)

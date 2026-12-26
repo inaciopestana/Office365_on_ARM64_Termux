@@ -40,4 +40,14 @@ default-server = 127.0.0.1
 On the author's tablet (checked on 2026-12-23) the same line is in `/etc/pulse/client.conf`. The chroot does not run a PulseAudio server of its
 own; `pactl info` must show `Server String: 127.0.0.1` and `Default Sink: OpenSL_ES_sink`. Office and Chrome use `libpulse0` directly.
 
+Other programs look for PipeWire or for a sound card through ALSA, and neither exists in the chroot. The `integration` step of `ubuntu-chroot.sh` (part of the installation and of the updates
+since 26 December 2026) takes care of them:
+
+- **ALSA** (ZapFast and many others): installs `libasound2-plugins` and writes `/etc/asound.conf`, which makes PulseAudio the default device. Without it, ZapFast says `Cannot open the
+  audio device: The requested audio device is not available`. An `/etc/asound.conf` of your own is left alone.
+- **Audacious** tries its PipeWire output first and stops there (`Error opening output stream`). A `dpkg-divert` keeps that one plugin out of its folder, also when you install Audacious
+  later, so it takes PulseAudio. To undo: `sudo dpkg-divert --rename --remove /usr/lib/aarch64-linux-gnu/audacious/Output/pipewire.so`.
+
+Tested on a clean Ubuntu 26.04 ARM64 with a PulseAudio like Termux's: Audacious was heard there, and the sound library of ZapFast, which gave that same message before, opened the device.
+
 **Microphone (untested):** would need `module-sles-source` in `chroot-audio`, the **Termux:API** app and the microphone permission.

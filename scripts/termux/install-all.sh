@@ -10,6 +10,7 @@
 #   KB=us                              keyboard (default br)          LOOK=plain   leaves XFCE as Ubuntu ships it
 #   XFCE_DPI=144                       scale: 96, 120, 144, 168, 192  APPS=all|none|list   other programs
 #   X11_CHOICE=nopinch|normal|skip     which Termux:X11               ASK=1        asks again what was answered before
+#   GRAPHICS=adreno|software           who draws, if the automatic choice is not good: the GPU or the processor (docs/05)
 #   MESA=latest                        the newest Mesa from lfdevs instead of the build of this repository (docs/05)
 #   NO_START=1                         does not open the desktop at the end
 set -u
@@ -29,7 +30,7 @@ stage() { # stage <title> [what to expect]
 exists() { [ "$(as_root "[ -e $R$1 ] && echo yes")" = yes ]; }
 echo
 echo "Installing. On the author's tablet everything takes about 8 minutes, plus the downloads (about 4 GB: 3 of them are Office)."
-echo "At the end it uses about 10 GB. You can leave the tablet alone until the desktop opens."
+echo "At the end it uses about 10 GB. You can leave the device alone until the desktop opens."
 
 stage "1/7 Termux packages" "less than 1 minute"
 if command -v curl >/dev/null && command -v tar >/dev/null && command -v busybox >/dev/null && command -v pulseaudio >/dev/null && command -v unzip >/dev/null; then echo "already installed"
@@ -48,8 +49,10 @@ else
   if exists /etc; then
     stop "there is a half-finished Ubuntu installation in $R. Delete it with: su -c \"sh $S purge\" (type YES)"
   fi
-  if [ ! -f "$HOME/ubuntu-dl/rootfs.tar.gz" ] || [ ! -f "$HOME/ubuntu-dl/mesa.tar.gz" ]; then
-    if [ "${MESA:-}" = latest ]; then sh "$S" fetch || stop "download"
+  graphics; graphics_message
+  if [ ! -f "$HOME/ubuntu-dl/rootfs.tar.gz" ] || { [ "$GPU" = adreno ] && [ ! -f "$HOME/ubuntu-dl/mesa.tar.gz" ]; }; then
+    if [ "$GPU" = software ]; then MESA_TARBALL=none sh "$S" fetch || stop "download"
+    elif [ "${MESA:-}" = latest ]; then sh "$S" fetch || stop "download"
     else
       Z=mesa-for-android-container_27.0.0-devel-20261221_ubuntu_resolute_arm64
       ( cd "$REPO/mesa" && sha256sum -c SHA256SUMS && unzip -oq "$Z.zip" ) || stop "the Mesa of the repository is damaged"
@@ -57,8 +60,8 @@ else
       rm -f "$REPO/mesa/$Z.tar.gz"      # a copy is in ~/ubuntu-dl
     fi
   fi
-  if [ -n "$PW" ]; then printf '%s\n' "$PW" | as_root "PASS_STDIN=1 sh $S install $UBUNTU_USER" || stop "Ubuntu installation"
-  else as_root "sh $S install $UBUNTU_USER" || stop "Ubuntu installation"; fi
+  if [ -n "$PW" ]; then printf '%s\n' "$PW" | as_root "GRAPHICS=$GPU PASS_STDIN=1 sh $S install $UBUNTU_USER" || stop "Ubuntu installation"
+  else as_root "GRAPHICS=$GPU sh $S install $UBUNTU_USER" || stop "Ubuntu installation"; fi
   ubuntu_ready || stop "Ubuntu installation"
 fi
 # they were only needed to install; 'ubuntu-chroot.sh fetch' downloads them again

@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# From a freshly installed Termux to Ubuntu 26.04 with XFCE, Word, Excel and PowerPoint, in one command (temporary root active,
-# Termux authorized in KernelSU: docs/01):
+# From a freshly installed Termux to Ubuntu 26.04 with XFCE, Word, Excel and PowerPoint, in one command (root active and
+# Termux authorized in its manager, such as KernelSU: docs/01):
 #
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_on_ARM64_Termux/main/setup.sh)"
 #
@@ -11,16 +11,39 @@ set -u
 REPO_NAME=Office365_on_ARM64_Termux
 REPO_URL=https://github.com/inaciopestana/$REPO_NAME
 ANSWERS=$HOME/.office365-setup
+GPU=; GPU_MODEL=
 
 quit() { echo; echo "STOPPED: $*"; exit 1; }
 as_root() { su -c "$1"; }
 
 check_place() {
   case "${PREFIX:-}" in */com.termux/*) ;; *) quit "run this inside Termux (without su)" ;; esac
+  case $(uname -m) in aarch64|arm64) ;; *) quit "this needs a 64-bit ARM device and the 64-bit Termux (the file that ends in arm64-v8a.apk); here it is $(uname -m)" ;; esac
   [ "$(id -u)" != 0 ] || quit "run it WITHOUT root; the script calls su when it needs to"
-  [ "$(as_root 'id -u' 2>/dev/null)" = 0 ] || quit "no root. Activate temporary root and authorize Termux in KernelSU first: $REPO_URL/blob/main/docs/01-temporary-root-dfroot.md"
+  [ "$(as_root 'id -u' 2>/dev/null)" = 0 ] || quit "no root. Activate root and authorize Termux in its manager (KernelSU, for example) first: $REPO_URL/blob/main/docs/01-temporary-root-dfroot.md"
 }
 ubuntu_ready() { [ "$(as_root "[ -e /data/local/ubuntu/installed ] || [ -e /data/local/ubuntu/rootfs/usr/bin/startxfce4 ] && echo yes")" = yes ]; }
+
+# Which driver draws: the same rule of ubuntu-chroot.sh, which is not here yet the first time. Asked only once.
+graphics() { # "adreno" or "software", and the model of the GPU if it is an Adreno, in $GPU and $GPU_MODEL
+  [ -z "$GPU" ] || return 0
+  GPU_MODEL=$(as_root '[ ! -e /dev/kgsl-3d0 ] || { m=$(head -n1 /sys/class/kgsl/kgsl-3d0/gpu_model); echo "${m:-Adreno}"; }' 2>/dev/null)
+  case ${GRAPHICS:-} in
+    adreno|software) GPU=$GRAPHICS ;;
+    '') case $GPU_MODEL in
+          '') GPU=software ;;
+          *) case $(echo "$GPU_MODEL" | sed 's/^[^0-9]*//; s/[^0-9].*//') in [1-5][0-9][0-9]) GPU=software ;; *) GPU=adreno ;; esac ;;
+        esac ;;
+    *) quit "invalid GRAPHICS: $GRAPHICS (adreno or software)" ;;
+  esac
+}
+graphics_message() {
+  if [ "$GPU" = adreno ]; then echo "Graphics: ${GPU_MODEL:-Adreno}. The GPU draws, with the driver of this repository."
+  elif [ -n "${GRAPHICS:-}" ]; then echo "Graphics: the processor draws everything, as you asked with GRAPHICS=software."
+  else echo "Graphics: ${GPU_MODEL:-no Adreno GPU here}. The driver of this repository is only for Adreno 6xx, 7xx and 8xx, so the processor"
+    echo "          draws everything. It works, but slower."; fi
+}
+page_size() { sed -n 's/^KernelPageSize: *\([0-9]*\) kB.*/\1/p' /proc/self/smaps 2>/dev/null | head -n1; }   # in KB
 
 # the same rules of ubuntu-chroot.sh, which checks the name again
 valid_user() { # valid_user <name>: a new, ordinary Linux user name
@@ -68,6 +91,8 @@ check_answers() { # refuses anything unexpected before it goes into a command
   case $LOOK in author|plain) ;; *) quit "invalid LOOK: $LOOK (author or plain)" ;; esac
   case $APPS in ''|*[!a-z0-9,]*) quit "invalid APPS: $APPS" ;; esac
   case $X11_CHOICE in normal|nopinch|nopinch-plain|skip) ;; *) quit "invalid X11_CHOICE: $X11_CHOICE" ;; esac
+  # FEX, which runs the x86 part of Office, only works with 4 KB
+  case $OFFICE_APPS:$(page_size) in none:*|*:4|*:) ;; *) quit "the kernel of this device uses memory pages of $(page_size) KB, and Office only runs here with 4 KB. For the desktop without Office, put OFFICE_APPS=none before the command" ;; esac
 }
 pick() { # pick <default> <name...>: reads numbers separated by commas and leaves the names in $PICKED (0 = none)
   pk_d=$1; shift
@@ -85,7 +110,7 @@ pick() { # pick <default> <name...>: reads numbers separated by commas and leave
     printf 'Numbers from 1 to %s, please: ' $#
   done
 }
-PROGRAMS="glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip zapfast"
+PROGRAMS="glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip zapfast audacious"
 split_apps() { # APPS -> $LIST (the other programs) and $OD (the OneDrive folder, which has a question of its own)
   OD=no; LIST=
   case $APPS in all) OD=yes; LIST=all; return ;; none) LIST=none; return ;; esac
@@ -106,8 +131,10 @@ join_apps() { # $LIST and $OD -> APPS
 }
 options() { # the list of what will be installed; Enter accepts everything
   split_apps
+  echo
+  graphics_message
   while :; do
-    case $X11_CHOICE in nopinch*) x="author's build (touchpad pinch does not zoom), already configured" ;; normal) x="official build" ;; *) x="keep the one already installed" ;; esac
+    case $X11_CHOICE in nopinch*) x="author's build (second monitor, touchpad pinch does not zoom), already configured" ;; normal) x="official build" ;; *) x="keep the one already installed" ;; esac
     case $LOOK in author) l="author's: dock, clock, dark theme, wallpaper" ;; *) l="plain XFCE" ;; esac
     echo
     echo "This is what will be installed. Type a number to change it, or just press Enter to go on:"
@@ -132,10 +159,10 @@ options() { # the list of what will be installed; Enter accepts everything
          printf 'Number [1]: '; pick author author plain; case $PICKED in author|plain) LOOK=$PICKED ;; esac
          if [ "$LOOK" = author ]; then echo "  Scale:  1 100%   2 125%   3 150%   4 175%   5 200%"; printf 'Number [3]: '; pick 144 96 120 144 168 192
            case $PICKED in none|*,*) ;; *) XFCE_DPI=$PICKED ;; esac; fi ;;
-      5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip   12 zapfast"
+      5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip   12 zapfast   13 audacious"
          echo "  (0 = none. Chrome is always installed with Office: the sign-in needs it)"
          printf 'Numbers separated by commas [all]: '; pick all $PROGRAMS; LIST=$PICKED; join_apps ;;   # one word for each program
-      6) echo "  1 author's build: a pinch on the touchpad does not zoom the screen; comes configured (recommended)"
+      6) echo "  1 author's build: an external display is a second monitor, a pinch on the touchpad does not zoom; comes configured (recommended)"
          echo "  2 official build   3 keep the one already installed"
          printf 'Number [1]: '; pick nopinch nopinch normal skip; case $PICKED in none|*,*) ;; *) X11_CHOICE=$PICKED ;; esac ;;
       7) echo "  1 yes: installs rclone and puts OneDrive in Thunar's bookmarks; you sign in when you open it for the first time   2 no"
@@ -144,7 +171,31 @@ options() { # the list of what will be installed; Enter accepts everything
     esac
   done
 }
-save_answers() { # never the password
+terms_needed() { # not if this Ubuntu already has Office, or the answer
+  [ "$OFFICE_APPS" != none ] || return 1
+  [ "$(as_root 'cd /data/local/ubuntu/rootfs/home 2>/dev/null && for h in *; do
+    if [ -e "$h/.config/office365/terms-accepted" ] || [ -d "$h/.wine-office365/drive_c/Program Files/Microsoft Office/root/Office16" ] ||
+       grep -qs "\"terms\"" "$h/.config/office365/config.json"; then echo yes; break; fi; done' 2>/dev/null)" != yes ]
+}
+ask_terms() { # only a person can accept them, here: the answer is for this installation, never read from outside nor kept with the others
+  OFFICE_TERMS=
+  { [ -t 0 ] && terms_needed; } || return 0      # without an answer, the desktop asks before installing Office
+  t_u=https://www.microsoft.com/useterms
+  echo
+  echo "Office belongs to Microsoft and needs your own Microsoft 365 subscription. Microsoft's installer will run without a window,"
+  echo "so its terms are asked now: $t_u"
+  while :; do
+    printf "Have you read and do you accept Microsoft's terms for Office? [y = yes, n = no, o = open them in the browser]: "
+    read -r t_r || t_r=n
+    case $t_r in
+      y|Y|yes|Yes|YES) OFFICE_TERMS=$(date +%Y-%m-%d); return 0 ;;
+      n|N|no|No|NO) echo "All right. The rest is installed, and the desktop asks again before installing Office."; return 0 ;;
+      o|O) termux-open-url "$t_u" 2>/dev/null || echo "The browser did not open. The address is $t_u" ;;
+      *) echo "Type y, n or o." ;;
+    esac
+  done
+}
+save_answers() { # never the password, nor the acceptance of the terms
   ( umask 077; for v in UBUNTU_USER OFFICE_APPS OFFICE_LANG KB LOOK XFCE_DPI APPS X11_CHOICE; do eval "printf ': \"\${%s:=%s}\"\n' \"$v\" \"\$$v\""; done > "$ANSWERS" )
 }
 ask_all() { # everything that needs a person before the installation starts
@@ -155,13 +206,15 @@ ask_all() { # everything that needs a person before the installation starts
   fi
   defaults
   was_kb=$KB; was_look=$LOOK$XFCE_DPI
+  graphics
   ubuntu_ready || ask_user
   [ "$known" = 1 ] || [ ! -t 0 ] || options
   check_answers
   save_answers
+  ask_terms
   [ "$KB" = "$was_kb" ] || export KB_CHANGED=1
   [ "$LOOK$XFCE_DPI" = "$was_look" ] || export LOOK_CHANGED=1
-  export UBUNTU_USER="${UBUNTU_USER:-}" OFFICE_APPS OFFICE_LANG KB LOOK XFCE_DPI APPS X11_CHOICE ANSWERED=1
+  export UBUNTU_USER="${UBUNTU_USER:-}" OFFICE_APPS OFFICE_LANG KB LOOK XFCE_DPI APPS X11_CHOICE OFFICE_TERMS ANSWERED=1
 }
 
 get_repo() {

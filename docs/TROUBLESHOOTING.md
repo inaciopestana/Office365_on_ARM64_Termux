@@ -18,8 +18,13 @@
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
+| ZapFast: `Cannot open the audio device`; Audacious: `Error opening output stream`; but Chrome has sound | scripts from before 26 December 2026: close the desktop and run the quick-start command again, or `su -c "sh ~/ubuntu-chroot.sh integration"` after updating the scripts ([06](06-storage-and-audio.md)) |
+| Thunar shows `AlbumArt_{...}.jpg`, `Thumbs.db`, `desktop.ini` | "Show Hidden Files" is on: `Ctrl+H` ([04](04-desktop-xfce-termux-x11.md)) |
+| Claude opens in white, with the theme set to follow the system | the desktop did not say that it is dark: update the scripts and open the desktop again, or in its terminal: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark` (it changes at once) |
 | ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |
 | `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
+| Nothing opens on an external display | Termux:X11 older than 26 December 2026 (the one of the day before only worked with the display connected before `start`), or the official one: [update it](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). With the current one, turn *Preferences → Output → Use external display as a second monitor* off and on |
+| The desktop on the external display does not fill it | it has the size of that window: maximize it there ([02b](02b-termux-x11-no-pinch.md#second-monitor)) |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | `another terminal is using Ubuntu, so it stays mounted` after logging out | Close that terminal and run `start stop` |
 | Lost everything after a reboot | Root and the mounts disappear; the rootfs stays in `/data/local/ubuntu`. Redo root and run `start` |
@@ -45,6 +50,10 @@ names can appear.
 | Something got worse in Office after an update | close Office and run `office365 soda previous`: it goes back to the Soda of before ([09](09-soda.md#going-back)). `office365 soda newest` returns |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| PowerPoint freezes when you open the list *Monitor*, or the slides and the presenter view appear on the same screen | a Soda older than `soda-office365-r7`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
+| The slides open on the tablet and the presenter view on the external display | in PowerPoint, *Slide Show → Monitor* is set to the main monitor: choose *Automatic* ([10](10-install-office.md#present-on-an-external-display)) |
+| Icons of the ribbon without color, or border icons with loose dots | a Soda older than `soda-office365-r6`: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
+| Animations in Word and PowerPoint, none in Excel | a Soda older than `soda-office365-r5`: update ([12](12-stage-by-stage.md)); or *Provide feedback with animation* is off in Excel's options, under Advanced ([09](09-soda.md#animations-in-excel-since-soda-office365-r5)) |
 | A gear instead of the icons of Word, Excel and PowerPoint in the taskbar | the scripts are from before 24 December 2026: [update them](12-stage-by-stage.md#update-or-add-an-office-app-later) and open the app again |
 | White slide show in PowerPoint, jagged letters or shapes, a black frame around Office that stays over the other programs | a Soda from before 24 December 2026: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
 | `doc`, `xls` and `ppt` files without Office's icons | they appear from the next time you open the desktop: log out and run `start`. If they do not, `office365 adjust` and again. An empty file always has the blank icon |

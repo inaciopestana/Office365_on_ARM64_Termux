@@ -40,7 +40,8 @@ Any of these before the command, for example `UBUNTU_USER=maria OFFICE_APPS=word
 | `MESA=latest` | the build in `mesa/` | newest lfdevs release ([05](05-gpu-mesa-kgsl.md)) |
 | `NO_START=1` | opens the desktop at the end | |
 
-The answers (never the password) are kept in `~/.office365-setup`, so running the command again asks nothing. `ASK=1` asks again.
+The answers are kept in `~/.office365-setup`, so running the command again does not repeat the questions. `ASK=1` asks again. The password and the acceptance of Microsoft's terms
+are never kept there: they are asked again until Ubuntu and the Office stage have them. Without a terminal, the terms are asked in the desktop.
 
 ## By hand
 
@@ -73,9 +74,21 @@ Close the desktop and run the quick-start command again, or:
 cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-all.sh
 ```
 
-Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one (1.4 GB), which stays: with Office closed,
-`office365 soda previous` goes back to it, and `office365 clean` offers to delete it. Programs that joined the default list later (xclip, ZapFast, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
+Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one (1.4 GB). At the end it asks about
+the old ones; one is kept to [go back to](09-soda.md#going-back) unless you say otherwise. Programs that joined the default list later (xclip, ZapFast, Audacious, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
 Nothing is ever removed by unticking it. Until 24 December 2026 the scripts were in Portuguese: an installation made with them is converted by itself.
+
+An installed Termux:X11 is kept. To replace it with the newest build of this repository, see [02b](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks), or choose it in item 6.
+
+### Only Soda and the scripts of Office
+
+In a terminal of the desktop, with Word, Excel and PowerPoint closed:
+
+```sh
+D="$(mktemp -d)" && curl -fL https://github.com/inaciopestana/Office365_on_ARM64_Termux/archive/refs/heads/main.tar.gz | tar -xz -C "$D" --strip-components=1 && python3 "$D/office/office365.py" adjust
+```
+
+It brings the newest scripts, installs a newer Soda if there is one, and does the adjustments again. Office, its documents and the sign-in are not touched.
 
 ## Only Office, on an Ubuntu 26.04 ARM64 that you already have
 

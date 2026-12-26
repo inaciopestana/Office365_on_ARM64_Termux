@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# start                 -> opens the XFCE desktop (Termux:X11 + KGSL)
+# start                 -> opens the XFCE desktop (Termux:X11)
 # start run <command>   -> command as root in the chroot (e.g. start run apt update)
 # start root            -> root shell in the chroot
 # start stop | status | perf on|off|status | start [user]  (passed on to ubuntu-chroot.sh)

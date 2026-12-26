@@ -22,11 +22,17 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 
 ## `start-desktop` defaults
 
-- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours).
+- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours). Programs that "follow the
+  system", such as Claude, do not look at the theme of XFCE but at the setting `org.gnome.desktop.interface color-scheme`: `start` sets it to `prefer-dark`, also once. If you change to a light
+  theme, change it too: `gsettings set org.gnome.desktop.interface color-scheme default`. Programs without this function, such as VLC (Qt 5), stay as they are.
 - **xfwm4 compositor OFF** (with Zink/Turnip on Termux:X11 it tends to give a white screen; apps still use the GPU). To turn it on: `touch ~/.comp`.
 - `touch ~/.nogpu` → software rendering (llvmpipe), no KGSL.
 - GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
 - `perf`: the `performance` governor is **opt-in** (`touch /data/local/ubuntu/perf` or `start perf on`).
+  Nothing has to be set in Android for the desktop to use the whole CPU and GPU. Measured on the author's tablet on 2026-12-26, with the desktop in use: its programs run in the group of the
+  app in front (`top-app`, all 8 cores), a one-core calculation took the same time there as in that group (0.39 s; 1.6 to 4 s in the group of background apps), the three groups of cores
+  reached their hardware maximum (2.0, 2.8 and 3.36 GHz), and the GPU is allowed up to its maximum (719 MHz). It was a light, short test: heat after a long heavy load was not measured.
+- XFCE does not ask what to do with a new display: Termux:X11 puts it at the right of the main one ([02b](02b-termux-x11-no-pinch.md#second-monitor)). A choice made in *Settings → Display → Advanced* is kept.
 - Desktop output goes to `~/.desktop.log` **without** the harmless `glXGetMscRateOML` and `XFree86-VidModeExtension` warnings
   (Chrome/Electron dumped them endlessly into the Termux terminal).
 
@@ -68,6 +74,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `claude` | Claude Desktop for Linux (beta) | official apt repository ([07](07-chrome-and-claude.md)) |
 | `xclip` | copies what a command prints to the clipboard | `xclip` |
 | `zapfast` | [ZapFast](https://zapfast.rocks), an unofficial native WhatsApp client | its signed apt repository ([07](07-chrome-and-claude.md#zapfast-whatsapp)) |
+| `audacious` | Audacious, a music player, with a [play/pause button in the tray](#audacious-in-the-tray) | `audacious` |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
@@ -76,11 +83,35 @@ them if you do not want that look. The shortcut is applied **once** by an autost
 Some keyboard-shortcut details of xfce4-settings (whether a custom entry is honoured without the `override` flag) were not
 verified on the device. `glmark2` quick test: `glmark2-es2 --off-screen` or just `glmark2` inside the desktop.
 
+## Audacious in the tray
+
+With the plugin *Status Icon* on (*Services → Plugins → General*), Audacious has an icon in the tray. Here it has the same size as the ones of other programs, and beside it there is a
+button that plays or pauses with one click and shows which of the two it does. Audacious already had this in its icon: the middle button of the mouse pauses, the wheel changes the volume, and the
+right button opens a menu.
+
+When the installation adds Audacious, it brings [the author's settings](../config/audacious/README.md): this icon on, and the window closes to the tray while the music goes on. If you already have
+settings of your own, they are not touched.
+
+A song opened from the file manager plays with the window hidden, only the icon and the button in the tray; one click on the icon shows it. Audacious opened from the menu shows its window. To have the
+window with every song, turn off *Close to the system tray* in the settings of *Status Icon*. If the panel has no tray, the window appears by itself after a few seconds.
+
+It is a small library that is loaded only into Audacious ([`scripts/chroot/audacious-tray/`](../scripts/chroot/audacious-tray/audacious-tray.c), with its source), through
+`/usr/local/bin/audacious`. It is for the GTK interface, the one that Ubuntu's package opens.
+
+## Files that Windows creates, hidden in Thunar
+
+Windows leaves pictures and system files in the folders, marked as hidden: `AlbumArt_{...}_Large.jpg`, `AlbumArtSmall.jpg`, `Folder.jpg`, `Thumbs.db`, `desktop.ini`. That mark does not reach Linux,
+so OneDrive and memory cards show them all. Thunar treats them as hidden files here, in every folder: **`Ctrl+H` shows them**, together with the files that begin with a dot. Nothing is
+renamed, deleted or uploaded, and the windows with which other programs open files still show them.
+
+It is a small library that is loaded only into Thunar ([`scripts/chroot/thunar-hidden/`](../scripts/chroot/thunar-hidden/thunar-hidden.c), with its source), through `/usr/local/bin/thunar`; the
+`integration` step installs it. To change the names, copy `/usr/local/share/tab-chroot/thunar-hidden.list` to `~/.config/tab-chroot/`, edit the copy and run `thunar -q`.
+
 ## The author's XFCE layout: `ubuntu-chroot.sh xfce-config`
 
 Applied by default by the [quick start](../README.md#quick-start) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
 Docklike, system tray and a `dd/mm/yyyy` clock; **150% scaling = Xft DPI 144**; dark theme with Papirus icons; windows centered;
-compositor off; Thunar compact view with hidden files; Ubuntu 26.04's *Resolute Raccoon* wallpaper, from the package `ubuntu-wallpapers-resolute`).
+compositor off; Thunar in compact view; Ubuntu 26.04's *Resolute Raccoon* wallpaper, from the package `ubuntu-wallpapers-resolute`).
 It also installs what the look needs: Docklike, Papirus, `gnome-themes-extra` and the wallpapers. Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE
 rewrites its settings on exit. Backups are kept as `*.bak-<date>`. DPI is selectable: `XFCE_DPI=96|120|144|168|192`
 (100–200%). The XML files are the author's originals ([`config/xfce`](../config/xfce/README.md)).

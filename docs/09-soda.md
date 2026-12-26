@@ -46,12 +46,51 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `d2d1` | no antialiasing for shapes and large text; strokes did not follow cubic curves; arcs were straight lines | jagged shapes, lines and slide titles; curves drawn as straight lines |
 | `d2d1` | pictures drawn much smaller skipped pixels | rough photos and icons |
 | `win32u` | menus drawn with old ClearType (new option `SmoothText`) | color fringes in the letters of menus and boxes |
+| `win32u` | "are windows animated?" (`SPI_GETANIMATION`) was always answered with no; in Windows the default is yes | no animations in Excel ([below](#animations-in-excel-since-soda-office365-r5)) |
+| `dwrite` | the colors of a glyph were not found in fonts that list them out of order, like the icon fonts of Office | half of the icons without color, border icons without their dotted lines ([below](#icons-with-all-their-colors-since-soda-office365-r6)) |
+| `uiautomationcore` | an accessibility event could be added twice to its list, and raising it never came to an end | PowerPoint froze for good when the list *Monitor* of the slide show was opened |
+| `winex11` | a new full-screen window with the *maximized* style did not tell its position | the presenter view jumped from its monitor to the one with the pointer |
+| `win32u`, `winex11` | two monitors were reported as "only the internal screen", and programs were not told when one was plugged in or out | PowerPoint did not see the external display as such ([below](#powerpoint-on-two-monitors-since-soda-office365-r7)) |
 
 ### Smooth letters and shapes
 
 Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
 old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
 them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+### PowerPoint on two monitors, since `soda-office365-r7`
+
+With the [second monitor of Termux:X11](02b-termux-x11-no-pinch.md#second-monitor), the slides fill the external display and the presenter view stays on the tablet
+([how to use it](10-install-office.md#present-on-an-external-display)). Three defects of Wine were in the way:
+
+- **The freeze.** Wine runs a small program (`tabtip.exe`) that listens to which control has the focus, to show an on-screen keyboard. Each window of PowerPoint is told about it. The
+  main one does not take part in such events and the list of monitors does; Wine then added the same event a second time to a linked list, the entry pointed to itself, and the next change
+  of focus went around in it forever.
+- **The jump.** Wine left the position out of the hints of maximized windows. Xfwm4 therefore placed the new window at the monitor with the pointer, made it full screen there, and Wine
+  moved PowerPoint's window along.
+- **The answers.** `QueryDisplayConfig` always said that only the internal screen was in use. With *Automatic*, PowerPoint then asks Windows to extend the desktop, which Wine does not do.
+  Also, a monitor plugged in while nothing was open, but the wineserver was still running, was not noticed.
+
+### Icons with all their colors, since `soda-office365-r6`
+
+About half of the colored icons of the ribbon and the menus came out in a single color (*Increase Indent*, *Delete* cells, the eraser…), and the border icons had a few loose
+dots where dotted lines should be. Office keeps these icons in fonts with colors (`OFFSYM*.TTF`), and Wine looked for the colors of a glyph as if the font listed them in
+order, as the format asks. These fonts do not: in the regular one, 2,745 of the 5,520 colored icons were not found, and Office then draws a simpler icon in the color of the
+text. Now, when the quick search finds nothing, `dwrite` looks at the whole list: all of them are found.
+
+### Animations in Excel, since `soda-office365-r5`
+
+In Word and PowerPoint the ribbon slides and fades when you change tab or open File. In Excel it changed at once, even with *Provide feedback with animation*
+ticked. The GPU and the speed had nothing to do with it: Excel asks Windows, when it starts, whether windows are animated (`SPI_GETANIMATION`), and turns all its
+own animations off if they are not. Word does not ask. Wine always answered no. Measured on the author's tablet on 25 December 2026:
+
+| frames drawn in Excel | answer "no" (before) | answer "yes" | Word, to compare |
+|---|---|---|---|
+| change of tab | 4 to 5 | 39 | 38 to 39 |
+| opening File | 9 | 54 | 77 |
+
+Soda now reads the answer from `MinAnimate` in `HKCU\Control Panel\Desktop\WindowMetrics`, which is on when it is missing, as in Windows. To have Excel without
+animations, untick its own option, or set that value (text) to `0`.
 
 ## Faster, since `soda-office365-r4`
 
@@ -78,18 +117,19 @@ Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the
 
 ### Going back
 
-An update keeps the Soda of before. With Office closed:
+An update keeps an older Soda to go back to: `soda-office365-r3`, the one from before the work on speed, or else the last one you had. With Office closed:
 
 ```sh
-office365 soda previous     # the one of before the update
+office365 soda previous     # the older one
 office365 soda newest       # the newest again (`office365 install` and `adjust` also return to it)
 ```
 
-`office365 clean` asks whether to delete the old one. It can always be downloaded again: [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3).
+After an update, and in `office365 clean`, you are asked about the Sodas that were replaced: Enter deletes the ones not needed any more and keeps the one above. It can always be downloaded again: [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3).
 
 ## Two copies of `windows.ui.dll`
 
-`windows.ui.dll` draws the layers of the Office window. The runner carries two versions:
+`windows.ui.dll` draws the window of newer versions of Office in layers. Office 2108 draws its own window with Direct3D instead (its log says `AirSpaceWinCompIsEnabled=false`), so
+this library matters little to it. The runner carries two versions:
 
 - its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for Office **2105**;
 - `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`, kept for reference.
@@ -120,6 +160,20 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 ```
 
 `office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
-file dialog in a local folder and in a simulated cloud folder, and the loading of the second `windows.ui`. The same checks fail on the
-earlier runner, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
+file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, a focus event
+in a program with two windows, and the loading of the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
 the release.
+
+## Other Windows programs: the `wine` command
+
+In the desktop's terminal, `wine program.exe` uses this same Soda, and so do `winecfg`, `wineboot` and `wineserver`. It is [`scripts/chroot/wine-soda`](../scripts/chroot/wine-soda), placed in
+`/usr/local/bin` by the `integration` step; it follows the updates of Soda by itself.
+
+- **Folder:** `~/.wine`, or the one in `WINEPREFIX`. The folder of Office (`~/.wine-office365`) is refused, so nothing done here can disturb Office.
+- **First time in each folder:** it gets the scale of the desktop (150% by default), dark colours, smooth letters in menus and links that open in Chrome. Documents of Linux are not associated with
+  Windows programs. After that the folder is yours: what you change in `winecfg` stays.
+- **Look again:** `WINE_LOOK=dark wine` or `WINE_LOOK=light wine` (with `WINEPREFIX=...` before it for another folder). A program that mixes its own colours with the ones of Windows can come out
+  hard to read in the dark look; the light one solves it.
+- Wine's messages are off. To see them: `WINEDEBUG=fixme-all wine program.exe`. Another runner: `WINE_RUNNER=/folder`.
+
+Tested with Soda r7 on a clean Ubuntu 26.04 ARM64: new and existing folders, winecfg, Notepad, WordPad, Registry Editor and Task Manager. Each program of yours is a test of its own.

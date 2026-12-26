@@ -1,0 +1,56 @@
+# Installs Office from scratch on a clean Ubuntu 26.04 arm64 container, exactly with the scripts of this repository,
+# and opens Word, Excel and PowerPoint. There is no Microsoft account here, so sign-in is not tested, and it stops at
+# Office's own privacy question: that choice belongs to a person.
+name: office-rehearsal
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: 'Office language'
+        default: 'pt-BR'
+        type: string
+      accept_terms:
+        description: "I have read and accept Microsoft's licence terms for Office (microsoft.com/useterms)"
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: inputs.accept_terms
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    container:
+      image: ubuntu:26.04
+      options: --shm-size=2g --security-opt seccomp=unconfined
+    env:
+      LANGUAGE_CODE: ${{ inputs.language }}
+    steps:
+      - name: prepare the container
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates sudo xvfb xauth openbox xdotool imagemagick libgl1-mesa-dri mesa-vulkan-drivers
+          useradd -m -s /bin/bash tab
+          df -h /
+      - uses: actions/checkout@v7
+      - name: dependencies (as root)
+        run: bash office/dependencies.sh "$LANGUAGE_CODE"
+      - name: install Office from scratch (as the desktop user)
+        run: |
+          cp -r office /usr/local/share/tab-office && cp scripts/chroot/chrome-launch /usr/local/share/chrome-launch && chmod -R a+rX /usr/local/share
+          cp .github/rehearsal.sh /usr/local/share/rehearsal.sh
+          sudo -u tab -H bash /usr/local/share/rehearsal.sh "$LANGUAGE_CODE"
+      - name: show the screenshots in the log
+        if: always()
+        run: |
+          for f in /home/tab/shots/*.jpg; do [ -f "$f" ] || continue; echo "SHOT-BEGIN $(basename "$f")"; base64 -w 200 "$f"; echo "SHOT-END"; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: office-rehearsal
+          path: |
+            /home/tab/shots
+            /home/tab/.cache/office365/install.log
+          if-no-files-found: ignore
+          retention-days: 30

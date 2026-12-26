@@ -1,0 +1,1768 @@
+From a35c9edca059266f06110643ed13442384d4624d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 08:17:13 -0300
+Subject: [PATCH] Second monitor of the X screen at the external display
+
+The X server gets a second RandR output, "external", at the right of the main one
+("builtin"). When Android has an external display, the X screen grows and the app
+draws that part of it in another window there (an activity or, if the system does
+not allow it, a presentation). Mouse, touch and keyboard work at both.
+
+If the display does not take the window yet, it is tried again for one minute and
+when the main window gets focus. If the desktop of the display starts later and
+covers or closes the window before it was used (Samsung DeX seems to do it), the
+window is opened again. In Samsung DeX it asks for the full screen. Displays above
+3440x1600 get half of the resolution.
+
+New preference in Output: "Use external display as a second monitor", on by default.
+---
+ lorie/src/main/AndroidManifest.xml            |  15 +
+ lorie/src/main/cpp/lorie/InitOutput.c         | 206 +++++-
+ lorie/src/main/cpp/lorie/activity.cpp         |  20 +
+ lorie/src/main/cpp/lorie/cmdentrypoint.cpp    |  11 +-
+ lorie/src/main/cpp/lorie/lorie.h              |  29 +
+ lorie/src/main/cpp/lorie/renderer.cpp         | 246 ++++++-
+ .../main/java/com/termux/x11/LorieView.java   |  13 +
+ .../java/com/termux/x11/MainActivity.java     |  22 +
+ .../java/com/termux/x11/SecondMonitor.java    | 664 ++++++++++++++++++
+ .../termux/x11/input/TouchInputHandler.java   |  21 +-
+ lorie/src/main/res/values/strings.xml         |   3 +
+ lorie/src/main/res/xml/preferences.xml        |   1 +
+ 12 files changed, 1186 insertions(+), 65 deletions(-)
+ create mode 100644 lorie/src/main/java/com/termux/x11/SecondMonitor.java
+
+diff --git a/lorie/src/main/AndroidManifest.xml b/lorie/src/main/AndroidManifest.xml
+index 0ad222a..7a02dff 100644
+--- a/lorie/src/main/AndroidManifest.xml
++++ b/lorie/src/main/AndroidManifest.xml
+@@ -45,6 +45,21 @@
+             android:resizeableActivity="true"
+             android:windowSoftInputMode="stateHidden|adjustNothing"
+             android:exported="false" />
++        <activity
++            android:name=".SecondMonitor$MonitorActivity"
++            android:taskAffinity=".SecondMonitor"
++            android:label="@string/lorie_second_monitor"
++            android:icon="@mipmap/lorie_ic_launcher"
++            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
++            android:launchMode="singleTask"
++            android:excludeFromRecents="true"
++            android:configChanges="fontScale|orientation|screenSize|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|screenLayout|touchscreen|uiMode|smallestScreenSize|density|colorMode"
++            android:resizeableActivity="true"
++            android:exported="false">
++            <!-- Samsung DeX opens it in full screen -->
++            <meta-data android:name="com.samsung.android.dex.launchwidth" android:value="0" />
++            <meta-data android:name="com.samsung.android.dex.launchheight" android:value="0" />
++        </activity>
+         <activity
+             android:theme="@style/Theme.AppCompat.DayNight"
+             android:excludeFromRecents="true"
+diff --git a/lorie/src/main/cpp/lorie/InitOutput.c b/lorie/src/main/cpp/lorie/InitOutput.c
+index 2b0edd0..78f5553 100644
+--- a/lorie/src/main/cpp/lorie/InitOutput.c
++++ b/lorie/src/main/cpp/lorie/InitOutput.c
+@@ -78,7 +78,18 @@ typedef struct {
+         uint32_t width, height;
+         char name[1024];
+         uint32_t framerate;
+-    } root;
++    } root; // the whole root window, `width` and `height` include the second monitor
++
++    struct {
++        uint32_t width, height;
++    } main;
++
++    struct {
++        uint32_t width, height; // zero if it is not plugged
++        char name[1024];
++        uint32_t framerate;
++    } second;
++    Bool applyingLayout;
+ 
+     Bool dri3;
+     int rendererRelock;
+@@ -97,6 +108,8 @@ static lorieScreenInfo lorieScreen = {
+         .root.height = 1024,
+         .root.framerate = 30,
+         .root.name = "screen",
++        .second.name = "external",
++        .second.framerate = 60,
+         .dri3 = TRUE,
+         .vblank_queue = { &lorieScreen.vblank_queue, &lorieScreen.vblank_queue },
+ }, *pvfb = &lorieScreen;
+@@ -196,7 +209,7 @@ void lorieSetRendererWakeupCond(int fd) {
+ }
+ 
+ void lorieActivityConnected(void) {
+-    pvfb->state->drawRequested = pvfb->state->cursor.updated = true;
++    pvfb->state->drawRequested = pvfb->state->secondDrawRequested = pvfb->state->cursor.updated = true;
+     pvfb->state->rendererRelock = pvfb->rendererRelock;
+     lorieSendSharedServerState(pvfb->stateFd);
+     lorieRegisterBuffer(LORIE_BUFFER_FROM_PIXMAP(pScreenPtr->devPrivate));
+@@ -550,6 +563,13 @@ static void lorieBlockHandler(__unused void *data, __unused void *timeout) {
+     ddxRequestDone();
+ }
+ 
++static void lorieAreaToBox(const struct lorie_monitor_area *area, BoxPtr box) {
++    box->x1 = (short) area->x;
++    box->y1 = (short) area->y;
++    box->x2 = (short) (area->x + area->width);
++    box->y2 = (short) (area->y + area->height);
++}
++
+ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+     int status, nonEmpty;
+     LoriePixmapPriv* priv;
+@@ -584,11 +604,22 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+                 FatalError("Failed to lock the surface: %d\n", status);
+         }
+ 
++        if (!pvfb->second.width)
++            pvfb->state->drawRequested = TRUE;
++        else {
++            // Do not redraw the monitor nothing was changed at.
++            BoxRec mainBox, secondBox;
++            lorieAreaToBox(&pvfb->state->layout.main, &mainBox);
++            lorieAreaToBox(&pvfb->state->layout.second, &secondBox);
++            if (RegionContainsRect(DamageRegion(pvfb->damage), &mainBox) != rgnOUT)
++                pvfb->state->drawRequested = TRUE;
++            if (RegionContainsRect(DamageRegion(pvfb->damage), &secondBox) != rgnOUT)
++                pvfb->state->secondDrawRequested = TRUE;
++        }
+         DamageEmpty(pvfb->damage);
+-        pvfb->state->drawRequested = TRUE;
+     }
+ 
+-    if (pvfb->state->drawRequested || pvfb->state->cursor.moved || pvfb->state->cursor.updated) {
++    if (pvfb->state->drawRequested || pvfb->state->secondDrawRequested || pvfb->state->cursor.moved || pvfb->state->cursor.updated) {
+         pvfb->state->rootWindowTextureID = LorieBuffer_description(priv->buffer)->id;
+ 
+         // Sending signal about pending root window changes to renderer thread.
+@@ -678,10 +709,28 @@ static int lorieSetPixmapVisitWindow(WindowPtr window, void *data) {
+     return WT_DONTWALKCHILDREN;
+ }
+ 
++static void lorieSetSharedLayout(uint32_t width, uint32_t height, const struct lorie_monitor_area *main, const struct lorie_monitor_area *second) {
++    pvfb->state->layout.rootWidth = width;
++    pvfb->state->layout.rootHeight = height;
++    pvfb->state->layout.main = *main;
++    pvfb->state->layout.second = second ? *second : (struct lorie_monitor_area) {0};
++}
++
+ static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height, unused CARD32 mmWidth, unused CARD32 mmHeight) {
+     PixmapPtr oldPixmap, newPixmap;
+     BoxRec box = { 0, 0, width, height };
+ 
++    // Parts shown at each display are fixed while there are two of them, so clients can not resize the root window.
++    if (pvfb->second.width && !pvfb->applyingLayout)
++        return pScreen->width == width && pScreen->height == height;
++
++    if (!pvfb->applyingLayout) {
++        // Resized by some client
++        pvfb->main.width = width;
++        pvfb->main.height = height;
++        lorieSetSharedLayout(width, height, &(struct lorie_monitor_area) { 0, 0, width, height }, NULL);
++    }
++
+     // Drain all pending vblanks.
+     loriePerformVblanks();
+ 
+@@ -734,8 +783,15 @@ static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height,
+     return TRUE;
+ }
+ 
+-static Bool lorieRRCrtcSet(unused ScreenPtr pScreen, RRCrtcPtr crtc, RRModePtr mode, int x, int y,
++static Bool lorieRRCrtcSet(ScreenPtr pScreen, RRCrtcPtr crtc, RRModePtr mode, int x, int y,
+                Rotation rotation, int numOutput, RROutputPtr *outputs) {
++    if (pvfb->second.width)
++        // The layout is defined by the displays, see lorieApplyLayout()
++        return crtc && crtc->mode == mode && crtc->x == x && crtc->y == y && crtc->rotation == rotation;
++
++    if (crtc && crtc != rrGetScrPriv(pScreen)->crtcs[0])
++        return FALSE; // There is no display for it
++
+     return (crtc && mode) ? RRCrtcNotify(crtc, mode, x, y, rotation, NULL, numOutput, outputs) : FALSE;
+ }
+ 
+@@ -744,11 +800,90 @@ static Bool lorieRRGetInfo(unused ScreenPtr pScreen, Rotation *rotations) {
+     return TRUE;
+ }
+ 
++static RROutputPtr lorieCreateOutput(ScreenPtr pScreen, char *name, RRCrtcPtr *crtc) {
++    RROutputPtr output;
++    if (!(*crtc = RRCrtcCreate(pScreen, NULL))
++        || !RRCrtcGammaSetSize(*crtc, 256)
++        || !(output = RROutputCreate(pScreen, name, 1024, NULL)))
++        return NULL;
++
++    output->nameLength = (int) strlen(output->name);
++    if (!RROutputSetClones(output, NULL, 0) || !RROutputSetCrtcs(output, crtc, 1))
++        return NULL;
++    return output;
++}
++
++/*
++ * Main monitor is always at 0,0 and the second one is at the right of it.
++ * The root window contains both of them and the renderer shows the needed part of it at each display.
++ */
++static Bool lorieApplyLayout(ScreenPtr pScreen) {
++    rrScrPrivPtr pScrPriv = rrGetScrPriv(pScreen);
++    RROutputPtr mainOutput = pScrPriv->outputs[0], secondOutput = pScrPriv->outputs[1];
++    RRCrtcPtr mainCrtc = pScrPriv->crtcs[0], secondCrtc = pScrPriv->crtcs[1];
++    struct lorie_monitor_area main = {0}, second = {0};
++    RRModePtr mode;
++    uint32_t width, height;
++    Bool ret = TRUE;
++
++    pvfb->applyingLayout = TRUE;
++
++    if (!(mode = lorieCvt((int) pvfb->main.width, (int) pvfb->main.height, (int) pvfb->root.framerate))) {
++        pvfb->applyingLayout = FALSE;
++        return FALSE;
++    }
++    // The mode can be a bit narrower than requested
++    main.width = mode->mode.width;
++    main.height = mode->mode.height;
++    RROutputSetModes(mainOutput, &mode, 1, 0);
++    RROutputSetConnection(mainOutput, RR_Connected);
++    RRCrtcNotify(mainCrtc, mode, 0, 0, RR_Rotate_0, NULL, 1, &mainOutput);
++
++    if (pvfb->second.width && (mode = lorieCvt((int) pvfb->second.width, (int) pvfb->second.height, (int) pvfb->second.framerate))) {
++        second.x = main.width;
++        second.width = mode->mode.width;
++        second.height = mode->mode.height;
++        memcpy(secondOutput->name, pvfb->second.name, sizeof(pvfb->second.name));
++        secondOutput->nameLength = (int) strlen(secondOutput->name);
++        RROutputSetModes(secondOutput, &mode, 1, 1);
++        RROutputSetConnection(secondOutput, RR_Connected);
++        RRCrtcNotify(secondCrtc, mode, (int) second.x, 0, RR_Rotate_0, NULL, 1, &secondOutput);
++        if (!pScrPriv->primaryOutput) {
++            // Panels and dialogs must stay at the main one
++            pScrPriv->primaryOutput = mainOutput;
++            RROutputChanged(mainOutput, FALSE);
++            pScrPriv->layoutChanged = TRUE;
++        }
++    } else {
++        pvfb->second.width = pvfb->second.height = 0;
++        if (secondCrtc->mode)
++            RRCrtcNotify(secondCrtc, NULL, 0, 0, RR_Rotate_0, NULL, 0, NULL);
++        if (secondOutput->numModes)
++            RROutputSetModes(secondOutput, NULL, 0, 0);
++        RROutputSetConnection(secondOutput, RR_Disconnected);
++    }
++
++    width = main.width + second.width;
++    height = max(main.height, second.height);
++    lorieSetSharedLayout(width, height, &main, &second);
++
++    // There is nothing to resize while screen is being initialized
++    if (pScreen->root) {
++        if (pScreen->width != width || pScreen->height != height)
++            ret = RRScreenSizeSet(pScreen, width, height, width * 254 / 10 / monitorResolution, height * 254 / 10 / monitorResolution);
++        else
++            RRTellChanged(pScreen);
++    }
++
++    pvfb->applyingLayout = FALSE;
++    pvfb->state->drawRequested = pvfb->state->secondDrawRequested = pvfb->state->cursor.moved = TRUE;
++    pthread_cond_signal(rendererCond);
++    return ret;
++}
++
+ static Bool lorieRandRInit(ScreenPtr pScreen) {
+     rrScrPrivPtr pScrPriv;
+-    RROutputPtr output;
+     RRCrtcPtr crtc;
+-    RRModePtr mode;
+ 
+     if (!RRScreenInit(pScreen))
+        return FALSE;
+@@ -760,19 +895,14 @@ static Bool lorieRandRInit(ScreenPtr pScreen) {
+ 
+     RRScreenSetSizeRange(pScreen, 1, 1, 32767, 32767);
+ 
+-    if (FALSE
+-        || !(mode = lorieCvt(pScreen->width, pScreen->height, pvfb->root.framerate))
+-        || !(crtc = RRCrtcCreate(pScreen, NULL))
+-        || !RRCrtcGammaSetSize(crtc, 256)
+-        || !(output = RROutputCreate(pScreen, pvfb->root.name, sizeof(pvfb->root.name), NULL))
+-        || (output->nameLength = strlen(output->name), FalseNoop())
+-        || !RROutputSetClones(output, NULL, 0)
+-        || !RROutputSetModes(output, &mode, 1, 0)
+-        || !RROutputSetCrtcs(output, &crtc, 1)
+-        || !RROutputSetConnection(output, RR_Connected)
+-        || !RRCrtcNotify(crtc, mode, 0, 0, RR_Rotate_0, NULL, 1, &output))
+-        return FALSE;
+-    return TRUE;
++    if (!pvfb->main.width) {
++        pvfb->main.width = pScreen->width;
++        pvfb->main.height = pScreen->height;
++    }
++
++    return lorieCreateOutput(pScreen, pvfb->root.name, &crtc)
++        && lorieCreateOutput(pScreen, pvfb->second.name, &crtc)
++        && lorieApplyLayout(pScreen);
+ }
+ 
+ void lorieWakeServer(void) {
+@@ -837,7 +967,7 @@ static Bool lorieScreenInit(ScreenPtr pScreen, unused int argc, unused char **ar
+ 
+ void lorieConfigureNotify(int width, int height, int framerate, size_t name_size, char* name) {
+     ScreenPtr pScreen = pScreenPtr;
+-    RROutputPtr output = RRFirstOutput(pScreen);
++    RROutputPtr output = rrGetScrPriv(pScreen)->outputs[0];
+     framerate = framerate ? framerate : 30;
+ 
+     if (output && name) {
+@@ -850,21 +980,34 @@ void lorieConfigureNotify(int width, int height, int framerate, size_t name_size
+         output->nameLength = strlen(output->name);
+     }
+ 
+-    if (output && width && height && (pScreen->width != width || pScreen->height != height || pvfb->root.framerate != framerate)) {
+-        CARD32 mmWidth, mmHeight;
+-        RRModePtr mode = lorieCvt(width, height, framerate);
+-        mmWidth = ((double) (mode->mode.width)) * 25.4 / monitorResolution;
+-        mmHeight = ((double) (mode->mode.width)) * 25.4 / monitorResolution;
+-        RROutputSetModes(output, &mode, 1, 0);
+-        RRCrtcNotify(RRFirstEnabledCrtc(pScreen), mode, 0, 0, RR_Rotate_0, NULL, 1, &output);
+-        RRScreenSizeSet(pScreen, mode->mode.width, mode->mode.height, mmWidth, mmHeight);
+-
++    if (width && height && (pvfb->state->layout.main.width != width || pvfb->state->layout.main.height != height || pvfb->root.framerate != framerate)) {
+         log(VERBOSE, "New reported framerate is %d", framerate);
++        pvfb->main.width = width;
++        pvfb->main.height = height;
+         pvfb->root.framerate = framerate;
+         pvfb->vblank_interval = 1000000 / pvfb->root.framerate;
++        lorieApplyLayout(pScreen);
+     }
+ }
+ 
++void lorieConfigureSecondMonitor(int width, int height, int framerate, size_t name_size, char* name) {
++    framerate = framerate ? framerate : 60;
++
++    if (width <= 0 || height <= 0)
++        width = height = 0;
++
++    if (pvfb->second.width == width && pvfb->second.height == height && (!width || pvfb->second.framerate == framerate))
++        return;
++
++    log(INFO, "Second monitor: %dx%d@%d", width, height, framerate);
++    memset(pvfb->second.name, 0, sizeof(pvfb->second.name));
++    strncpy(pvfb->second.name, name && name_size ? name : "external", sizeof(pvfb->second.name) - 1);
++    pvfb->second.width = width;
++    pvfb->second.height = height;
++    pvfb->second.framerate = framerate;
++    lorieApplyLayout(pScreenPtr);
++}
++
+ void InitOutput(ScreenInfo * screen_info, int argc, char **argv) {
+     int depths[] = { 1, 4, 8, 15, 16, 24, 32 };
+     int bpp[] =    { 1, 8, 8, 16, 16, 32, 32 };
+@@ -968,7 +1111,8 @@ void loriePresentAfterFlip(__unused RRCrtcPtr crtc, uint64_t event_id, uint64_t
+     // Since we do not invoke DRM API or anything similar we do not need to implement this as callback
+     // For some reason calling present_event_notify in BlockHandler or as QueueWorkProc/eventfd callback
+     // adds some delay which may be easily avoided this way.
+-    static BoxRec box = { 0, 0, 1, 1 }; // lorieRedraw only checks if it is empty or not.
++    // Flipped pixmap always covers the whole root window, so both monitors must be redrawn.
++    BoxRec box = { 0, 0, (short) pvfb->root.width, (short) pvfb->root.height };
+     RegionReset(DamageRegion(pvfb->damage), &box);
+     pvfb->current_msc = min(pvfb->current_msc + 1, target_msc);
+     present_event_notify(event_id, ust, pvfb->current_msc);
+diff --git a/lorie/src/main/cpp/lorie/activity.cpp b/lorie/src/main/cpp/lorie/activity.cpp
+index 5d6fecc..f6578e3 100644
+--- a/lorie/src/main/cpp/lorie/activity.cpp
++++ b/lorie/src/main/cpp/lorie/activity.cpp
+@@ -547,6 +547,22 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
+             {"markUserActivity", "()V", (void *) +[](__unused JNIEnv* env, __unused jclass clazz) {
+                 lastInputTimestampMs = nowMs();
+             }},
++            {"secondSurfaceChanged", "(JLandroid/view/Surface;)V", (void *) +[](JNIEnv *env, __unused jobject thiz, jlong ptr, jobject sfc) {
++                auto* r = (LorieViewResources*) ptr;
++                if (!r || r->destroyed) return;
++                r->renderer.setSecondWindow(env, sfc);
++            }},
++            {"sendSecondMonitorChange", "(JIIILjava/lang/String;)V", (void *) +[](JNIEnv* env, __unused jobject cls, jlong ptr, jint width, jint height, jint framerate, jstring jname) {
++                auto* r = (LorieViewResources*) ptr;
++                if (r && r->connFd != -1) {
++                    const char *name = jname ? env->GetStringUTFChars(jname, nullptr) : nullptr;
++                    sendEvent(r, .screenSize = { .t = EVENT_SECOND_SCREEN_SIZE, .width = (uint16_t) width, .height = (uint16_t) height, .framerate = (uint16_t) framerate, .name_size = (name ? strlen(name) : 0) });
++                    if (name) {
++                        write(r->connFd, name, strlen(name));
++                        env->ReleaseStringUTFChars(jname, name);
++                    }
++                }
++            }},
+     };
+     vm->AttachCurrentThread(&env, nullptr);
+     jclass cls = env->FindClass("com/termux/x11/LorieView");
+@@ -599,6 +615,10 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
+                 if (ActivityOptions.setLaunchWindowingMode)
+                     env->CallVoidMethod(options, ActivityOptions.setLaunchWindowingMode, 5); // WINDOWING_MODE_FREEFORM
+             }},
++            {"nativeSetLaunchWindowingModeFullscreen", "(Ljava/lang/Object;)V", (void *) +[](JNIEnv *env, __unused jclass clazz, jobject options) {
++                if (ActivityOptions.setLaunchWindowingMode)
++                    env->CallVoidMethod(options, ActivityOptions.setLaunchWindowingMode, 1); // WINDOWING_MODE_FULLSCREEN
++            }},
+     };
+     env->RegisterNatives(env->FindClass("com/termux/x11/MainActivity"), mainActivityMethods, sizeof(mainActivityMethods)/sizeof(mainActivityMethods[0]));
+ 
+diff --git a/lorie/src/main/cpp/lorie/cmdentrypoint.cpp b/lorie/src/main/cpp/lorie/cmdentrypoint.cpp
+index c32897f..645d1fd 100644
+--- a/lorie/src/main/cpp/lorie/cmdentrypoint.cpp
++++ b/lorie/src/main/cpp/lorie/cmdentrypoint.cpp
+@@ -271,6 +271,13 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
+         close(fd);
+         conn_fd = -1;
+         lorieEnableClipboardSync(FALSE);
++        QueueWorkProc(+[](__unused ClientPtr pClient, __unused void *closure) -> Bool {
++            // Nobody shows the second monitor anymore. It is reported again once the activity reconnects.
++            if (conn_fd == -1)
++                lorieConfigureSecondMonitor(0, 0, 0, 0, nullptr);
++            return TRUE;
++        }, nullptr, nullptr);
++        lorieWakeServer();
+         while ((buf = LorieBufferList_first(&registeredBuffers)))
+             LorieBuffer_removeFromList(buf);
+         return;
+@@ -279,6 +286,7 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
+     again:
+     if (read(fd, &e, sizeof(e)) == sizeof(e)) {
+         switch(e.type) {
++            case EVENT_SECOND_SCREEN_SIZE:
+             case EVENT_SCREEN_SIZE: {
+                 auto *copy = (lorieEvent*) calloc(1, sizeof(lorieEvent) + e.screenSize.name_size + 1);
+                 memcpy(copy, &e, sizeof(e));
+@@ -289,7 +297,8 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
+                     // This must be done only on X server thread.
+                     auto* e = (lorieEvent*) closure;
+                     __android_log_print(ANDROID_LOG_ERROR, "tx11-request", "window changed: %d %d %s", e->screenSize.width, e->screenSize.height, e->screenSize.name);
+-                    lorieConfigureNotify(e->screenSize.width, e->screenSize.height, e->screenSize.framerate, e->screenSize.name_size, e->screenSize.name);
++                    auto configure = e->type == EVENT_SCREEN_SIZE ? lorieConfigureNotify : lorieConfigureSecondMonitor;
++                    configure(e->screenSize.width, e->screenSize.height, e->screenSize.framerate, e->screenSize.name_size, e->screenSize.name);
+                     free(e);
+                     return TRUE;
+                 }, nullptr, copy);
+diff --git a/lorie/src/main/cpp/lorie/lorie.h b/lorie/src/main/cpp/lorie/lorie.h
+index 7cda375..786c78f 100644
+--- a/lorie/src/main/cpp/lorie/lorie.h
++++ b/lorie/src/main/cpp/lorie/lorie.h
+@@ -26,6 +26,7 @@ extern "C" {
+ struct lorie_shared_server_state;
+ 
+ void lorieConfigureNotify(int width, int height, int framerate, size_t name_size, char* name);
++void lorieConfigureSecondMonitor(int width, int height, int framerate, size_t name_size, char* name);
+ void lorieEnableClipboardSync(Bool enable);
+ void lorieSendClipboardData(const char* data);
+ void lorieInitClipboard(void);
+@@ -122,6 +123,7 @@ typedef enum {
+     EVENT_SYNC,
+     EVENT_SYNC_REPLY,
+     EVENT_HEARTBEAT,
++    EVENT_SECOND_SCREEN_SIZE, // same payload as EVENT_SCREEN_SIZE, zero size unplugs the second monitor
+ } eventType;
+ 
+ typedef union {
+@@ -183,6 +185,10 @@ typedef union {
+     } sync;
+ } lorieEvent;
+ 
++struct lorie_monitor_area {
++    uint32_t x, y, width, height;
++};
++
+ struct lorie_shared_server_state {
+     /*
+      * Renderer and X server are separated into 2 different processes.
+@@ -199,6 +205,18 @@ struct lorie_shared_server_state {
+     /* A signal to renderer to update root window texture content from shared fragment if needed */
+     volatile uint8_t drawRequested;
+ 
++    /* Same thing for the second monitor, set only when something changed in its part of the root window */
++    volatile uint8_t secondDrawRequested;
++
++    /*
++     * Parts of the root window the monitors show. The second one has zero size while it is not plugged.
++     * rootWidth and rootHeight are the root window size this layout was made for.
++     */
++    struct {
++        uint32_t rootWidth, rootHeight;
++        struct lorie_monitor_area main, second;
++    } layout;
++
+     /* Renderer is waiting for `lock`, the X server hands it over when the current request is done */
+     volatile uint32_t rendererWaiting;
+ 
+@@ -262,6 +280,12 @@ struct Renderer {
+     volatile bool stateChanged = false, windowChanged = false, viewportChanged = false;
+     struct lorie_shared_server_state* pendingState = nullptr;
+     ANativeWindow* pendingWin = nullptr;
++
++    // Window on the external display, shows the second monitor. Lives in the same context and thread.
++    ANativeWindow *secondWin = nullptr, *pendingSecondWin = nullptr;
++    EGLSurface secondSfc = EGL_NO_SURFACE;
++    volatile bool secondWindowChanged = false;
++    bool cursorWasOnMain = true, cursorWasOnSecond = true;
+     volatile int viewportX = 0, viewportY = 0, viewportW = 0, viewportH = 0, expectedW = 0, expectedH = 0;
+     volatile int hiddenBottom = 0;
+     volatile int zoomPercent = 100;
+@@ -324,6 +348,7 @@ struct Renderer {
+     void removeBuffer(uint64_t id);
+     void removeAllBuffers();
+     void setWindow(JNIEnv* env, jobject jsfc);
++    void setSecondWindow(JNIEnv* env, jobject jsfc);
+     void setViewport(int x, int y, int w, int h, int ew, int eh, int hidden);
+     void setZoom(int percent);
+     void setZoomAnchor(float sourceX, float sourceY, float fracX, float fracY);
+@@ -331,7 +356,11 @@ struct Renderer {
+     void setFollowCursorPan(bool enabled);
+     void releaseWinAndSurface(ANativeWindow** anw, EGLSurface* esfc);
+     void refreshContext();
++    void refreshSecondWindow();
++    void updateSurfaceAvailable();
+     void redrawLocked(bool* waitingForBuffers);
++    void redrawSecondLocked(LorieBuffer* buffer, const struct lorie_monitor_area* area, float cursorX, float cursorY);
++    void uploadCursor();
+     bool shouldWait(bool* waitingForBuffers);
+     void threadLoop();
+     void bindTexture(GLuint id) const;
+diff --git a/lorie/src/main/cpp/lorie/renderer.cpp b/lorie/src/main/cpp/lorie/renderer.cpp
+index 333ad48..0017d69 100644
+--- a/lorie/src/main/cpp/lorie/renderer.cpp
++++ b/lorie/src/main/cpp/lorie/renderer.cpp
+@@ -666,6 +666,77 @@ void Renderer::setWindow(JNIEnv *env, jobject jsfc) {
+     pthread_mutex_unlock(&stateLock);
+ }
+ 
++void Renderer::setSecondWindow(JNIEnv *env, jobject jsfc) {
++    ANativeWindow* newWin = jsfc ? ANativeWindow_fromSurface(env, jsfc) : nullptr;
++
++    pthread_mutex_lock(&stateLock);
++    if (pendingSecondWin)
++        ANativeWindow_release(pendingSecondWin);
++
++    pendingSecondWin = newWin;
++    secondWindowChanged = true;
++    pthread_cond_signal(stateCond);
++
++    // Same as in setWindow(), the surface must not be used after SurfaceCallback::surfaceDestroyed
++    while(secondWindowChanged)
++        pthread_cond_wait(&stateChangeFinishCond, &stateLock);
++
++    pthread_mutex_unlock(&stateLock);
++}
++
++void Renderer::updateSurfaceAvailable() {
++    if (state)
++        state->surfaceAvailable = win != defaultWin || secondSfc != EGL_NO_SURFACE;
++}
++
++void Renderer::refreshSecondWindow() {
++    if (secondSfc != EGL_NO_SURFACE) {
++        eglMakeCurrent(egl_display, sfc, sfc, ctx);
++        if (eglDestroySurface(egl_display, secondSfc) != EGL_TRUE)
++            printEglError("eglDestroySurface failed (second monitor)", __LINE__);
++        secondSfc = EGL_NO_SURFACE;
++    }
++    if (secondWin)
++        ANativeWindow_release(secondWin);
++
++    secondWin = pendingSecondWin;
++    pendingSecondWin = nullptr;
++    secondWindowChanged = false;
++
++    if (secondWin && (ANativeWindow_getWidth(secondWin) <= 0 || ANativeWindow_getHeight(secondWin) <= 0)) {
++        ANativeWindow_release(secondWin);
++        secondWin = nullptr;
++    }
++
++    if (secondWin) {
++        secondSfc = eglCreateWindowSurface(egl_display, cfg, secondWin, nullptr);
++        if (secondSfc == EGL_NO_SURFACE)
++            printEglError("eglCreateWindowSurface failed (second monitor)", __LINE__);
++        else if (eglMakeCurrent(egl_display, secondSfc, secondSfc, ctx) != EGL_TRUE) {
++            printEglError("eglMakeCurrent failed (second monitor)", __LINE__);
++            eglDestroySurface(egl_display, secondSfc);
++            secondSfc = EGL_NO_SURFACE;
++        } else {
++            // Swap interval belongs to the surface
++            eglSwapInterval(egl_display, 0);
++            glDisable(GL_SCISSOR_TEST);
++            glClearColor(0.f, 0.f, 0.f, 1.f);
++            glClear(GL_COLOR_BUFFER_BIT);
++            eglSwapBuffers(egl_display, secondSfc);
++        }
++        eglMakeCurrent(egl_display, sfc, sfc, ctx);
++        if (secondSfc == EGL_NO_SURFACE) {
++            ANativeWindow_release(secondWin);
++            secondWin = nullptr;
++        }
++    }
++
++    updateSurfaceAvailable();
++    if (state)
++        state->secondDrawRequested = secondSfc != EGL_NO_SURFACE;
++    log("Xlorie: second monitor surface applied: %p\n", secondSfc);
++}
++
+ void Renderer::releaseWinAndSurface(ANativeWindow** anw, EGLSurface *esfc) {
+     if (esfc && *esfc && *esfc != defaultSfc) {
+         // Requeue the dequeued buffer, causes flickering during window reconfiguring
+@@ -742,8 +813,7 @@ void Renderer::refreshContext() {
+     if (!win) {
+         win = defaultWin;
+         eglMakeCurrent(egl_display, defaultSfc, defaultSfc, ctx);
+-        if (state)
+-            state->surfaceAvailable = false;
++        updateSurfaceAvailable();
+         return;
+     }
+ 
+@@ -752,8 +822,7 @@ void Renderer::refreshContext() {
+         return vprintEglError("eglCreateWindowSurface failed", __LINE__);
+ 
+     if (eglMakeCurrent(egl_display, sfc, sfc, ctx) != EGL_TRUE) {
+-        if (state)
+-            state->surfaceAvailable = false;
++        updateSurfaceAvailable();
+         return vprintEglError("eglMakeCurrent failed", __LINE__);
+     }
+ 
+@@ -794,6 +863,63 @@ static float panToCursor(float offset, float cursor, float shown, float total) {
+     return fmaxf(0.f, fminf(offset, total - shown));
+ }
+ 
++void Renderer::uploadCursor() {
++    log("Xlorie: updating cursor\n");
++    lorie_mutex_lock(&state->cursor.lock, &state->cursor.lockingPid, connFd());
++    state->cursor.updated = false;
++    bindTexture(cursor.id);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) state->cursor.width, (GLsizei) state->cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->cursor.bits);
++    lorie_mutex_unlock(&state->cursor.lock, &state->cursor.lockingPid);
++}
++
++// Draws a part of the root window belonging to the second monitor to the window at the external display.
++void Renderer::redrawSecondLocked(LorieBuffer* buffer, const struct lorie_monitor_area* area, float cursorX, float cursorY) {
++    const LorieBuffer_Desc *desc = LorieBuffer_description(buffer);
++    float xfactor = desc->type == LORIEBUFFER_FD ? (float) desc->width / (float) desc->stride : 1.f;
++    int surfaceW = ANativeWindow_getWidth(secondWin), surfaceH = ANativeWindow_getHeight(secondWin);
++    float scale = fminf((float) surfaceW / (float) area->width, (float) surfaceH / (float) area->height);
++    int w = (int) lroundf((float) area->width * scale), h = (int) lroundf((float) area->height * scale);
++    EGLSync fence;
++
++    // The mode is up to 7 pixels narrower than the window, it is better to stretch it than to show a black line
++    if (surfaceW - w < CVT_H_GRANULARITY)
++        w = surfaceW;
++    if (surfaceH - h < CVT_H_GRANULARITY)
++        h = surfaceH;
++
++    if (eglMakeCurrent(egl_display, secondSfc, secondSfc, ctx) != EGL_TRUE)
++        return (void) printEglError("eglMakeCurrent failed (second monitor)", __LINE__);
++
++    glDisable(GL_SCISSOR_TEST);
++    glViewport(0, 0, surfaceW, surfaceH);
++    glClearColor(0.f, 0.f, 0.f, 1.f);
++    glClear(GL_COLOR_BUFFER_BIT);
++    glViewport((surfaceW - w) / 2, (surfaceH - h) / 2, w, h);
++
++    lockServerState(state, connFd());
++    if (state->rendererRelock)
++        syncRootForGpu(buffer);
++
++    LorieBuffer_bindTexture(buffer);
++    drawRegion(0, -1.f, -1.f, 1.f, 1.f,
++               (float) area->x / (float) desc->width * xfactor, (float) area->y / (float) desc->height,
++               (float) (area->x + area->width) / (float) desc->width * xfactor,
++               (float) (area->y + area->height) / (float) desc->height,
++               LorieBuffer_isRgba(buffer));
++    fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
++    glFlush();
++    drawCursor((float) area->width, (float) area->height, (float) area->x, (float) area->y, cursorX, cursorY);
++    glFlush();
++
++    waitForFence(egl_display, fence, 0);
++    lorie_mutex_unlock(&state->lock, &state->lockingPid);
++
++    if (eglSwapBuffers(egl_display, secondSfc) != EGL_TRUE)
++        printEglError("Failed to swap buffers (second monitor)", __LINE__);
++
++    eglMakeCurrent(egl_display, sfc, sfc, ctx);
++}
++
+ void Renderer::redrawLocked(bool* waitingForBuffers) {
+     float xfactor = 1.f;
+     const LorieBuffer_Desc *desc = nullptr;
+@@ -815,17 +941,71 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
+ 
+     desc = LorieBuffer_description(buffer);
+ 
++    // Part of the root window the main display shows, the rest of it belongs to the second monitor.
++    const struct lorie_monitor_area area = state->layout.main, secondArea = state->layout.second;
++    if (desc->width != state->layout.rootWidth || desc->height != state->layout.rootHeight) {
++        log("Buffer %llu does not fit the layout, expecting %dx%d, got %dx%d", state->rootWindowTextureID,
++            state->layout.rootWidth, state->layout.rootHeight, desc->width, desc->height);
++        // Otherwise rendererShouldWait sees drawRequested or a pending cursor update and busy-spins
++        // retrying this same mismatch instead of waiting for the buffer of the requested size.
++        state->drawRequested = state->secondDrawRequested = FALSE;
++        *waitingForBuffers = true;
++        return;
++    }
++
++    const bool hasSecond = secondSfc != EGL_NO_SURFACE && secondArea.width;
++    const bool cursorChanged = state->cursor.moved || state->cursor.updated;
++    if (hasSecond) {
++        state->cursor.moved = FALSE;
++        if (state->cursor.updated)
++            uploadCursor();
++    }
++
++    auto cursorX = (float) state->cursor.x, cursorY = (float) state->cursor.y; // snapshot, cursor.x/y is updated lock-free
++    if (hasSecond) {
++        // Only the monitor having something changed is redrawn. The cursor must be erased from the one it left,
++        // and it is considered to be on both of them near the border, its image is up to 512 pixels wide.
++        const bool onMain = cursorX - 512.f < (float) area.width, onSecond = cursorX + 512.f >= (float) secondArea.x;
++        const bool redrawMain = state->drawRequested || (cursorChanged && (onMain || cursorWasOnMain));
++        const bool redrawSecond = state->secondDrawRequested || (cursorChanged && (onSecond || cursorWasOnSecond));
++        cursorWasOnMain = onMain;
++        cursorWasOnSecond = onSecond;
++
++        state->secondDrawRequested = false;
++        if (redrawSecond)
++            redrawSecondLocked(buffer, &secondArea, cursorX, cursorY);
++
++        if (win != defaultWin && !redrawMain) {
++            // Do not touch drawRequested here, it could be set after we checked it
++            state->waitForNextFrame = true;
++            state->renderedFrames++;
++            return;
++        }
++    } else {
++        state->secondDrawRequested = false;
++        cursorWasOnMain = cursorWasOnSecond = true;
++    }
++
++    if (win == defaultWin) {
++        // Only the second monitor is visible. The main window is redrawn completely once its surface is back
++        if (state->cursor.updated)
++            uploadCursor();
++        state->cursor.moved = state->drawRequested = FALSE;
++        state->waitForNextFrame = true;
++        return;
++    }
++
+     int alignedExpectedW = expectedW - (expectedW % CVT_H_GRANULARITY);
+ 
+-    if (!expectedW || !expectedH || desc->height != expectedH ||
+-        (desc->width != alignedExpectedW && desc->width != expectedW)) {
++    if (!expectedW || !expectedH || area.height != expectedH ||
++        (area.width != alignedExpectedW && area.width != expectedW)) {
+         log("Buffer %llu is not of expected size, expecting %dx%d or %dx%d, got %dx%d",
+             state->rootWindowTextureID, alignedExpectedW, expectedH, expectedW, expectedH,
+-            desc->width, desc->height);
++            area.width, area.height);
+         // Otherwise rendererShouldWait sees drawRequested or a pending cursor update and busy-spins
+         // retrying this same mismatch instead of waiting for the buffer of the requested size.
+         state->drawRequested = FALSE;
+-        *waitingForBuffers = true;
++        *waitingForBuffers = !hasSecond;
+         return;
+     }
+ 
+@@ -852,7 +1032,7 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
+         renderViewportY = (int) lroundf(centerY - (float) renderViewportH / 2.f);
+     }
+ 
+-    auto sourceWidth = (float) desc->width, sourceHeight = (float) desc->height;
++    auto sourceWidth = (float) area.width, sourceHeight = (float) area.height;
+     auto logicalSourceWidth = (float) expectedW, logicalSourceHeight = (float) expectedH;
+     if (zoomPercent > 100) {
+         float requestedScale = (float) zoomPercent / 100.f;
+@@ -884,8 +1064,6 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
+             panSourceTop = other;
+     }
+ 
+-    auto cursorX = (float) state->cursor.x, cursorY = (float) state->cursor.y; // snapshot, cursor.x/y is updated lock-free
+-
+     if (pinchAnchorSourceX >= 0.f) {
+         panSourceLeft = fmaxf(0.f, fminf(pinchAnchorSourceX - pinchAnchorFracX * sourceWidth, (float) expectedW - sourceWidth));
+         panSourceTop = fmaxf(0.f, fminf(pinchAnchorSourceY - pinchAnchorFracY * sourceHeight, (float) expectedH - sourceHeight));
+@@ -931,16 +1109,11 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
+     fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
+     glFlush();
+ 
+-    if (state->cursor.updated) {
+-        log("Xlorie: updating cursor\n");
+-        lorie_mutex_lock(&state->cursor.lock, &state->cursor.lockingPid, connFd());
+-        state->cursor.updated = false;
+-        bindTexture(cursor.id);
+-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) state->cursor.width, (GLsizei) state->cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->cursor.bits);
+-        lorie_mutex_unlock(&state->cursor.lock, &state->cursor.lockingPid);
++    if (!hasSecond) {
++        if (state->cursor.updated)
++            uploadCursor();
++        state->cursor.moved = FALSE;
+     }
+-
+-    state->cursor.moved = FALSE;
+     drawCursor(sourceWidth, sourceHeight, sourceLeft, sourceTop, cursorX, cursorY);
+     glFlush();
+ 
+@@ -971,11 +1144,13 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
+         // as soon as the viewport is reapplied, and no new buffer is going to arrive.
+         viewportChanged = false;
+         *waitingForBuffers = false;
++        if (state)
++            state->drawRequested = true;
+     }
+     pthread_spin_lock(&bufferLock);
+     buffersChanged = !xorg_list_is_empty(&addedBuffers) || !xorg_list_is_empty(&removedBuffers);
+     pthread_spin_unlock(&bufferLock);
+-    if (stateChanged || windowChanged || buffersChanged)
++    if (stateChanged || windowChanged || secondWindowChanged || buffersChanged)
+         // If there are pending changes we should process them immediately.
+         return false;
+ 
+@@ -989,7 +1164,7 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
+         // Even in the case if there are pending changes, we can not draw it without rendering surface
+         return true;
+ 
+-    if (state->drawRequested || state->cursor.moved || state->cursor.updated)
++    if (state->drawRequested || state->secondDrawRequested || state->cursor.moved || state->cursor.updated)
+         // X server reported drawing or cursor changes, no need to wait.
+         return false;
+ 
+@@ -1017,11 +1192,19 @@ void Renderer::threadLoop() {
+             waitingForBuffers = false;
+ 
+             if (state)
+-                state->surfaceAvailable = win != defaultWin;
+-            else if (win != defaultWin) {
+-                glClearColor(0, 0, 0, 0);
+-                glClear(GL_COLOR_BUFFER_BIT);
+-                eglSwapBuffers(egl_display, sfc);
++                updateSurfaceAvailable();
++            else {
++                if (win != defaultWin) {
++                    glClearColor(0, 0, 0, 0);
++                    glClear(GL_COLOR_BUFFER_BIT);
++                    eglSwapBuffers(egl_display, sfc);
++                }
++                if (secondSfc != EGL_NO_SURFACE && eglMakeCurrent(egl_display, secondSfc, secondSfc, ctx) == EGL_TRUE) {
++                    glClearColor(0, 0, 0, 1);
++                    glClear(GL_COLOR_BUFFER_BIT);
++                    eglSwapBuffers(egl_display, secondSfc);
++                    eglMakeCurrent(egl_display, sfc, sfc, ctx);
++                }
+             }
+ 
+             if (oldState)
+@@ -1031,6 +1214,9 @@ void Renderer::threadLoop() {
+         if (windowChanged)
+             refreshContext();
+ 
++        if (secondWindowChanged)
++            refreshSecondWindow();
++
+         // Attach all pending buffers to GL.
+         pthread_spin_lock(&bufferLock);
+         while((buf = LorieBufferList_first(&addedBuffers))) {
+@@ -1044,7 +1230,7 @@ void Renderer::threadLoop() {
+         pthread_mutex_unlock(&stateLock);
+ 
+         if (state && state->surfaceAvailable && !state->waitForNextFrame &&
+-            (state->drawRequested || state->cursor.moved || state->cursor.updated))
++            (state->drawRequested || state->secondDrawRequested || state->cursor.moved || state->cursor.updated))
+             redrawLocked(&waitingForBuffers);
+ 
+         pthread_spin_lock(&bufferLock);
+@@ -1072,6 +1258,10 @@ void Renderer::threadLoop() {
+     glDeleteProgram(g_texture_program_bgra);
+     glDeleteTextures(1, &cursor.id);
+     eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++    if (secondSfc != EGL_NO_SURFACE)
++        eglDestroySurface(egl_display, secondSfc);
++    if (secondWin)
++        ANativeWindow_release(secondWin);
+     if (sfc != defaultSfc) // defensive; setWindow(nullptr) already reverts this before onDetachedFromWindow runs
+         eglDestroySurface(egl_display, sfc);
+     eglDestroySurface(egl_display, defaultSfc);
+diff --git a/lorie/src/main/java/com/termux/x11/LorieView.java b/lorie/src/main/java/com/termux/x11/LorieView.java
+index e1de3b5..dc19aad 100644
+--- a/lorie/src/main/java/com/termux/x11/LorieView.java
++++ b/lorie/src/main/java/com/termux/x11/LorieView.java
+@@ -469,6 +469,19 @@ public class LorieView extends SurfaceView implements InputStub {
+         return p.x == 0 || p.y == 0 ? null : new Rational(p.x, p.y);
+     }
+ 
++    /** Width of the main monitor in X screen pixels, the second monitor starts right after it. */
++    public int getScreenWidth() {
++        return p.x;
++    }
++
++    /** Surface at the external display the second monitor is drawn to, null if there is none. */
++    void setSecondSurface(Surface surface) { secondSurfaceChanged(mNativeContext, surface); }
++    @FastNative private native void secondSurfaceChanged(long ptr, Surface surface);
++
++    /** Plugs the second monitor to the X screen, zero size unplugs it. */
++    void sendSecondMonitorChange(int width, int height, int framerate, String name) { sendSecondMonitorChange(mNativeContext, width, height, framerate, name); }
++    @FastNative private native void sendSecondMonitorChange(long ptr, int width, int height, int framerate, String name);
++
+     /** Height of the picture the soft keyboard covers instead of the picture being shrunk for it. */
+     public void setObscuredBottom(int height) {
+         if (obscuredBottom == height)
+diff --git a/lorie/src/main/java/com/termux/x11/MainActivity.java b/lorie/src/main/java/com/termux/x11/MainActivity.java
+index 9bba771..da55dd1 100644
+--- a/lorie/src/main/java/com/termux/x11/MainActivity.java
++++ b/lorie/src/main/java/com/termux/x11/MainActivity.java
+@@ -96,6 +96,7 @@ public class MainActivity extends AppCompatActivity {
+     private final Runnable connectRetry = this::tryConnect;
+     FrameLayout frm;
+     TouchInputHandler mInputHandler;
++    private SecondMonitor secondMonitor;
+     protected ICmdEntryInterface service = null;
+     public TermuxX11ExtraKeys mExtraKeys;
+     private DisplayManager displayManager;
+@@ -381,6 +382,9 @@ public class MainActivity extends AppCompatActivity {
+             }
+         });
+ 
++        if (tag.isEmpty())
++            secondMonitor = new SecondMonitor(this);
++
+         ImeHeightProvider.assistActivity(this);
+ 
+         IBinder pendingConnection = app.pendingConnections.remove(tag);
+@@ -419,6 +423,8 @@ public class MainActivity extends AppCompatActivity {
+     protected void onDestroy() {
+         handler.removeCallbacks(screenIdleTimeoutCheck);
+         handler.removeCallbacks(serverWatchdog);
++        if (secondMonitor != null)
++            secondMonitor.destroy();
+         if (mInputHandler != null)
+             mInputHandler.onDestroy();
+         instances.values().removeIf(ref -> ref.get() == this);
+@@ -751,6 +757,8 @@ public class MainActivity extends AppCompatActivity {
+                 getLorieView().triggerCallback();
+                 clientConnectedStateChanged();
+                 getLorieView().reloadPreferences(prefs);
++                if (secondMonitor != null)
++                    secondMonitor.onConnected();
+             } else
+                 scheduleConnect();
+         } catch (Exception e) {
+@@ -815,6 +823,9 @@ public class MainActivity extends AppCompatActivity {
+         lorieView.requestLayout();
+         lorieView.invalidate();
+ 
++        if (secondMonitor != null)
++            secondMonitor.update();
++
+         app.refreshNotificationIfShown();
+     }
+ 
+@@ -1028,6 +1039,8 @@ public class MainActivity extends AppCompatActivity {
+         densityDpi = newConfig.densityDpi;
+         applyWindowSettings();
+         setTerminalToolbarView();
++        if (secondMonitor != null)
++            secondMonitor.update(); // the window could be moved to another display
+     }
+ 
+     @SuppressLint("WrongConstant")
+@@ -1038,6 +1051,8 @@ public class MainActivity extends AppCompatActivity {
+ 
+         // The system bars come back when the window loses focus.
+         if (hasFocus && !redirected) {
++            if (secondMonitor != null)
++                secondMonitor.onMainWindowFocused();
+             applyImmersiveMode();
+             LorieView.markUserActivity();
+             handler.removeCallbacks(screenIdleTimeoutCheck);
+@@ -1284,6 +1299,8 @@ public class MainActivity extends AppCompatActivity {
+                 getLorieView().setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL));
+ 
+             applyWindowSettings();
++            if (secondMonitor != null)
++                secondMonitor.update();
+         });
+     }
+ 
+@@ -1315,7 +1332,12 @@ public class MainActivity extends AppCompatActivity {
+         getLorieView().requestFocus();
+     }
+ 
++    static void setLaunchFullscreen(ActivityOptions options) {
++        nativeSetLaunchWindowingModeFullscreen(options);
++    }
++
+     private static native void nativeSetLaunchWindowingModeFreeform(Object activityOptions);
++    private static native void nativeSetLaunchWindowingModeFullscreen(Object activityOptions);
+ 
+     static {
+         System.loadLibrary("Xlorie");
+diff --git a/lorie/src/main/java/com/termux/x11/SecondMonitor.java b/lorie/src/main/java/com/termux/x11/SecondMonitor.java
+new file mode 100644
+index 0000000..e6370bc
+--- /dev/null
++++ b/lorie/src/main/java/com/termux/x11/SecondMonitor.java
+@@ -0,0 +1,664 @@
++package com.termux.x11;
++
++import android.annotation.SuppressLint;
++import android.app.Activity;
++import android.app.ActivityManager;
++import android.app.ActivityOptions;
++import android.app.Presentation;
++import android.content.Context;
++import android.content.Intent;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.Matrix;
++import android.graphics.Point;
++import android.graphics.Rect;
++import android.hardware.display.DisplayManager;
++import android.os.Build;
++import android.os.Bundle;
++import android.os.OutcomeReceiver;
++import android.os.PowerManager;
++import android.os.SystemClock;
++import android.util.DisplayMetrics;
++import android.util.Log;
++import android.util.SparseArray;
++import android.view.Display;
++import android.view.KeyEvent;
++import android.view.MotionEvent;
++import android.view.PointerIcon;
++import android.view.Surface;
++import android.view.SurfaceHolder;
++import android.view.SurfaceView;
++import android.view.View;
++import android.view.Window;
++import android.view.WindowInsets;
++import android.view.WindowInsetsController;
++import android.view.WindowManager;
++
++import androidx.annotation.NonNull;
++import androidx.lifecycle.Lifecycle;
++
++import com.termux.x11.input.InputEventSender;
++import com.termux.x11.input.InputStub;
++import com.termux.x11.input.TouchInputHandler;
++
++import java.util.Objects;
++
++/**
++ * Second monitor of the X screen, shown at the external display while the main window stays at the
++ * built-in one. X server reports it as a separate RandR output located at the right of the main one,
++ * so X applications see a regular extended desktop.
++ */
++public class SecondMonitor implements DisplayManager.DisplayListener {
++    private static final String TAG = "SecondMonitor";
++    /** The window is considered to be refused by the system if it was not shown by this time. */
++    private static final long WINDOW_TIMEOUT_MS = 4000;
++    /**
++     * A display can refuse windows for some time after it was connected, i.e. while Samsung DeX is still starting there.
++     * The next attempt is made after such a pause, or right after the main window gets focus.
++     */
++    private static final long[] RETRY_DELAYS_MS = { 1000, 2000, 4000, 8000, 15000, 30000 };
++    /**
++     * A display takes windows before its own desktop is ready. Samsung DeX puts its home screen above the window that is already
++     * there, or closes it. The window is opened again when that happens in the first minute, or right after it was opened.
++     */
++    private static final long SETTLING_MS = 60000, OPENING_MS = 15000;
++    private static final long[] REOPEN_DELAYS_MS = { 1500, 2500, 4000, 6000, 8000, 10000, 15000 };
++    /** Window is being resized interactively, X clients should not be bothered with every step. */
++    private static final long RESIZE_DELAY_MS = 250;
++    /** Bigger displays are given half of their resolution, the picture is scaled by GPU. */
++    private static final int MAX_PIXELS = 3440 * 1600;
++
++    /** The controller windows at external display belong to. Only accessed from the main thread. */
++    private static SecondMonitor current = null;
++
++    private final MainActivity activity;
++    private final DisplayManager displayManager;
++    private final TouchInputHandler inputHandler;
++    private int targetDisplayId = Display.INVALID_DISPLAY;
++    private int dismissedDisplayId = Display.INVALID_DISPLAY;
++    private MonitorActivity window;
++    private Presentation presentation;
++    private MonitorView view;
++    private int sentWidth, sentHeight;
++    private int failures = 0;
++    private boolean retryPending = false;
++    /** Sizes of known displays, and the time when they were connected or changed. */
++    private final SparseArray<Point> displaySizes = new SparseArray<>();
++    private final SparseArray<Long> displayTimes = new SparseArray<>();
++    private Point openedSize = new Point();
++    private long openedAt = 0;
++    private int reopened = 0;
++    /** There was input in the window, so it was seen. If it goes away now, the user wanted that. */
++    private boolean used = false;
++    private final Runnable checkWindow = this::checkWindow;
++    private final Runnable windowTimeout = this::onWindowTimeout;
++    private final Runnable retry = this::update;
++    private final Runnable applySize = this::applySize;
++
++    SecondMonitor(MainActivity activity) {
++        this.activity = activity;
++        displayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
++        inputHandler = TouchInputHandler.forSecondMonitor(activity, new InputEventSender(activity, new ShiftedInput()));
++        for (Display d : displayManager.getDisplays())
++            displaySizes.put(d.getDisplayId(), sizeOf(d));
++        displayManager.registerDisplayListener(this, MainActivity.handler);
++        current = this;
++    }
++
++    void destroy() {
++        displayManager.unregisterDisplayListener(this);
++        close();
++        MainActivity.handler.removeCallbacks(retry);
++        MainActivity.handler.removeCallbacks(checkWindow);
++        inputHandler.onDestroy();
++        if (current == this)
++            current = null;
++    }
++
++    /** Shows or hides the monitor according to the preferences, connection state and available displays. */
++    void update() {
++        retryPending = false;
++        inputHandler.reloadPreferences(activity.prefs);
++
++        Display target = activity.prefs.secondMonitor.get() && activity.getLorieView().connected() && isAtBuiltInDisplay(activity) ? findDisplay() : null;
++        int id = target == null ? Display.INVALID_DISPLAY : target.getDisplayId();
++
++        if (!activity.prefs.secondMonitor.get() || dismissedDisplayId != id)
++            dismissedDisplayId = Display.INVALID_DISPLAY; // switching the preference off and on brings it back
++
++        // The monitor stays in the X screen while its window is being opened again
++        if (target == null ? targetDisplayId != Display.INVALID_DISPLAY || sentWidth != 0 : id != targetDisplayId && targetDisplayId != Display.INVALID_DISPLAY)
++            close();
++
++        if (target == null)
++            failures = 0;
++
++        if (target == null || id == targetDisplayId || id == dismissedDisplayId)
++            return;
++
++        MainActivity.handler.removeCallbacks(retry);
++        targetDisplayId = id;
++        used = false;
++        openedSize = sizeOf(target);
++        openedAt = SystemClock.uptimeMillis();
++        Log.i(TAG, "attempt " + (failures + 1) + ", opened again " + reopened + " times, to show second monitor at " + target);
++        // Android takes a presentation only at displays made for it, and activities are preferred even there
++        boolean canPresent = (target.getFlags() & Display.FLAG_PRESENTATION) != 0;
++        if (failures % 2 == 1 && canPresent ? !showPresentation(target) && !startActivity(target)
++                : !startActivity(target) && !(canPresent && showPresentation(target)))
++            onFailure();
++    }
++
++    /** The main window is in front again, it is allowed to start other ones now. */
++    void onMainWindowFocused() {
++        if (targetDisplayId == Display.INVALID_DISPLAY && failures > 0) {
++            failures = 0;
++            update();
++        } else
++            scheduleCheck();
++    }
++
++    private void onFailure() {
++        targetDisplayId = Display.INVALID_DISPLAY;
++        MainActivity.handler.removeCallbacks(retry);
++        if (failures < RETRY_DELAYS_MS.length)
++            retryPending = MainActivity.handler.postDelayed(retry, RETRY_DELAYS_MS[failures]);
++        else
++            applySize();
++        failures++;
++    }
++
++    private static Point sizeOf(Display display) {
++        DisplayMetrics metrics = new DisplayMetrics();
++        display.getRealMetrics(metrics);
++        return new Point(metrics.widthPixels, metrics.heightPixels);
++    }
++
++    /** The display was connected or changed a short time ago, its desktop can be still starting. */
++    private boolean isSettling() {
++        Long time = displayTimes.get(targetDisplayId);
++        return time != null && SystemClock.uptimeMillis() - time < SETTLING_MS;
++    }
++
++    private void scheduleCheck() {
++        if (window == null || used || reopened >= REOPEN_DELAYS_MS.length)
++            return;
++        MainActivity.handler.removeCallbacks(checkWindow);
++        MainActivity.handler.postDelayed(checkWindow, REOPEN_DELAYS_MS[reopened]);
++    }
++
++    /** Opens the window again if the desktop of the display was started above it. */
++    private void checkWindow() {
++        Display display = targetDisplayId == Display.INVALID_DISPLAY ? null : displayManager.getDisplay(targetDisplayId);
++        if (window == null || display == null || used || reopened >= REOPEN_DELAYS_MS.length)
++            return;
++
++        boolean settling = isSettling(), hidden = window.stopped, changed = settling && !openedSize.equals(sizeOf(display));
++        Log.i(TAG, "check of the window: hidden " + hidden + ", display changed " + changed + ", settling " + settling);
++        if (!changed && !(hidden && (settling || SystemClock.uptimeMillis() - openedAt < OPENING_MS)))
++            return;
++
++        // Only an application with a visible window can open another one. It is checked again when the main one gets focus.
++        PowerManager power = (PowerManager) activity.getSystemService(Context.POWER_SERVICE);
++        if (!power.isInteractive() || !activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED))
++            return;
++
++        MonitorActivity w = window;
++        window = null;
++        reopen(700);
++        w.finishAndRemoveTask();
++    }
++
++    private void reopen(long delay) {
++        Log.i(TAG, "the window will be opened again");
++        reopened++;
++        targetDisplayId = Display.INVALID_DISPLAY;
++        MainActivity.handler.removeCallbacks(windowTimeout);
++        MainActivity.handler.removeCallbacks(checkWindow);
++        MainActivity.handler.removeCallbacks(retry);
++        retryPending = MainActivity.handler.postDelayed(retry, delay);
++    }
++
++    /** The window was closed by somebody else. */
++    private void onWindowDestroyed(boolean movedToBuiltIn) {
++        window = null;
++        boolean connected = displayManager.getDisplay(targetDisplayId) != null;
++        Log.i(TAG, "the window was closed, display is " + (connected ? "connected" : "gone") + (movedToBuiltIn ? ", moved to the built-in one" : "") + (used ? ", was used" : ""));
++        if (connected && (movedToBuiltIn || isSettling() && !used) && reopened < REOPEN_DELAYS_MS.length)
++            reopen(REOPEN_DELAYS_MS[reopened]);
++        else
++            onWindowClosed(connected && !movedToBuiltIn);
++    }
++
++    /** The X server knows nothing about monitors after reconnecting. */
++    void onConnected() {
++        sentWidth = sentHeight = 0;
++        update();
++        applySize();
++    }
++
++    private static boolean isAtBuiltInDisplay(Activity activity) {
++        Display display = activity.getWindowManager().getDefaultDisplay();
++        return display == null || display.getDisplayId() == Display.DEFAULT_DISPLAY;
++    }
++
++    private Display findDisplay() {
++        Display fallback = null;
++        for (Display d : displayManager.getDisplays()) {
++            boolean isPrivate = (d.getFlags() & Display.FLAG_PRIVATE) != 0;
++            Log.d(TAG, "display " + d.getDisplayId() + " \"" + d.getName() + "\" flags 0x" + Integer.toHexString(d.getFlags()) + " state " + d.getState());
++            if (d.getDisplayId() == Display.DEFAULT_DISPLAY || isPrivate || d.getState() == Display.STATE_OFF)
++                continue;
++            if ((d.getFlags() & Display.FLAG_PRESENTATION) != 0)
++                return d;
++            if (fallback == null)
++                fallback = d;
++        }
++        return fallback;
++    }
++
++    private boolean startActivity(Display display) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
++            return false;
++
++        try {
++            Intent intent = new Intent(activity, MonitorActivity.class)
++                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++                ActivityManager am = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
++                if (!am.isActivityStartAllowedOnDisplay(activity, display.getDisplayId(), intent)) {
++                    Log.i(TAG, "activities are not allowed at this display");
++                    return false;
++                }
++            }
++            ActivityOptions options = ActivityOptions.makeBasic();
++            options.setLaunchDisplayId(display.getDisplayId());
++            // Every other time it is a regular window, if the desktop of the display does not show a full screen one
++            if ((reopened + failures) % 2 == 0) {
++                // Desktops with freeform windows ignore the request for a full screen one, but take its size. For Samsung DeX it is an empty one.
++                if ("samsung".equalsIgnoreCase(Build.MANUFACTURER))
++                    options.setLaunchBounds(new Rect(0, 0, 0, 0));
++                else
++                    options.setLaunchBounds(new Rect(0, 0, openedSize.x, openedSize.y));
++                MainActivity.setLaunchFullscreen(options);
++            }
++            activity.startActivity(intent, options.toBundle());
++            MainActivity.handler.removeCallbacks(windowTimeout);
++            MainActivity.handler.postDelayed(windowTimeout, WINDOW_TIMEOUT_MS);
++            return true;
++        } catch (Exception e) {
++            Log.e(TAG, "Failed to start activity at external display", e);
++            return false;
++        }
++    }
++
++    private void onWindowTimeout() {
++        if (window == null && presentation == null && targetDisplayId != Display.INVALID_DISPLAY) {
++            Log.i(TAG, "the window was not shown at external display");
++            onFailure();
++        }
++    }
++
++    private boolean showPresentation(Display display) {
++        try {
++            Presentation p = new MonitorPresentation(activity, display);
++            p.setOnDismissListener(dialog -> {
++                if (presentation == dialog) {
++                    presentation = null;
++                    onWindowClosed(true);
++                }
++            });
++            presentation = p;
++            p.show();
++            return true;
++        } catch (Exception e) {
++            Log.e(TAG, "Failed to show presentation at external display", e);
++            presentation = null;
++            return false;
++        }
++    }
++
++    /** Closes the window at external display, the X screen shrinks back to the main monitor. */
++    private void close() {
++        MonitorActivity w = window;
++        Presentation p = presentation;
++        window = null;
++        presentation = null;
++        targetDisplayId = Display.INVALID_DISPLAY;
++        MainActivity.handler.removeCallbacks(windowTimeout);
++        MainActivity.handler.removeCallbacks(checkWindow);
++        MainActivity.handler.removeCallbacks(retry);
++        retryPending = false;
++        reopened = 0;
++        if (w != null)
++            w.finishAndRemoveTask();
++        if (p != null)
++            p.dismiss();
++        applySize();
++    }
++
++    /** The window is gone, either because of the user or because the system closed it. */
++    private void onWindowClosed(boolean byUser) {
++        if (byUser)
++            dismissedDisplayId = targetDisplayId;
++        targetDisplayId = Display.INVALID_DISPLAY;
++        applySize();
++    }
++
++    private void attachView(MonitorView v) {
++        view = v;
++        MainActivity.handler.removeCallbacks(applySize);
++        // There is nothing to wait for if the monitor is being plugged
++        MainActivity.handler.postDelayed(applySize, sentWidth == 0 ? 0 : RESIZE_DELAY_MS);
++    }
++
++    private void detachView(MonitorView v) {
++        if (view == v)
++            view = null;
++    }
++
++    private void applySize() {
++        MainActivity.handler.removeCallbacks(applySize);
++        boolean shown = targetDisplayId != Display.INVALID_DISPLAY && view != null && view.width > 0 && view.height > 0;
++        if (!shown && targetDisplayId != Display.INVALID_DISPLAY)
++            return; // Its surface is being recreated, do not make X clients leave the monitor
++
++        int width = shown ? view.width : 0, height = shown ? view.height : 0;
++        if (width * height > MAX_PIXELS) {
++            width /= 2;
++            height /= 2;
++        }
++        if (width != 1366 || height != 768)
++            width -= width % 8; // Horizontal granularity of X server modes
++        if (width != sentWidth || height != sentHeight) {
++            Display display = shown ? view.getDisplay() : null;
++            Log.i(TAG, "second monitor is " + width + "x" + height);
++            activity.getLorieView().sendSecondMonitorChange(width, height,
++                    display == null ? 60 : Math.round(display.getRefreshRate()), "external");
++            sentWidth = width;
++            sentHeight = height;
++        }
++        if (shown)
++            updateInputTransform();
++    }
++
++    private void updateInputTransform() {
++        if (sentWidth == 0 || view == null || view.width == 0)
++            return;
++        Matrix m = new Matrix();
++        m.postScale((float) sentWidth / view.width, (float) sentHeight / view.height);
++        inputHandler.handleInputTransformChanged(sentWidth, sentHeight, m);
++    }
++
++    /** Remembers the size of the display, returns true if it is a new one or the size is not the same any more. */
++    private boolean noteDisplay(int displayId) {
++        Display display = displayManager.getDisplay(displayId);
++        Point size = display == null ? null : sizeOf(display);
++        if (size == null || size.equals(displaySizes.get(displayId)))
++            return false;
++        Log.i(TAG, "display " + displayId + " is " + size.x + "x" + size.y);
++        displaySizes.put(displayId, size);
++        displayTimes.put(displayId, SystemClock.uptimeMillis());
++        return true;
++    }
++
++    @Override public void onDisplayAdded(int displayId) {
++        noteDisplay(displayId);
++        update();
++    }
++
++    @Override public void onDisplayRemoved(int displayId) {
++        Log.i(TAG, "display " + displayId + " is gone");
++        displaySizes.remove(displayId);
++        displayTimes.remove(displayId);
++        if (displayId == dismissedDisplayId)
++            dismissedDisplayId = Display.INVALID_DISPLAY;
++        update();
++    }
++
++    @Override public void onDisplayChanged(int displayId) {
++        if (displayId != Display.DEFAULT_DISPLAY && noteDisplay(displayId) && displayId == targetDisplayId)
++            scheduleCheck();
++        // Samsung DeX turns displays on some time after they were added. This is reported very often, so attempts are limited.
++        if (displayId != Display.DEFAULT_DISPLAY && targetDisplayId == Display.INVALID_DISPLAY && !retryPending && failures < RETRY_DELAYS_MS.length)
++            update();
++    }
++
++    /** Absolute coordinates of the second monitor are shifted by the width of the main one. */
++    private class ShiftedInput implements InputStub {
++        private final LorieView main = activity.getLorieView();
++
++        @Override public void sendMouseEvent(float x, float y, int button, boolean down, boolean relative) {
++            // Coordinates of button events are not used by X server
++            main.sendMouseEvent(relative || button != BUTTON_UNDEFINED ? x : x + main.getScreenWidth(), y, button, down, relative);
++        }
++
++        @Override public void sendMouseWheelEvent(float deltaX, float deltaY) {
++            main.sendMouseWheelEvent(deltaX, deltaY);
++        }
++
++        @Override public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) {
++            return main.sendKeyEvent(scanCode, keyCode, keyDown);
++        }
++
++        @Override public void sendTextEvent(byte[] utf8Bytes) {
++            main.sendTextEvent(utf8Bytes);
++        }
++
++        @Override public void sendTouchEvent(int action, int pointerId, int x, int y) {
++            main.sendTouchEvent(action, pointerId, x + main.getScreenWidth(), y);
++        }
++
++        @Override public void sendStylusEvent(float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode) {
++            main.sendStylusEvent(x + main.getScreenWidth(), y, pressure, tiltX, tiltY, orientation, buttons, eraser, mouseMode);
++        }
++
++        @Override public void sendLockKeysState(int state) {
++            main.sendLockKeysState(state);
++        }
++    }
++
++    /** Surface the part of the X screen is drawn to. */
++    @SuppressLint("ViewConstructor")
++    private static class MonitorView extends SurfaceView implements SurfaceHolder.Callback {
++        private final SecondMonitor owner;
++        int width, height;
++
++        MonitorView(Context context, SecondMonitor owner) {
++            super(context);
++            this.owner = owner;
++            getHolder().addCallback(this);
++            setFocusable(true);
++            setFocusableInTouchMode(true);
++            setPointerIcon(PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL)); // X server draws its own
++            setOnTouchListener((v, e) -> {
++                if (e.getAction() == MotionEvent.ACTION_DOWN)
++                    requestUnbufferedDispatch(e);
++                return handle(e);
++            });
++            setOnHoverListener((v, e) -> handle(e));
++            setOnGenericMotionListener((v, e) -> handle(e));
++        }
++
++        private boolean handle(MotionEvent e) {
++            LorieView.markUserActivity();
++            owner.used = true;
++            return owner.inputHandler.handleTouchEvent(this, this, e);
++        }
++
++        @Override public void surfaceCreated(@NonNull SurfaceHolder holder) {}
++
++        @Override public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int w, int h) {
++            width = w;
++            height = h;
++            owner.setSurface(holder.getSurface());
++            owner.attachView(this);
++        }
++
++        @Override public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
++            if (owner.view == this || owner.view == null)
++                owner.setSurface(null);
++            owner.detachView(this);
++        }
++    }
++
++    private void setSurface(Surface surface) {
++        activity.getLorieView().setSecondSurface(surface);
++    }
++
++    private static void setUpWindow(Window window, View view) {
++        window.setBackgroundDrawableResource(android.R.color.black);
++        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++            WindowManager.LayoutParams attributes = window.getAttributes();
++            attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
++            window.setAttributes(attributes);
++        }
++        view.setBackgroundColor(Color.TRANSPARENT);
++        view.requestFocus();
++        hideSystemBars(window);
++    }
++
++    private static void hideSystemBars(Window window) {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++            window.setDecorFitsSystemWindows(false);
++            WindowInsetsController controller = window.getInsetsController();
++            if (controller != null) {
++                controller.hide(WindowInsets.Type.systemBars());
++                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
++            }
++        } else
++            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
++                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
++                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
++                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
++    }
++
++    /** Window at the external display. */
++    public static class MonitorActivity extends Activity {
++        private SecondMonitor owner;
++        private int fullscreenAttempts = 0;
++        private boolean stopped = false;
++
++        @Override
++        protected void onCreate(Bundle savedInstanceState) {
++            super.onCreate(savedInstanceState);
++            owner = current;
++            if (owner == null || owner.targetDisplayId == Display.INVALID_DISPLAY || owner.presentation != null || isAtBuiltInDisplay(this)) {
++                Log.i(TAG, "there is nothing to show in this window");
++                owner = null;
++                finishAndRemoveTask();
++                return;
++            }
++
++            owner.window = this;
++            owner.failures = 0;
++            requestWindowFeature(Window.FEATURE_NO_TITLE);
++            MonitorView view = new MonitorView(this, owner);
++            setContentView(view);
++            setUpWindow(getWindow(), view);
++        }
++
++        private void setStopped(boolean value) {
++            stopped = value;
++            if (owner == null || owner.window != this)
++                return;
++            Log.i(TAG, "the window is " + (value ? "hidden" : "shown") + (isInMultiWindowMode() ? ", not in full screen" : ""));
++            if (!isFinishing())
++                owner.scheduleCheck(); // also when it is shown: the display could change since the window was requested
++        }
++
++        @Override
++        protected void onStart() {
++            super.onStart();
++            setStopped(false);
++        }
++
++        @Override
++        protected void onStop() {
++            super.onStop();
++            setStopped(true);
++        }
++
++        @Override
++        public void onWindowFocusChanged(boolean hasFocus) {
++            super.onWindowFocusChanged(hasFocus);
++            if (hasFocus) {
++                hideSystemBars(getWindow());
++                requestFullscreen();
++            }
++        }
++
++        /** Samsung DeX and Android desktops open every activity as a window with a title bar. */
++        private void requestFullscreen() {
++            // Only once, the user can make a window of it later
++            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || owner == null || fullscreenAttempts >= 3 || !isInMultiWindowMode())
++                return;
++
++            fullscreenAttempts++;
++            requestFullscreenMode(FULLSCREEN_MODE_REQUEST_ENTER, new OutcomeReceiver<>() {
++                @Override public void onResult(Void result) {
++                    Log.i(TAG, "full screen is granted");
++                    fullscreenAttempts = 3;
++                }
++
++                @Override public void onError(@NonNull Throwable e) {
++                    Log.i(TAG, "full screen is refused: " + e);
++                    MainActivity.handler.postDelayed(() -> {
++                        if (hasWindowFocus() && !isDestroyed())
++                            requestFullscreen();
++                    }, 1500);
++                }
++            });
++        }
++
++        @Override
++        public void onConfigurationChanged(@NonNull Configuration newConfig) {
++            super.onConfigurationChanged(newConfig);
++            // The system moves windows of a removed display to the built-in one
++            if (isAtBuiltInDisplay(this))
++                finishAndRemoveTask();
++        }
++
++        @Override
++        public boolean dispatchKeyEvent(KeyEvent event) {
++            return owner != null && owner.activity.handleKey(event) || super.dispatchKeyEvent(event);
++        }
++
++        @SuppressLint("MissingSuperCall")
++        @Override
++        public void onBackPressed() {}
++
++        @Override
++        protected void onDestroy() {
++            super.onDestroy();
++            if (owner != null && owner.window == this) {
++                if (isChangingConfigurations())
++                    owner.window = null; // The next one is being created now
++                else
++                    owner.onWindowDestroyed(isAtBuiltInDisplay(this));
++            }
++        }
++    }
++
++    /** Used when the system does not allow activities at the external display, i.e. when it mirrors the built-in one. */
++    private class MonitorPresentation extends Presentation {
++        MonitorPresentation(Context context, Display display) {
++            super(context, display, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
++        }
++
++        @Override
++        protected void onCreate(Bundle savedInstanceState) {
++            super.onCreate(savedInstanceState);
++            MonitorView view = new MonitorView(getContext(), SecondMonitor.this);
++            setContentView(view);
++            setUpWindow(Objects.requireNonNull(getWindow()), view);
++            setCancelable(false);
++        }
++
++        @Override
++        public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
++            return activity.handleKey(event) || super.dispatchKeyEvent(event);
++        }
++    }
++}
+diff --git a/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java b/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
+index c3306ae..0b2edb1 100644
+--- a/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
++++ b/lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java
+@@ -180,8 +180,12 @@ public class TouchInputHandler {
+         return ((currentBS & mask) != 0);
+     }
+ 
++    /** Handles input of the window at external display, which has neither pointer capture nor zoom. */
++    private final boolean mIsSecondMonitor;
++
+     private TouchInputHandler(MainActivity activity, RenderData renderData,
+-                              final InputEventSender injector, boolean isTouchpad) {
++                              final InputEventSender injector, boolean isTouchpad, boolean isSecondMonitor) {
++        mIsSecondMonitor = isSecondMonitor;
+         if (injector == null)
+             throw new NullPointerException();
+ 
+@@ -195,7 +199,7 @@ public class TouchInputHandler {
+         }
+ 
+         GestureListener listener = new GestureListener();
+-        if (!isTouchpad)
++        if (!isTouchpad && !isSecondMonitor)
+             activity.getLorieView().setSyncListener(listener::onCursorMoveSynced);
+         mScroller = new GestureDetector(/*desktop*/ activity, listener, null, false);
+ 
+@@ -222,7 +226,7 @@ public class TouchInputHandler {
+ 
+         setInputMode(InputMode.TRACKPAD);
+         mDexListener = new DexListener(activity);
+-        mTouchpadHandler = isTouchpad ? null : new TouchInputHandler(activity, mRenderData, injector, true);
++        mTouchpadHandler = isTouchpad ? null : new TouchInputHandler(activity, mRenderData, injector, true, isSecondMonitor);
+ 
+         refreshInputDevices();
+         mInputDeviceListener = new InputManager.InputDeviceListener() {
+@@ -252,7 +256,11 @@ public class TouchInputHandler {
+     }
+ 
+     public TouchInputHandler(MainActivity activity, final InputEventSender injector) {
+-        this(activity, null, injector, false);
++        this(activity, null, injector, false, false);
++    }
++
++    public static TouchInputHandler forSecondMonitor(MainActivity activity, final InputEventSender injector) {
++        return new TouchInputHandler(activity, null, injector, false, true);
+     }
+ 
+     public void onDestroy() {
+@@ -366,7 +374,7 @@ public class TouchInputHandler {
+             // not zoom the X11 screen. Pinch-zoom stays available for on-screen touch and the extra-keys bar.
+             boolean fromHardwareTouchpad = (event.getSource() & InputDevice.SOURCE_TOUCHPAD) == InputDevice.SOURCE_TOUCHPAD
+                     || isDexEvent(event);
+-            if (!(mInputStrategy instanceof InputStrategyInterface.NullInputStrategy) && !fromHardwareTouchpad)
++            if (!(mInputStrategy instanceof InputStrategyInterface.NullInputStrategy) && !fromHardwareTouchpad && !mIsSecondMonitor)
+                 mZoomer.onTouchEvent(event);
+             mTapDetector.onTouchEvent(event);
+             mSwipePinchDetector.onTouchEvent(event);
+@@ -434,6 +442,9 @@ public class TouchInputHandler {
+     }
+ 
+     public void setCapturingEnabled(boolean enabled) {
++        if (mIsSecondMonitor)
++            return;
++
+         enabled &= mActivity.getLorieView().connected();
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+             if (mInjector.pointerCapture && enabled)
+diff --git a/lorie/src/main/res/values/strings.xml b/lorie/src/main/res/values/strings.xml
+index 07954e0..c45330f 100644
+--- a/lorie/src/main/res/values/strings.xml
++++ b/lorie/src/main/res/values/strings.xml
+@@ -49,6 +49,9 @@ E.g. <b>META</b> for <i>META key</i>, \n
+     <string name="lorie_pref_displayFilteringMode">Display filtering mode</string>
+     <string name="lorie_pref_adjustResolution">Adjust the set resolution to fit screen orientation</string>
+     <string name="lorie_pref_displayStretch">Stretch to fit display</string>
++    <string name="lorie_second_monitor">Termux:X11 second monitor</string>
++    <string name="lorie_pref_secondMonitor">Use external display as a second monitor</string>
++    <string name="lorie_pref_secondMonitor_summary">The X screen is extended to the external display while this window stays at the built-in one. Turn it off and on again to bring closed window back.</string>
+     <string name="lorie_pref_Reseed">Reseed screen while soft keyboard is open</string>
+     <string name="lorie_pref_Reseed_summary">The screen size will be adjusted while Soft Keyboard is open.</string>
+     <string name="lorie_pref_PIP">PIP mode</string>
+diff --git a/lorie/src/main/res/xml/preferences.xml b/lorie/src/main/res/xml/preferences.xml
+index bef655d..ff33837 100644
+--- a/lorie/src/main/res/xml/preferences.xml
++++ b/lorie/src/main/res/xml/preferences.xml
+@@ -17,6 +17,7 @@
+         <ListPreference app:key="displayFilteringMode" app:defaultValue="bilinear" app:entries="@array/displayFilteringVariants" app:entryValues="@array/displayFilteringVariants"  />
+         <SwitchPreferenceCompat app:key="adjustResolution" app:defaultValue="false" />
+         <SwitchPreferenceCompat app:key="displayStretch" app:defaultValue="false" />
++        <SwitchPreferenceCompat app:key="secondMonitor" app:defaultValue="true" />
+         <SwitchPreferenceCompat app:key="Reseed" app:defaultValue="false" />
+         <SwitchPreferenceCompat app:key="PIP" app:defaultValue="false" />
+         <SwitchPreferenceCompat app:key="fullscreen" app:defaultValue="true" />
+-- 
+2.43.0
+

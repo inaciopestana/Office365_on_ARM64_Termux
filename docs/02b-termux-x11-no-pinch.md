@@ -1,7 +1,10 @@
-# 02b — Termux:X11 fork without touchpad pinch-zoom
+# 02b — Termux:X11 fork: no touchpad pinch-zoom, and a second monitor
 
-The author does **not** use the stock Termux:X11 app. He uses a fork build that stops the tablet's **hardware
-touchpad** (the keyboard cover's trackpad) from zooming the X11 screen when you pinch on it.
+The author does **not** use the stock Termux:X11 app. He uses a build of his fork that
+
+- stops the tablet's **hardware touchpad** (the keyboard cover's trackpad) from zooming the X11 screen when you pinch on it;
+- turns an external display (HDMI, DisplayPort or wireless) into a [**second monitor** of the desktop](#second-monitor);
+- comes with [his settings](#termuxx11-settings-that-this-setup-expects) as defaults.
 
 ## The problem
 
@@ -13,13 +16,13 @@ desktop session driven by a keyboard cover. Pinch-zoom on the *on-screen* touch 
 | Item | Value |
 |---|---|
 | Repository | [inaciopestana/termux-x11-no_pinch](https://github.com/inaciopestana/termux-x11-no_pinch) |
-| Branch | `no-touchpad-pinch` (`master` is plain upstream) |
-| Commit built | `30a54bd` |
+| Branch | **`no-touchpad-pinch-defaults`** (everything; the one installed here). `no-touchpad-pinch` has only the touchpad change, and `master` is plain upstream |
+| Commit built | `a82e41c` (`30a54bd` for the older build) |
 | Based on | upstream [termux/termux-x11](https://github.com/termux/termux-x11) `master` at `dc56088` (2026-11-10) |
-| Android package id | still `com.termux.x11` (only Java input code changed), so `ubuntu-chroot.sh` needs no change |
-| Patch in this repo | [`patches/termux-x11-no-touchpad-pinch.patch`](../patches/termux-x11-no-touchpad-pinch.patch) (2 commits, `git am`-ready) |
+| Android package id | still `com.termux.x11`, so `ubuntu-chroot.sh` needs no change |
+| Patches in this repo, in this order | [`termux-x11-no-touchpad-pinch.patch`](../patches/termux-x11-no-touchpad-pinch.patch) (2 commits), [`termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch), [`termux-x11-second-monitor.patch`](../patches/termux-x11-second-monitor.patch); all `git am`-ready |
 
-### What the two commits change
+### What the touchpad patch changes
 
 Both are in `TouchInputHandler.java` (16 lines added, 2 removed):
 
@@ -31,7 +34,30 @@ Both are in `TouchInputHandler.java` (16 lines added, 2 removed):
 
 > Behavior is taken from reading the diff and its code comments; it was **not** re-tested on the device for this document.
 
-## The build used
+## Second monitor
+
+Connect an external display to the tablet, and the desktop gets a second monitor at the right of the main one: windows can be dragged there, and full-screen programs
+cover only the monitor they are on. In PowerPoint, the slides go to the external display and the presenter view, with the notes and the next slide, stays on the tablet
+([how](10-install-office.md#present-on-an-external-display)). Nothing has to be set up: the window opens there by itself and closes when the display is unplugged.
+
+- The switch is *Preferences → Output → Use external display as a second monitor* (on by default). If you close that window, turn the switch off and on to bring it back.
+- Mouse, touch and keyboard work on both displays.
+- Connect the display before or after you type `start`. After it, the window can take some seconds to appear: DeX probably puts its own desktop above windows that open while it is starting, so the app
+  opens the window again when it is covered or closed in the first minute, unless you have already used it. Builds before `93f9fd7` only worked when the display was connected first.
+- The monitor has the size of that window. On a wireless TV through Samsung DeX it opened as a small one (864x545 on a display of 1600x900) instead of filling the TV. This build asks
+  Android and DeX for the full screen; whether DeX grants it was not confirmed yet. Making the window bigger by hand makes the monitor bigger.
+- Displays above 3440x1600 are drawn at half the resolution, to spare the GPU.
+- The order is fixed: the display settings of XFCE cannot move or resize the monitors. XFCE would ask what to do with each new display; `start` turns that question off, unless you have
+  chosen something in *Settings → Display → Advanced*. On a desktop that is already open: `xfconf-query -c displays -p /Notify -n -t int -s 0`.
+
+**How it works.** Android gives an app one window per display, and Termux:X11 has one X screen. The X server now has a second RandR output: the X screen grows to the right, and the app draws that part in another
+window, on the external display. Programs see an ordinary extended desktop. Two desktops side by side (`-tag`, which upstream has) would not do: a program cannot move from one X server to another.
+
+**Tested:** on the author's tablet, with a Samsung TV through wireless DeX (connected before and after `start`, dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
+displays ([`.github/second-monitor`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/no-touchpad-pinch-defaults/.github/second-monitor)): plugging and unplugging,
+other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, and Wine seeing one monitor, then two. Not tested: displays connected by cable, and other brands.
+
+## The older build
 
 | Item | Value |
 |---|---|
@@ -44,21 +70,20 @@ and they can only be downloaded while signed in to GitHub. They were still avail
 you use.
 
 The two APKs from that run are stored in this repository: [`apk/`](../apk/) (with `SHA256SUMS`; see
-[`apk/README.md`](../apk/README.md)). **The author uses `termux-x11-universal-debug.apk`.**
+[`apk/README.md`](../apk/README.md)). They have only the touchpad change.
 
-### Newer build: same fork **with the author's settings as defaults** (recommended)
+## The build used (recommended)
 
-A second build, [run 51635043682](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51635043682)
-(branch `no-touchpad-pinch-defaults`, commit `e7c308a`, 2026-12-24), changes only the **default values**
-of 12 preferences ([`patches/termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch),
-the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
+[Run 51941182976](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51941182976)
+(branch `no-touchpad-pinch-defaults`, commit `a82e41c`, 2026-12-26) also has the second monitor and other **default values**
+for 12 preferences (the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
 
 - `termux-x11-universal-debug-defaults.apk`
 - `termux-x11-universal-sharedUid-debug-defaults.apk`
 
-Checked on the built files (not on the tablet): `unzip -t` clean; package `com.termux.x11`, version code 15; **same signing
+Checked on the built files: `unzip -t` clean; package `com.termux.x11`, version code 15; **same signing
 certificate** as the earlier APKs; and the 12 `defaultValue`s read back from the compiled `res/xml/preferences.xml`
-have the new values (table below). This is why a fresh install already matches the screenshots in the next section.
+have the new values (table below). This is why a fresh install already matches the screenshots below.
 
 > **Defaults only apply when the app has no saved preferences** (fresh install, or after clearing the app's data).
 > Updating over an existing install keeps what was saved. To force the values on any Termux:X11 (including the official
@@ -66,8 +91,8 @@ have the new values (table below). This is why a fresh install already matches t
 
 ## Which APK to install
 
-- `termux-x11-universal-debug.apk` — the regular variant, **the one the author uses**.
-- `termux-x11-universal-sharedUid-debug.apk` (artifact `termux-x11-sharedUid-debug`) — according to the upstream
+- `termux-x11-universal-debug-defaults.apk` — the regular variant, **the one the author uses**.
+- `termux-x11-universal-sharedUid-debug-defaults.apk` (artifact `termux-x11-sharedUid-debug`) — according to the upstream
   README, Android gives less CPU time to apps that are not on screen, and this variant runs as part of Termux itself so
   Termux is not slowed down while Termux:X11 is in front. Pick this one if you see slowdowns. It only works with the Termux app installed
   **from GitHub**, not from F-Droid (the signatures must match).
@@ -98,14 +123,14 @@ The script prints the state Android reports after the request instead of assumin
 1. **normal** — the official *nightly* build from [termux/termux-x11](https://github.com/termux/termux-x11), downloaded
    from GitHub (`.../releases/download/nightly/termux-x11-default-release.apk`, or `termux-x11-sharedUid-release.apk`; upstream
    renamed them in December 2026). Nothing to verify against (the nightly changes), so it prints the SHA-256 of what it downloaded. Pinch on the touchpad **zooms** the X11 screen.
-2. **no_pinch** — the author's build from [`apk/`](../apk/) (the `-defaults` one: no touchpad pinch **and** the
+2. **no_pinch** — the author's build from [`apk/`](../apk/) (the `-defaults` one: no touchpad pinch, a second monitor **and** the
    settings below preset), no internet needed; the SHA-256 is **checked against `apk/SHA256SUMS`** and the script
-   refuses to install on a mismatch. Touchpad pinch does **not** zoom. (`X11_CHOICE=nopinch-plain` installs the older
-   build without the preset settings.)
+   refuses to install on a mismatch. (`X11_CHOICE=nopinch-plain` installs the older
+   build, with only the touchpad change.)
 3. **skip** — already installed, or you will install it yourself.
 
 Then it installs the APK: with root through `pm install` (no screens); otherwise through `termux-open`, and you confirm
-*Install* on the Android screen. **Signing:** upstream signs all its builds, the nightly included, with the test key kept in its own repository
+*Install* on the Android screen. It stops if the desktop is open, because replacing the app would take its screen away. **Signing:** upstream signs all its builds, the nightly included, with the test key kept in its own repository
 (`testkey_untrusted.jks`), and the fork has the same file. The four APKs in `apk/` carry one and the same certificate. The official APK itself was not
 downloaded to compare, but the builds should update over each other. What does **not** update over each
 other are the **`universal`** and **`sharedUid`** variants (`sharedUid` declares `android:sharedUserId="com.termux"`): switching
@@ -116,11 +141,18 @@ Non-interactive use (for example from another script): `X11_CHOICE=normal|nopinc
 (default `universal`), `NO_ROOT=1` (never call `su`), and `SKIP_X11=1` on `install.sh` to skip this whole step. Without a
 terminal and without `X11_CHOICE` it skips the installation.
 
+**To update** an existing installation to a newer build, log out of XFCE and run, in Termux (your settings are kept):
+
+```sh
+cd ~/Office365_on_ARM64_Termux && git pull && X11_CHOICE=nopinch sh scripts/termux/install-x11.sh
+```
+
 Manual alternative: copy the APK from [`apk/`](../apk/) (check it with `sha256sum -c SHA256SUMS`) and install it by hand.
 
 > **Tested only with simulated commands** (a fake `su`, `pm`, `am`, `termux-open` and `curl`, run as an unprivileged user,
 > including an interactive terminal session). On the tablet, the installation from scratch of 2026-12-24 went through this step and the desktop
-> opened; the other paths (without root, the nightly, `sharedUid`) were not tried on a real device.
+> opened. On the next day the same tablet refused an APK handed to `pm install` through a pipe, so the script now copies it to `/data/local/tmp` first, which worked there.
+> The other paths (without root, the nightly, `sharedUid`) were not tried on a real device.
 
 ## Termux:X11 settings that this setup expects
 
@@ -143,6 +175,7 @@ install; with any other APK (or an existing install) set it by hand or run `su -
 | Pointer | Enable tap-to-move | **off** |
 | Pointer | Pan to follow cursor while zoomed in | **off** |
 | Output | Fullscreen | **on** |
+| Output | Use external display as a second monitor | **on** (only in this build) |
 | Output | Resolution mode | native; filtering bilinear; orientation auto; PIP off; hide cutout off; idle timeout *System* |
 | Other | Clipboard sharing | on (so `xclip` and copy/paste work between Android and the desktop) |
 | Other | Store prefs for secondary displays separately | off |
@@ -185,11 +218,11 @@ partition is touched. Without root: set the options by hand following the screen
 ## Build it yourself
 
 - **On GitHub Actions (what the author did):** fork [termux/termux-x11](https://github.com/termux/termux-x11), add the
-  patch (`git am patches/termux-x11-no-touchpad-pinch.patch`) on a branch, then run the **Build** workflow manually
-  (Actions → Build → Run workflow) and download the APK from the run's artifacts.
-- **Locally:** clone upstream with its submodules, apply the patch the same way and run `./gradlew assembleDebug`
+  three patches on a branch (`git am patches/termux-x11-no-touchpad-pinch.patch patches/termux-x11-defaults-author-settings.patch patches/termux-x11-second-monitor.patch`),
+  then run the **Build** workflow manually (Actions → Build → Run workflow) and download the APK from the run's artifacts.
+- **Locally:** clone upstream with its submodules, apply the patches the same way and run `./gradlew assembleDebug`
   (JDK 17 with the Android SDK/NDK; the upstream workflow uses Temurin 17). Not tested for this document.
 
-The patch applies cleanly on upstream `dc56088` (checked with `git am`). On newer upstream commits it may need a rebase.
+The patches apply cleanly on upstream `dc56088` (checked with `git am`). On newer upstream commits they may need a rebase.
 
 > The APKs are tracked in git (about 14 MB each). A GitHub **Release** on the fork would be a lighter long-term home if the files change often.

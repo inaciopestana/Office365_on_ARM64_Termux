@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [audhidden]
+        script: [generic before, generic adreno, generic software]
     timeout-minutes: 40
     container:
       image: ubuntu:26.04
@@ -21,4 +21,4 @@ jobs:
           apt-get update -qq; apt-get install -y -qq --no-install-recommends git ca-certificates sudo curl unzip mount util-linux >/dev/null
           useradd -m -s /bin/bash tab
       - uses: actions/checkout@v7
-      - run: bash .github/revtest/${{ matrix.script }}.sh
+      - run: set -- ${{ matrix.script }}; bash .github/revtest/$1.sh ${2:-}

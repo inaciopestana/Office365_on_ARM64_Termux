@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# ubuntu-chroot.sh -- Ubuntu 26.04 (resolute) chroot on the Galaxy Tab S9 (SM-X710)
-# with access to the Adreno GPU through /dev/kgsl-3d0 (Mesa Turnip/KGSL).
+# ubuntu-chroot.sh -- Ubuntu 26.04 (resolute) chroot on ARM64 Android devices with root (made and tested on the Galaxy Tab S9, SM-X710).
+# Adreno 6xx, 7xx and 8xx GPUs draw through /dev/kgsl-3d0 (Mesa Turnip/KGSL); with any other GPU the processor draws (software).
 #
 # SAFETY (designed for temporary root):
 #  - everything lives in /data/local/ubuntu (an ordinary folder in /data; no block devices or partitions)
@@ -10,7 +10,7 @@
 #    There is NO /dev/block inside the chroot (nobody can dd/mkfs the partitions)
 #  - /sys is mounted read-only
 #  - 'purge' refuses to delete while anything is mounted in the rootfs
-#  - when the tablet reboots everything is unmounted by itself; the rootfs stays in /data
+#  - when the device reboots everything is unmounted by itself; the rootfs stays in /data
 #
 # USAGE:
 #   (Termux, NO root)   sh ~/ubuntu-chroot.sh fetch
@@ -18,7 +18,7 @@
 #                       su -c "sh $HOME/ubuntu-chroot.sh install [user]"   (asks for the user name if you do not give one)
 #                       su -c "sh $HOME/ubuntu-chroot.sh start [user|root]"
 #                       su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  (once: XFCE in the chroot)
-#                       su -c "sh $HOME/ubuntu-chroot.sh desktop"          (Termux:X11 + XFCE + KGSL)
+#                       su -c "sh $HOME/ubuntu-chroot.sh desktop"          (Termux:X11 + XFCE)
 #                       su -c "sh $HOME/ubuntu-chroot.sh apps"             (menu: glmark2, Chrome, Claude, Thunar, docklike...)
 #                       su -c "sh $HOME/ubuntu-chroot.sh keyboard"         (keyboard layout; default ABNT2)
 #                       su -c "sh $HOME/ubuntu-chroot.sh chrome-language"  (Chrome's language; default pt-BR)
@@ -43,8 +43,6 @@ FILES=$TERMUX/home/tab-chroot-files   # apps/keyboard/XFCE settings (copied by i
 ROOT_DIR=/data/local/ubuntu
 R=$ROOT_DIR/rootfs
 BR=$R/run/rootbridge
-TAB_NAME=${TAB_NAME:-TabS9}   # name shown in the terminal: user@TabS9
-case $TAB_NAME in *[!A-Za-z0-9-]*) TAB_NAME=TabS9 ;; esac
 
 # options as environment variables (use: su -c "BIND_SDCARD=0 sh ... start")
 # BIND_SDCARD: Android's internal storage in /mnt/sdcard (1 = on, default; 0 = off)
@@ -56,6 +54,13 @@ SDCARD_SRC=${SDCARD_SRC:-}
 
 unset LD_PRELOAD
 PATH=/system/bin:/system/xbin:$TBIN:$PATH
+
+# name shown in the terminal (user@TabS9): the model of the device, unless TAB_NAME gives another
+if [ -z "${TAB_NAME:-}" ]; then
+  TAB_NAME=$(getprop ro.product.model 2>/dev/null | tr -c 'A-Za-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//')
+  case $TAB_NAME in SM-X71[0-9]*) TAB_NAME=TabS9 ;; esac
+fi
+case $TAB_NAME in ''|-*|*[!A-Za-z0-9-]*) TAB_NAME=Android ;; esac
 
 BB=$TBIN/busybox
 [ -x "$BB" ] || BB=/system/bin/toybox
@@ -74,6 +79,20 @@ guard_path() {
 }
 
 is_mnt() { grep -q " $1 " /proc/mounts; }
+
+# ---------------------------------------------------------------- which driver draws
+# adreno:   the GPU, with the Mesa of the folder mesa/ (Adreno 6xx, 7xx and 8xx, through /dev/kgsl-3d0)
+# software: everything else. The processor draws, with Ubuntu's own Mesa (llvmpipe)
+# GRAPHICS=adreno or GRAPHICS=software before 'install' chooses by hand. setup.sh has the same rule.
+gpu_model() { head -n1 /sys/class/kgsl/kgsl-3d0/gpu_model 2>/dev/null; }     # e.g. Adreno740v2
+graphics() {
+  case ${GRAPHICS:-} in adreno|software) echo "$GRAPHICS"; return ;; esac
+  [ -e /dev/kgsl-3d0 ] || { echo software; return; }
+  # an unknown or unreadable model counts as a new Adreno
+  case $(gpu_model | sed 's/^[^0-9]*//; s/[^0-9].*//') in [1-5][0-9][0-9]) echo software ;; *) echo adreno ;; esac
+}
+# what this Ubuntu was installed for: 10-kgsl.sh only exists with the Mesa for Adreno
+graphics_installed() { if [ -e "$R/etc/profile.d/10-kgsl.sh" ] && [ -e /dev/kgsl-3d0 ]; then echo adreno; else echo software; fi; }
 
 # ---------------------------------------------------------------- fetch (no root)
 cmd_fetch() {
@@ -104,7 +123,11 @@ cmd_fetch() {
 
   # --- Mesa with Turnip/KGSL for containers (ubuntu_resolute_arm64 build)
   # MESA_TARBALL=/path/mesa-...tar.gz uses a local tarball (e.g. the one of the repository, folder mesa/) instead of downloading the newest;
-  # MESA_SHA256=<hash> (optional) checks the hash of that file.
+  # MESA_SHA256=<hash> (optional) checks the hash of that file. MESA_TARBALL=none: not needed (the processor draws).
+  if [ "${MESA_TARBALL:-}" = none ]; then
+    info "done, without the Mesa for Adreno. Next step (root): su -c \"sh $0 install\""
+    return 0
+  fi
   if [ -n "${MESA_TARBALL:-}" ]; then
     [ -f "$MESA_TARBALL" ] || die "MESA_TARBALL does not exist: $MESA_TARBALL"
     mgot=$(sha256sum "$MESA_TARBALL" | cut -d' ' -f1)
@@ -144,9 +167,11 @@ cmd_check() {
   echo "/data:    $(grep ' /data ' /proc/mounts | head -n1)"
   df -h /data 2>/dev/null | tail -n1
   ls -l /dev/kgsl-3d0 2>&1
+  echo "graphics: $(graphics) ($(gpu_model | grep . || echo 'no Adreno found'))"
   ls -ld /dev/dma_heap /dev/ion 2>&1
   [ -f "$DL/rootfs.tar.gz" ] && echo "rootfs.tar.gz: ok" || echo "rootfs.tar.gz: missing (run fetch)"
-  [ -f "$DL/mesa.tar.gz" ]   && echo "mesa.tar.gz:   ok" || echo "mesa.tar.gz:   missing (run fetch)"
+  if [ "$(graphics)" = software ]; then echo "mesa.tar.gz:   not needed"
+  elif [ -f "$DL/mesa.tar.gz" ]; then echo "mesa.tar.gz:   ok"; else echo "mesa.tar.gz:   missing (run fetch)"; fi
 }
 
 # ---------------------------------------------------------------- mount / umount
@@ -430,8 +455,8 @@ fi
 
 if [ "$phase" = gpu-post ]; then
   ldconfig
-  # keeps apt from overwriting the Mesa with KGSL
-  apt-mark hold libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers
+  # keeps apt from overwriting the Mesa with KGSL. With Ubuntu's own Mesa there is nothing to keep
+  [ "${2:-adreno}" = software ] || apt-mark hold libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers
   apt-get clean   # the packages already installed only take space
 fi
 INSIDE_EOF
@@ -461,7 +486,8 @@ cmd_install() {
   need_root install
   guard_path
   [ -f "$DL/rootfs.tar.gz" ] || die "missing $DL/rootfs.tar.gz (run: sh $0 fetch, in Termux without root)"
-  [ -f "$DL/mesa.tar.gz" ]   || die "missing $DL/mesa.tar.gz (run: sh $0 fetch)"
+  G=$(graphics)
+  [ "$G" = software ] || [ -f "$DL/mesa.tar.gz" ] || die "missing $DL/mesa.tar.gz (run: sh $0 fetch)"
   [ ! -e "$R/etc" ] || die "there is already a rootfs in $R (use 'purge' to start over)"
   [ -x "$TBIN/tar" ] || die "please install Termux's tar: pkg install tar"
 
@@ -484,12 +510,14 @@ cmd_install() {
   mkdir -p "$R/root" "$R/etc/profile.d"
   echo "$U" > "$ROOT_DIR/user"
 
-  # Mesa/KGSL variables (profile.d for login shells; /etc/environment for the rest)
-  cat > "$R/etc/profile.d/10-kgsl.sh" <<'KGSL_EOF'
+  if [ "$G" = adreno ]; then
+    # Mesa/KGSL variables (profile.d for login shells; /etc/environment for the rest)
+    cat > "$R/etc/profile.d/10-kgsl.sh" <<'KGSL_EOF'
 export MESA_LOADER_DRIVER_OVERRIDE=kgsl
 export TU_DEBUG=noconform
 KGSL_EOF
-  printf 'MESA_LOADER_DRIVER_OVERRIDE=kgsl\nTU_DEBUG=noconform\n' >> "$R/etc/environment"
+    printf 'MESA_LOADER_DRIVER_OVERRIDE=kgsl\nTU_DEBUG=noconform\n' >> "$R/etc/environment"
+  fi
 
   write_inside_script
   do_mount
@@ -502,11 +530,14 @@ KGSL_EOF
     PW=
   fi
 
-  info "installing Ubuntu's Mesa + the Mesa with KGSL on top"
+  if [ "$G" = adreno ]; then info "installing Ubuntu's Mesa + the Mesa with KGSL on top ($(gpu_model))"
+  else info "installing Ubuntu's Mesa. No Adreno 6xx, 7xx or 8xx GPU: the processor draws everything, which is slower"; fi
   enter root /bin/bash /root/setup-inside.sh gpu-pre || { do_umount; die "gpu-pre failed"; }
-  "$TBIN/tar" -xzpf "$DL/mesa.tar.gz" -C "$R" --numeric-owner --no-overwrite-dir \
-    || { do_umount; die "could not extract the KGSL Mesa"; }
-  enter root /bin/bash /root/setup-inside.sh gpu-post || { do_umount; die "gpu-post failed"; }
+  if [ "$G" = adreno ]; then
+    "$TBIN/tar" -xzpf "$DL/mesa.tar.gz" -C "$R" --numeric-owner --no-overwrite-dir \
+      || { do_umount; die "could not extract the KGSL Mesa"; }
+  fi
+  enter root /bin/bash /root/setup-inside.sh gpu-post "$G" || { do_umount; die "gpu-post failed"; }
 
   do_umount
   : > "$ROOT_DIR/name.done"
@@ -553,7 +584,7 @@ write_start_desktop() {
 #!/bin/bash
 # runs as the chroot user; called by the 'desktop' command of ubuntu-chroot.sh
 # options (create the empty file in the user's home):
-#   ~/.nogpu  -> software rendering (llvmpipe), without KGSL
+#   ~/.nogpu  -> software rendering (llvmpipe), without KGSL. By itself where there is no Adreno GPU, or Ubuntu was installed without its driver
 #   ~/.comp   -> turns on the xfwm4 compositor (OFF by default: with Zink/Turnip
 #                on Termux:X11 it tends to leave the screen white; the apps still use KGSL)
 export DISPLAY=:0
@@ -564,13 +595,15 @@ export XDG_RUNTIME_DIR=/tmp/runtime-$(id -u)
 rm -rf "$XDG_RUNTIME_DIR"
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11
-if [ -f "$HOME/.nogpu" ]; then
+if [ -f "$HOME/.nogpu" ] || [ ! -e /dev/kgsl-3d0 ] || [ ! -e /etc/profile.d/10-kgsl.sh ]; then
+  echo "graphics: software (the processor draws)"
   unset MESA_LOADER_DRIVER_OVERRIDE VK_LOADER_DRIVERS_DISABLE
   export LIBGL_ALWAYS_SOFTWARE=1
 else
+  echo "graphics: Adreno GPU"
   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TU_DEBUG=noconform
   # Vulkan: hides llvmpipe (CPU) so that Wine/DXVK use Turnip (Adreno) and not the CPU
-  [ -e /dev/kgsl-3d0 ] && export VK_LOADER_DRIVERS_DISABLE='*lvp*'
+  export VK_LOADER_DRIVERS_DISABLE='*lvp*'
 fi
 # stale session/ICE state can leave the 2nd run with an empty screen
 rm -f "$HOME/.ICEauthority"
@@ -1137,7 +1170,7 @@ cmd_desktop() {
   rm -f "$R/etc/profile.d/11-vulkan.sh"
   cat > "$R/etc/profile.d/11-vulkan.sh" <<'VK_EOF'
 # hides llvmpipe (CPU) from Vulkan when there is a KGSL GPU (Turnip/Adreno)
-if [ -e /dev/kgsl-3d0 ] && [ ! -f "$HOME/.nogpu" ]; then
+if [ -e /dev/kgsl-3d0 ] && [ -e /etc/profile.d/10-kgsl.sh ] && [ ! -f "$HOME/.nogpu" ]; then
   export VK_LOADER_DRIVERS_DISABLE='*lvp*'
 fi
 VK_EOF
@@ -1159,6 +1192,7 @@ VK_EOF
 
   audio_client
   terminal_name "$u"
+  [ "$(graphics_installed)" = adreno ] || info "no Adreno 6xx, 7xx or 8xx driver in use: the processor draws everything, which is slower (docs/05)"
 
   # performance governor: OFF by default (opt-in: touch /data/local/ubuntu/perf)
   if [ -e "$ROOT_DIR/perf" ]; then perf_on; fi
@@ -1261,6 +1295,7 @@ case $cmd in
   perf)    cmd_perf "$@" ;;
   status)  cmd_status "$@" ;;
   purge)   cmd_purge "$@" ;;
+  graphics) graphics ;;                 # which driver draws; used by install-all.sh
   valid-user) valid_user "${1:-}" ;;   # used by install-all.sh
   *) sed -n '2,34p' "$0" ;;
 esac
