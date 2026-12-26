@@ -1,0 +1,115 @@
+#!/bin/bash
+# wine (tab-chroot) -- the modified Soda (Wine + FEX) that Office 365 uses, for your other Windows programs.
+#   wine program.exe | winecfg | wineboot -u | wineserver -k
+# The programs go to ~/.wine, or to the folder in WINEPREFIX. The folder of Office is never used here: Office opens with 'office365'.
+#
+# The first time that a folder is used, it gets the scale of the desktop (150% by default), the dark look and the links in Chrome.
+# After that it is yours: what you change in winecfg stays. To apply the look again, or to go back to the light one:
+#   WINE_LOOK=dark wine      WINE_LOOK=light wine
+# WINE_RUNNER=/folder uses another runner. Wine's messages are off; to see them: WINEDEBUG=fixme-all wine program.exe
+set -u
+me=$(basename "$0")
+die() { echo "$me: $*" >&2; exit 1; }
+
+# the runner and the folder of Office, from its settings: the command follows the updates of Soda by itself
+conf=${OFFICE365_CONF:-$HOME/.config/office365/environment.sh}
+R=${WINE_RUNNER:-}; O=
+if [ -r "$conf" ]; then
+  [ -n "$R" ] || R=$(. "$conf" >/dev/null 2>&1; printf %s "${O365_RUNNER:-}")
+  O=$(. "$conf" >/dev/null 2>&1; printf %s "${O365_PREFIX:-}")
+fi
+if [ ! -x "$R/bin/wine" ] && [ -z "${WINE_RUNNER:-}" ]; then
+  R=$(ls -dt "$HOME"/.local/share/office365/runners/soda-* "$HOME"/.local/share/bottles/runners/soda-* 2>/dev/null | head -n 1)
+fi
+[ -x "$R/bin/wine" ] || die "Soda is not installed yet. It comes with Office: office365 install"
+
+P=$(realpath -m -- "${WINEPREFIX:-$HOME/.wine}")
+if [ -n "$O" ] && [ "$P" = "$(realpath -m -- "$O")" ]; then die "$P is the folder of Office. Open Office with: office365 word"; fi
+
+export WINEPREFIX=$P FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu
+export WINEDEBUG=${WINEDEBUG:--all} DISPLAY=${DISPLAY:-:0}
+export RES_OPTIONS=${RES_OPTIONS:-"single-request-reopen timeout:1 attempts:4"}      # name lookups took 10 s in the Android chroot
+unset SODA_IDENTITY_BRIDGE_SOCKET OFFICE365_NAMES
+W=$R/bin/wine
+
+case $me in
+  wineserver) exec "$R/bin/wineserver" "$@" ;;
+  wine) case ${1:-} in --version|--help) exec "$W" "$@" ;; esac ;;
+  *) set -- "$me" "$@" ;;      # winecfg, wineboot
+esac
+
+# ------------------------------------------------------------------ the look of the folder, once
+MARK=$P/.tab-chroot-look
+desktop_dpi() {
+  local d
+  d=$(xrdb -query 2>/dev/null | sed -n 's/^Xft\.dpi:[[:space:]]*\([0-9]*\).*/\1/p')
+  [ -n "$d" ] || d=$(sed -n 's/.*name="DPI" type="int" value="\([0-9]*\)".*/\1/p' "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml" 2>/dev/null)
+  case $d in ''|*[!0-9]*) d=144 ;; esac
+  [ "$d" -ge 96 ] && [ "$d" -le 480 ] || d=144
+  echo "$d"
+}
+colors() { # name = red green blue; the same greys as the Adwaita-dark theme of the desktop
+  while IFS='=' read -r n v; do [ -z "$n" ] || printf '"%s"="%s"\n' "$n" "$v"; done
+}
+look() { # look dark|light
+  printf 'Windows Registry Editor Version 5.00\n\n[HKEY_CURRENT_USER\\Control Panel\\Desktop]\n"LogPixels"=dword:%08x\n\n' "$(desktop_dpi)"
+  # smooth letters in menus and boxes; links in Chrome, with the command that keeps its keys (docs/07); documents stay with the programs of Linux
+  printf '[HKEY_CURRENT_USER\\Software\\Wine\\Fonts]\n"SmoothText"="Y"\n\n[HKEY_CURRENT_USER\\Software\\Wine\\FileOpenAssociations]\n"Enable"="N"\n\n'
+  [ ! -x "$HOME/.local/bin/chrome-launch" ] || printf '[HKEY_CURRENT_USER\\Software\\Wine\\WineBrowser]\n"Browsers"="%s"\n\n' "$HOME/.local/bin/chrome-launch"
+  # programs that follow Windows ask for this one
+  local light=0; [ "$1" = dark ] || light=1
+  printf '[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize]\n"AppsUseLightTheme"=dword:%08x\n"SystemUsesLightTheme"=dword:%08x\n\n' $light $light
+  # Wine only has a light theme: the dark look is the classic drawing with dark colours. The light one is Wine's own
+  printf '[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager]\n"ThemeActive"="%s"\n\n[-HKEY_CURRENT_USER\\Control Panel\\Colors]\n\n' $light
+  [ "$1" = dark ] || return 0
+  printf '[HKEY_CURRENT_USER\\Control Panel\\Colors]\n'
+  colors <<'C'
+ActiveBorder=53 53 53
+ActiveTitle=47 47 47
+AppWorkSpace=36 36 36
+Background=30 30 30
+ButtonAlternateFace=60 60 60
+ButtonDkShadow=24 24 24
+ButtonFace=53 53 53
+ButtonHilight=68 68 68
+ButtonLight=62 62 62
+ButtonShadow=112 112 112
+ButtonText=238 238 236
+GradientActiveTitle=47 47 47
+GradientInactiveTitle=53 53 53
+GrayText=145 145 143
+Hilight=21 83 158
+HilightText=255 255 255
+HotTrackingColor=98 160 234
+InactiveBorder=53 53 53
+InactiveTitle=53 53 53
+InactiveTitleText=145 145 143
+InfoText=238 238 236
+InfoWindow=60 60 60
+Menu=53 53 53
+MenuBar=53 53 53
+MenuHilight=21 83 158
+MenuText=238 238 236
+Scrollbar=45 45 45
+TitleText=238 238 236
+Window=45 45 45
+WindowFrame=24 24 24
+WindowText=238 238 236
+C
+}
+
+if [ ! -e "$MARK" ] || [ -n "${WINE_LOOK:-}" ]; then
+  L=${WINE_LOOK:-dark}
+  case $L in dark|light) ;; *) die "WINE_LOOK is dark or light" ;; esac
+  if [ ! -e "$P/system.reg" ]; then
+    echo "$me: preparing $P for Windows programs (only the first time, about 1 minute)..." >&2
+    mkdir -p -- "$P" || die "could not create $P"
+    "$W" wineboot -i >/dev/null 2>&1 || die "Wine could not prepare $P. To see why: WINEDEBUG=err+all $W wineboot -i"
+  fi
+  F=$(mktemp --suffix=.reg) || die "no temporary file"
+  look "$L" > "$F"
+  if "$W" regedit /S "Z:${F//\//\\}" >/dev/null 2>&1; then echo "$L" > "$MARK"; else echo "$me: warning: the scale and the colours could not be set" >&2; fi
+  rm -f "$F"
+  [ $# -gt 0 ] || { echo "$me: $P now has the $L look; it is seen in the programs opened from now on"; exit 0; }
+fi
+exec "$W" "$@"

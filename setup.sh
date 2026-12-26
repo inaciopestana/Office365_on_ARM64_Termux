@@ -85,7 +85,7 @@ pick() { # pick <default> <name...>: reads numbers separated by commas and leave
     printf 'Numbers from 1 to %s, please: ' $#
   done
 }
-PROGRAMS="glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip zapfast"
+PROGRAMS="glmark2 screenshooter mousepad taskmanager thunar docklike fileroller papirus chrome claude xclip zapfast audacious"
 split_apps() { # APPS -> $LIST (the other programs) and $OD (the OneDrive folder, which has a question of its own)
   OD=no; LIST=
   case $APPS in all) OD=yes; LIST=all; return ;; none) LIST=none; return ;; esac
@@ -132,7 +132,7 @@ options() { # the list of what will be installed; Enter accepts everything
          printf 'Number [1]: '; pick author author plain; case $PICKED in author|plain) LOOK=$PICKED ;; esac
          if [ "$LOOK" = author ]; then echo "  Scale:  1 100%   2 125%   3 150%   4 175%   5 200%"; printf 'Number [3]: '; pick 144 96 120 144 168 192
            case $PICKED in none|*,*) ;; *) XFCE_DPI=$PICKED ;; esac; fi ;;
-      5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip   12 zapfast"
+      5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip   12 zapfast   13 audacious"
          echo "  (0 = none. Chrome is always installed with Office: the sign-in needs it)"
          printf 'Numbers separated by commas [all]: '; pick all $PROGRAMS; LIST=$PICKED; join_apps ;;   # one word for each program
       6) echo "  1 author's build: an external display is a second monitor, a pinch on the touchpad does not zoom; comes configured (recommended)"

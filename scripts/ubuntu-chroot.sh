@@ -23,7 +23,7 @@
 #                       su -c "sh $HOME/ubuntu-chroot.sh keyboard"         (keyboard layout; default ABNT2)
 #                       su -c "sh $HOME/ubuntu-chroot.sh chrome-language"  (Chrome's language; default pt-BR)
 #                       su -c "sh $HOME/ubuntu-chroot.sh xfce-config"      (the author's XFCE settings: panel, 150% DPI...)
-#                       su -c "sh $HOME/ubuntu-chroot.sh integration"      (sound for ALSA programs, Windows' own files hidden in Thunar; part of desktop-install)
+#                       su -c "sh $HOME/ubuntu-chroot.sh integration"      (sound for ALSA programs, Windows' own files hidden in Thunar, the wine command; part of desktop-install)
 #                       su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"        (recommended Termux:X11 settings)
 #                       su -c "sh $HOME/ubuntu-chroot.sh office"           (Office 365 dependencies; the rest runs by itself in the desktop)
 #                       su -c "sh $HOME/ubuntu-chroot.sh run apt update"   (command as root in the chroot)
@@ -727,7 +727,7 @@ cmd_desktop_install() {
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/thunar-hidden.so chroot/thunar-hidden.list; do
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so; do
     [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
   [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
@@ -737,9 +737,15 @@ install_helpers() {
   tr -d '\r' < "$FILES/chroot/chrome-launch"    > "$R/usr/local/share/tab-chroot/chrome-launch"
   tr -d '\r' < "$FILES/chroot/onedrive-folder"  > "$R/usr/local/share/tab-chroot/onedrive-folder"
   chmod 755 "$R/usr/local/share/tab-chroot/onedrive-folder"
-  # through a new file: Thunar may be using the old library
-  cp "$FILES/chroot/thunar-hidden.so" "$R/usr/local/share/tab-chroot/thunar-hidden.so.new" && chmod 644 "$R/usr/local/share/tab-chroot/thunar-hidden.so.new" \
-    && mv -f "$R/usr/local/share/tab-chroot/thunar-hidden.so.new" "$R/usr/local/share/tab-chroot/thunar-hidden.so"
+  # through a new file: the program may be using the old library
+  for f in thunar-hidden.so audacious-tray.so; do
+    cp "$FILES/chroot/$f" "$R/usr/local/share/tab-chroot/$f.new" && chmod 644 "$R/usr/local/share/tab-chroot/$f.new" && mv -f "$R/usr/local/share/tab-chroot/$f.new" "$R/usr/local/share/tab-chroot/$f"
+  done
+  tr -d '\r' < "$FILES/chroot/wine-soda" > "$R/usr/local/share/tab-chroot/wine-soda"
+  # already installed: gets the new version
+  if [ -f "$R/usr/local/bin/wine" ] && [ ! -L "$R/usr/local/bin/wine" ] && grep -q tab-chroot "$R/usr/local/bin/wine"; then
+    cp "$R/usr/local/share/tab-chroot/wine-soda" "$R/usr/local/bin/wine.new" && chmod 755 "$R/usr/local/bin/wine.new" && mv -f "$R/usr/local/bin/wine.new" "$R/usr/local/bin/wine"
+  fi
   tr -d '\r' < "$FILES/chroot/thunar-hidden.list" > "$R/usr/local/share/tab-chroot/thunar-hidden.list"; chmod 644 "$R/usr/local/share/tab-chroot/thunar-hidden.list"
   # already installed: gets the new version (the item 'onedrive' of tab-apps installs it)
   if [ -f "$R/usr/local/bin/onedrive-folder" ] && ! cmp -s "$R/usr/local/share/tab-chroot/onedrive-folder" "$R/usr/local/bin/onedrive-folder"; then

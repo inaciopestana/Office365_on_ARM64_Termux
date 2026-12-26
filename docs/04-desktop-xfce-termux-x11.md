@@ -74,6 +74,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `claude` | Claude Desktop for Linux (beta) | official apt repository ([07](07-chrome-and-claude.md)) |
 | `xclip` | copies what a command prints to the clipboard | `xclip` |
 | `zapfast` | [ZapFast](https://zapfast.rocks), an unofficial native WhatsApp client | its signed apt repository ([07](07-chrome-and-claude.md#zapfast-whatsapp)) |
+| `audacious` | Audacious, a music player, with a [play/pause button in the tray](#audacious-in-the-tray) | `audacious` |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
@@ -81,6 +82,15 @@ them if you do not want that look. The shortcut is applied **once** by an autost
 (it needs the XFCE settings daemon), only if the screenshooter is installed, and it is not re-added if you delete it later.
 Some keyboard-shortcut details of xfce4-settings (whether a custom entry is honoured without the `override` flag) were not
 verified on the device. `glmark2` quick test: `glmark2-es2 --off-screen` or just `glmark2` inside the desktop.
+
+## Audacious in the tray
+
+With the plugin *Status Icon* on (*Services → Plugins → General*), Audacious has an icon in the tray. Here it has the same size as the ones of other programs, and beside it there is a
+button that plays or pauses with one click and shows which of the two it does. Audacious already had this in its icon: the middle button of the mouse pauses, the wheel changes the volume, and the
+right button opens a menu.
+
+It is a small library that is loaded only into Audacious ([`scripts/chroot/audacious-tray/`](../scripts/chroot/audacious-tray/audacious-tray.c), with its source), through
+`/usr/local/bin/audacious`. It is for the GTK interface, the one that Ubuntu's package opens.
 
 ## Files that Windows creates, hidden in Thunar
 

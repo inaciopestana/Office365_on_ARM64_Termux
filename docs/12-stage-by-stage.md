@@ -75,7 +75,7 @@ cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-al
 ```
 
 Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one (1.4 GB). At the end it asks about
-the old ones; one is kept to [go back to](09-soda.md#going-back) unless you say otherwise. Programs that joined the default list later (xclip, ZapFast, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
+the old ones; one is kept to [go back to](09-soda.md#going-back) unless you say otherwise. Programs that joined the default list later (xclip, ZapFast, Audacious, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
 Nothing is ever removed by unticking it. Until 24 December 2026 the scripts were in Portuguese: an installation made with them is converted by itself.
 
 An installed Termux:X11 is kept. To replace it with the newest build of this repository, see [02b](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks), or choose it in item 6.

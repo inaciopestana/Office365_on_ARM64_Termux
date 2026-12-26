@@ -163,3 +163,17 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, a focus event
 in a program with two windows, and the loading of the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
 the release.
+
+## Other Windows programs: the `wine` command
+
+In the desktop's terminal, `wine program.exe` uses this same Soda, and so do `winecfg`, `wineboot` and `wineserver`. It is [`scripts/chroot/wine-soda`](../scripts/chroot/wine-soda), placed in
+`/usr/local/bin` by the `integration` step; it follows the updates of Soda by itself.
+
+- **Folder:** `~/.wine`, or the one in `WINEPREFIX`. The folder of Office (`~/.wine-office365`) is refused, so nothing done here can disturb Office.
+- **First time in each folder:** it gets the scale of the desktop (150% by default), dark colours, smooth letters in menus and links that open in Chrome. Documents of Linux are not associated with
+  Windows programs. After that the folder is yours: what you change in `winecfg` stays.
+- **Look again:** `WINE_LOOK=dark wine` or `WINE_LOOK=light wine` (with `WINEPREFIX=...` before it for another folder). A program that mixes its own colours with the ones of Windows can come out
+  hard to read in the dark look; the light one solves it.
+- Wine's messages are off. To see them: `WINEDEBUG=fixme-all wine program.exe`. Another runner: `WINE_RUNNER=/folder`.
+
+Tested with Soda r7 on a clean Ubuntu 26.04 ARM64: new and existing folders, winecfg, Notepad, WordPad, Registry Editor and Task Manager. Each program of yours is a test of its own.
