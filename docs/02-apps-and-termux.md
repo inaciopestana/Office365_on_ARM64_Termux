@@ -6,7 +6,7 @@
 |---|---|---|
 | **Termux** | shell; runs `start` and `su` | the Termux project's [GitHub releases](https://github.com/termux/termux-app/releases) (file ending in `arm64-v8a.apk`) or F-Droid (**not** the Play Store version). The `sharedUid` variant of Termux:X11 needs the one from **GitHub** |
 | **Termux:X11** (APK, package `com.termux.x11`) | screen for the XFCE desktop | the author uses a **fork with a second monitor and without touchpad pinch-zoom**: see [02b](02b-termux-x11-no-pinch.md). The stock app also works, without these two: [termux/termux-x11](https://github.com/termux/termux-x11/releases/tag/nightly) (nightly) |
-| **KernelSU manager** | authorizing Termux's `su` | KernelSU for Samsung [`samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), used by the author; see [step 0](01-temporary-root-dfroot.md) |
+| **Root manager** | authorizing Termux's `su` | the one of your root. The author uses KernelSU for Samsung [`samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2); see [step 0](01-temporary-root-dfroot.md) |
 | *(optional)* Termux:API | only to try the microphone ([06](06-storage-and-audio.md)) | same source as Termux |
 
 The X server used is **the one inside the Termux:X11 APK**: `ubuntu-chroot.sh` starts it as root through
@@ -44,8 +44,8 @@ commands, enough for Ubuntu and XFCE; for the commands listed above, clone the r
 
 ```sh
 sh scripts/termux/device-info.sh
-su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, /dev/kgsl-3d0, downloads
+su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, graphics, downloads
 ```
 
-`check` must show `uid: 0` and a `/dev/kgsl-3d0`. `install` requires at least **3 GB free** in `/data`, and
+`check` must show `uid: 0`. The line `graphics:` says who will draw: `adreno` (the GPU) or `software` (the processor), see [05](05-gpu-mesa-kgsl.md#which-gpus). `install` requires at least **3 GB free** in `/data`, and
 `office` another **10 GB**; plan for about 15 GB in all (about 10 GB stay in use).

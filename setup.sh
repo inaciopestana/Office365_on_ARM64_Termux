@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# From a freshly installed Termux to Ubuntu 26.04 with XFCE, Word, Excel and PowerPoint, in one command (temporary root active,
-# Termux authorized in KernelSU: docs/01):
+# From a freshly installed Termux to Ubuntu 26.04 with XFCE, Word, Excel and PowerPoint, in one command (root active and
+# Termux authorized in its manager, such as KernelSU: docs/01):
 #
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_on_ARM64_Termux/main/setup.sh)"
 #
@@ -11,16 +11,39 @@ set -u
 REPO_NAME=Office365_on_ARM64_Termux
 REPO_URL=https://github.com/inaciopestana/$REPO_NAME
 ANSWERS=$HOME/.office365-setup
+GPU=; GPU_MODEL=
 
 quit() { echo; echo "STOPPED: $*"; exit 1; }
 as_root() { su -c "$1"; }
 
 check_place() {
   case "${PREFIX:-}" in */com.termux/*) ;; *) quit "run this inside Termux (without su)" ;; esac
+  case $(uname -m) in aarch64|arm64) ;; *) quit "this needs a 64-bit ARM device and the 64-bit Termux (the file that ends in arm64-v8a.apk); here it is $(uname -m)" ;; esac
   [ "$(id -u)" != 0 ] || quit "run it WITHOUT root; the script calls su when it needs to"
-  [ "$(as_root 'id -u' 2>/dev/null)" = 0 ] || quit "no root. Activate temporary root and authorize Termux in KernelSU first: $REPO_URL/blob/main/docs/01-temporary-root-dfroot.md"
+  [ "$(as_root 'id -u' 2>/dev/null)" = 0 ] || quit "no root. Activate root and authorize Termux in its manager (KernelSU, for example) first: $REPO_URL/blob/main/docs/01-temporary-root-dfroot.md"
 }
 ubuntu_ready() { [ "$(as_root "[ -e /data/local/ubuntu/installed ] || [ -e /data/local/ubuntu/rootfs/usr/bin/startxfce4 ] && echo yes")" = yes ]; }
+
+# Which driver draws: the same rule of ubuntu-chroot.sh, which is not here yet the first time. Asked only once.
+graphics() { # "adreno" or "software", and the model of the GPU if it is an Adreno, in $GPU and $GPU_MODEL
+  [ -z "$GPU" ] || return 0
+  GPU_MODEL=$(as_root '[ ! -e /dev/kgsl-3d0 ] || { m=$(head -n1 /sys/class/kgsl/kgsl-3d0/gpu_model); echo "${m:-Adreno}"; }' 2>/dev/null)
+  case ${GRAPHICS:-} in
+    adreno|software) GPU=$GRAPHICS ;;
+    '') case $GPU_MODEL in
+          '') GPU=software ;;
+          *) case $(echo "$GPU_MODEL" | sed 's/^[^0-9]*//; s/[^0-9].*//') in [1-5][0-9][0-9]) GPU=software ;; *) GPU=adreno ;; esac ;;
+        esac ;;
+    *) quit "invalid GRAPHICS: $GRAPHICS (adreno or software)" ;;
+  esac
+}
+graphics_message() {
+  if [ "$GPU" = adreno ]; then echo "Graphics: ${GPU_MODEL:-Adreno}. The GPU draws, with the driver of this repository."
+  elif [ -n "${GRAPHICS:-}" ]; then echo "Graphics: the processor draws everything, as you asked with GRAPHICS=software."
+  else echo "Graphics: ${GPU_MODEL:-no Adreno GPU here}. The driver of this repository is only for Adreno 6xx, 7xx and 8xx, so the processor"
+    echo "          draws everything. It works, but slower."; fi
+}
+page_size() { sed -n 's/^KernelPageSize: *\([0-9]*\) kB.*/\1/p' /proc/self/smaps 2>/dev/null | head -n1; }   # in KB
 
 # the same rules of ubuntu-chroot.sh, which checks the name again
 valid_user() { # valid_user <name>: a new, ordinary Linux user name
@@ -68,6 +91,8 @@ check_answers() { # refuses anything unexpected before it goes into a command
   case $LOOK in author|plain) ;; *) quit "invalid LOOK: $LOOK (author or plain)" ;; esac
   case $APPS in ''|*[!a-z0-9,]*) quit "invalid APPS: $APPS" ;; esac
   case $X11_CHOICE in normal|nopinch|nopinch-plain|skip) ;; *) quit "invalid X11_CHOICE: $X11_CHOICE" ;; esac
+  # FEX, which runs the x86 part of Office, only works with 4 KB
+  case $OFFICE_APPS:$(page_size) in none:*|*:4|*:) ;; *) quit "the kernel of this device uses memory pages of $(page_size) KB, and Office only runs here with 4 KB. For the desktop without Office, put OFFICE_APPS=none before the command" ;; esac
 }
 pick() { # pick <default> <name...>: reads numbers separated by commas and leaves the names in $PICKED (0 = none)
   pk_d=$1; shift
@@ -106,6 +131,8 @@ join_apps() { # $LIST and $OD -> APPS
 }
 options() { # the list of what will be installed; Enter accepts everything
   split_apps
+  echo
+  graphics_message
   while :; do
     case $X11_CHOICE in nopinch*) x="author's build (second monitor, touchpad pinch does not zoom), already configured" ;; normal) x="official build" ;; *) x="keep the one already installed" ;; esac
     case $LOOK in author) l="author's: dock, clock, dark theme, wallpaper" ;; *) l="plain XFCE" ;; esac
@@ -179,6 +206,7 @@ ask_all() { # everything that needs a person before the installation starts
   fi
   defaults
   was_kb=$KB; was_look=$LOOK$XFCE_DPI
+  graphics
   ubuntu_ready || ask_user
   [ "$known" = 1 ] || [ ! -t 0 ] || options
   check_answers

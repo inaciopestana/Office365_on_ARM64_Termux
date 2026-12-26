@@ -5,7 +5,7 @@ installing only a part.
 
 ## What the single command does
 
-[`setup.sh`](../setup.sh) checks temporary root, asks everything at the beginning, selects Termux's main mirror and updates Termux (a fresh Termux with a new `git` and
+[`setup.sh`](../setup.sh) checks root, asks everything at the beginning, selects Termux's main mirror and updates Termux (a fresh Termux with a new `git` and
 old libraries fails with `CANNOT LINK EXECUTABLE`), downloads this repository to `~/Office365_on_ARM64_Termux` and calls
 [`scripts/termux/install-all.sh`](../scripts/termux/install-all.sh), which runs the stages below and ends in `start`.
 
@@ -37,6 +37,7 @@ Any of these before the command, for example `UBUNTU_USER=maria OFFICE_APPS=word
 | `LOOK`, `XFCE_DPI` | `author`, `144` | `plain` leaves XFCE as Ubuntu ships it; scale 96, 120, 144, 168 or 192 |
 | `APPS` | `all` | `none` or a list ([04](04-desktop-xfce-termux-x11.md#optional-apps-ubuntu-chrootsh-apps)). The [OneDrive folder](13-onedrive.md) is the item `onedrive`; in the questions it has a line of its own |
 | `X11_CHOICE` | `nopinch` | `normal`, `skip` ([02b](02b-termux-x11-no-pinch.md)); an installed Termux:X11 is kept |
+| `GRAPHICS` | looks at the GPU | `adreno` or `software` ([05](05-gpu-mesa-kgsl.md#which-gpus)); only counts when Ubuntu is installed |
 | `MESA=latest` | the build in `mesa/` | newest lfdevs release ([05](05-gpu-mesa-kgsl.md)) |
 | `NO_START=1` | opens the desktop at the end | |
 
@@ -53,10 +54,10 @@ git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux && cd Offic
 sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio, unzip
 sh scripts/termux/install.sh                 # asks which Termux:X11, installs it and ~/ubuntu-chroot.sh, start and chroot-audio
 sh scripts/termux/device-info.sh             # check build/kernel
-sh ~/ubuntu-chroot.sh fetch                  # Ubuntu 26.04 rootfs and KGSL Mesa (for the Mesa used with Office, see mesa/README.md)
+sh ~/ubuntu-chroot.sh fetch                  # Ubuntu 26.04 rootfs and KGSL Mesa (for the Mesa used with Office, see mesa/README.md; without an Adreno GPU: MESA_TARBALL=none before sh)
 
-# --- with temporary root active and Termux authorized in KernelSU ---
-su -c "sh $HOME/ubuntu-chroot.sh check"
+# --- with root active and Termux authorized in its manager ---
+su -c "sh $HOME/ubuntu-chroot.sh check"              # the line "graphics:" says who will draw
 su -c "sh $HOME/ubuntu-chroot.sh install"            # extracts, installs base + Mesa; asks for your user name and password
 su -c "sh $HOME/ubuntu-chroot.sh desktop-install"    # XFCE; offers the apps menu at the end
 su -c "sh $HOME/ubuntu-chroot.sh apps"               # other programs, see docs/04. Office needs Chrome

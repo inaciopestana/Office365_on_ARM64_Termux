@@ -1,5 +1,7 @@
 # Mesa (Turnip/KGSL) build used by the author
 
+For Adreno 6xx, 7xx and 8xx GPUs. On any other the installation does not use it ([docs/05](../docs/05-gpu-mesa-kgsl.md#which-gpus)).
+
 | | |
 |---|---|
 | File | `mesa-for-android-container_27.0.0-devel-20261221_ubuntu_resolute_arm64.zip` (as received; it contains the `.tar.gz` and a `sha256sums.txt`) |

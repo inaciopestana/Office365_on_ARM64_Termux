@@ -24,4 +24,4 @@ main_mirror() {
 { upgrade || main_mirror; } && pkg install -y curl tar busybox pulseaudio unzip || { echo "ERROR: pkg failed"; exit 1; }
 echo
 echo "OK. Next step: sh scripts/termux/install.sh"
-echo "Apps needed outside Termux: Termux:X11 (APK) and the root manager (KernelSU) of step 0."
+echo "Apps needed outside Termux: Termux:X11 (APK) and the root manager (KernelSU, for example) of step 0."

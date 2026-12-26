@@ -4,10 +4,14 @@
 |---|---|
 | `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. The [quick-start command](../README.md#quick-start) selects the main mirror by itself; or choose one with `termux-change-repo` |
 | `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. The [quick-start command](../README.md#quick-start) does it; or run `pkg upgrade` |
-| `su: not found` / `su -c id` does not show uid 0 | No root: redo [step 0](01-temporary-root-dfroot.md) (it disappears on every reboot) and authorize Termux in KernelSU |
+| `su: not found` / `su -c id` does not show uid 0 | No root: see [step 0](01-temporary-root-dfroot.md) (a temporary one disappears on every reboot) and authorize Termux in the root manager |
+| `this needs a 64-bit ARM device and the 64-bit Termux` | Install the Termux file that ends in `arm64-v8a.apk`. A 32-bit processor does not run any of this |
+| `the kernel of this device uses memory pages of 16 KB` | Office cannot run on it ([why](DEVICE.md#other-devices)); the desktop can: `OFFICE_APPS=none` before the command |
+| Everything is slow; `glxinfo -B` shows `llvmpipe` | The processor is drawing: this GPU is not an Adreno 6xx, 7xx or 8xx ([05](05-gpu-mesa-kgsl.md#which-gpus)). If it is one: delete `~/.nogpu` if it is there, and see what `su -c "sh ~/ubuntu-chroot.sh check"` says in `graphics:` |
+| With an Adreno other than the author's: windows that stay black, or programs that close when they draw | Try the processor: `touch ~/.nogpu` in Ubuntu, then log out and `start`. If that solves it, the driver does not work well with that GPU: `MESA=latest` installs a newer one, and please [report the model](DEVICE.md#other-devices) |
 | `ERROR: must be root` | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
 | `ln: cannot create symbolic link … dev/fd/fd` | It was from the 2nd run; fixed with `ln -sfn` in the current script |
-| `sudo` prints "Killed" | Samsung DEFEX kills *setuid*. Use the bridge's `sudo` (desktop open) or `start run <cmd>` |
+| `sudo` prints "Killed" | Samsung's DEFEX kills *setuid*. Use the bridge's `sudo` (desktop open) or `start run <cmd>` |
 | `sudo: bridge not available` or `sudo: the bridge is not active` | The bridge only exists with the desktop open through `start`. Outside it: `start run <cmd>` |
 | X server does not start | See `/data/local/ubuntu/x11.log`; the script tries `setenforce 0` if SELinux is *Enforcing* |
 | White screen on the desktop | xfwm4 compositor (off by default; do not create `~/.comp`) |

@@ -1,6 +1,12 @@
-# 01 — Temporary root (everything starts with DFRoot)
+# 01 — Root
 
-## What it is and what it is not
+Everything here needs root: the `chroot`, and the access to the GPU. The scripts only ask that `su -c id` in Termux shows `uid=0(root)`; where it comes from does not matter to them.
+
+- **Your device already has root**, or an unlocked bootloader (KernelSU, Magisk): authorize Termux in its manager, do the test of [step 4](#procedure-summary-follow-the-readme-of-the-tool) and
+  go on to [02](02-apps-and-termux.md). Not tested here.
+- **The bootloader is locked**, as on the author's tablet: the rest of this page is about the temporary root that is used there.
+
+## Temporary root: what it is and what it is not
 
 - It is a **temporary root**: a kernel exploit loads **KernelSU** in memory. **Reboot and it is gone**; you repeat the procedure.
 - It does **not** unlock the bootloader and does not write to any system partition. According to specialist press
@@ -54,4 +60,4 @@ shows the **SM-X710 `X710XXS6EZF1` (kernel 5.15.189)** as *Tested* with Root My 
   anything is mounted. See [03](03-chroot-ubuntu-2604.md).
 - Do not install KernelSU modules without need; the DFRoot README warns that modules can cause a *bootloop* and
   describes ways to disable them.
-- **Do not update the firmware**, and do not let the tablet update by itself.
+- **Do not update the firmware**, and do not let the device update by itself: the flaw may be gone.

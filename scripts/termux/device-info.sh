@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Shows the build, the kernel and what else matters to reproduce this setup. No root.
+# Shows the build, the kernel and what else matters to reproduce this setup. Root is only used, if there is any, to read the model of the GPU.
 # Usage: sh scripts/termux/device-info.sh | tee ~/device-info.txt
 # (run it in Termux, not inside the chroot: the chroot has no getprop)
 p() { getprop "$1" 2>/dev/null; }
@@ -18,3 +18,4 @@ echo "arch=$(uname -m) pagesize=$ps"
 echo "selinux=$(getenforce 2>/dev/null || echo '(getenforce only answers with root)')"
 grep -m1 Features /proc/cpuinfo 2>/dev/null
 echo "kgsl=$(ls /dev/kgsl-3d0 2>&1)"
+echo "gpu=$({ cat /sys/class/kgsl/kgsl-3d0/gpu_model || su -c 'cat /sys/class/kgsl/kgsl-3d0/gpu_model'; } 2>/dev/null | head -n1)"

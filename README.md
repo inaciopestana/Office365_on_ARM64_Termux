@@ -1,16 +1,30 @@
-# Office 365 on ARM64 via Termux — Galaxy Tab S9 (SM-X710)
+# Office 365 on ARM64 Android devices, via Termux
 
-Word, Excel and PowerPoint (Microsoft 365, version 2108) running **natively on Ubuntu 26.04 ARM64**, inside a chroot on a **Galaxy Tab S9 Wi-Fi
-(SM-X710)**, without unlocking the bootloader: XFCE desktop on Termux:X11, **accelerated Adreno GPU**, a personal Microsoft account, OneDrive
-folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with PowerPoint's presenter view. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
+Word, Excel and PowerPoint (Microsoft 365, version 2108) on **Ubuntu 26.04 ARM64**, inside a chroot on an **Android tablet or phone with root**: XFCE desktop on Termux:X11, a personal
+Microsoft account, OneDrive folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with PowerPoint's presenter view.
+On **Adreno 6xx, 7xx and 8xx** GPUs (Snapdragon) the drawing is **accelerated** by the driver that comes here; with any other GPU it is done in **software**. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
-## Step 0 — everything starts with DFRoot (temporary root)
+**Made and tested on a Galaxy Tab S9 Wi-Fi (SM-X710)**, the [reference device](docs/DEVICE.md) of these guides. The scripts are not tied to that model and adapt to the GPU they find, so other
+devices should work, but nobody has confirmed one yet. If you try, [tell how it went](docs/DEVICE.md#other-devices).
 
-Without root there is no `chroot` and no GPU access. The tablet has a **locked bootloader** (the *OEM unlock* option
-is not available), so the route is a **temporary root**: a kernel exploit that loads KernelSU in memory.
-The tool used is **[DFRoot v4.7](https://github.com/diabl0w/DFRoot/releases/tag/v4.7)**, with KernelSU for Samsung `samsung-v2.2`
-(see [docs/01-temporary-root-dfroot.md](docs/01-temporary-root-dfroot.md)). Root lasts **until the next reboot**;
-afterwards you simply repeat the procedure.
+## Which devices
+
+| | What it needs |
+|---|---|
+| **Processor** | 64-bit ARM (ARM64), with the usual 4 KB memory pages |
+| **Root** | any that gives Termux the command `su` ([step 0](#step-0--root)) |
+| **GPU** | **Adreno 6xx, 7xx or 8xx** (Snapdragon): accelerated, with the driver that comes in this repository ([docs/05](docs/05-gpu-mesa-kgsl.md#which-gpus)). **Any other** (Mali, Immortalis, Xclipse, PowerVR, older Adreno): drawn by the processor (software), which works but is slower |
+| **Space** | about 15 GB free |
+
+You do not have to choose: the installation looks at the GPU and sets up one or the other by itself.
+
+## Step 0 — root
+
+Without root there is no `chroot` and no access to the GPU. Any root should do, as long as Termux is authorized in its manager.
+
+The author's tablet has a **locked bootloader** (the *OEM unlock* option is not available), so it uses a **temporary root**: a kernel exploit that loads KernelSU in memory. The tool is
+**[DFRoot v4.7](https://github.com/diabl0w/DFRoot/releases/tag/v4.7)**, with KernelSU for Samsung `samsung-v2.2` ([docs/01](docs/01-temporary-root-dfroot.md)). It lasts **until the next
+reboot**; afterwards you simply repeat the procedure. It only works on some devices and firmwares. The usual root of a device with an unlocked bootloader (KernelSU, Magisk) was not tested here.
 
 ## Quick start
 
@@ -18,7 +32,7 @@ You need:
 
 - **Termux**, from [its releases page on GitHub](https://github.com/termux/termux-app/releases): in the release marked *Latest*, open *Assets* and install the file that ends in
   `arm64-v8a.apk`. Do not use the Play Store version.
-- The temporary root of step 0 active, with Termux authorized in KernelSU.
+- The root of step 0 active, with Termux authorized in its manager (KernelSU, for example).
 - About **15 GB free** and a **Microsoft 365 subscription of your own**.
 
 **1.** Open Termux and paste this (without `su`):
@@ -28,8 +42,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_
 ```
 
 It asks your user name and password for Ubuntu and shows a list of what will be installed. **Enter** accepts it, or type a number to change something, such as which Office
-apps you want (Word, Excel and PowerPoint by default). The last question is whether you accept [Microsoft's terms](https://www.microsoft.com/useterms) for Office. Then you can leave the
-tablet alone: the desktop opens by itself and Office is installed there.
+apps you want (Word, Excel and PowerPoint by default), the language (Brazilian Portuguese by default), the keyboard and the scale of the screen. The last question is whether you accept [Microsoft's terms](https://www.microsoft.com/useterms) for Office. Then you can leave the
+device alone: the desktop opens by itself and Office is installed there.
 
 **2.** At the end Chrome opens: sign in to your Microsoft account. If a window asks for a password for a new *keyring*, you may leave it blank ([more](docs/08-keyring.md)).
 
@@ -53,26 +67,26 @@ This repository has the scripts and the step-by-step guides to repeat it.
 
 | Part | Content | Guides |
 |---|---|---|
-| **1** | Temporary root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
 | **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
 What was really tested, and what was not, is in [Verification status](#verification-status).
 
-> **Warning.** This relies on a kernel flaw (a *temporary* root) and a `chroot` with access to `/dev/kgsl-3d0`.
-> Nothing here touches system partitions, but **you take the risk** for your own device. Root disappears on every
-> reboot. The scripts were written for this tablet and firmware; on any other device, review everything before running it.
+> **Warning.** This runs as root, in a `chroot` with access to the GPU, and a *temporary* root relies on a kernel flaw.
+> Nothing here touches system partitions, but **you take the risk** for your own device. The scripts were only used on the
+> author's tablet; on any other device, review everything before running it.
 
 | Path | What it is |
 |---|---|
 | [`setup.sh`](setup.sh) | The single command of the quick start |
-| [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why the firmware must not be updated, and how to collect yours |
-| [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: temporary root |
+| [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why its firmware must not be updated, and the list of other devices, with how to add yours |
+| [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: root, and the temporary one of the author's tablet |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
 | [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork: second monitor on an external display, no pinch-zoom on the touchpad (build, patches, install; APKs in `apk/`) |
 | [`docs/03-chroot-ubuntu-2604.md`](docs/03-chroot-ubuntu-2604.md) | How the chroot is built, with the safety decisions |
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
-| [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | **Why a modified Mesa** (FD740/KGSL), version, how to check, how to update |
+| [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | Which GPUs are accelerated, **why a modified Mesa** (KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
 | [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude and ZapFast (WhatsApp) in the chroot |
 | [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring): how it is set up, with or without a password |
@@ -103,6 +117,8 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
+- **the installation in Termux, from the first stage to the open desktop**, with a simulated Android ([run](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/52008251658)). Pretending to be a
+  device without Adreno: XFCE and OpenGL drawn by the processor. Pretending to have one: the same files and settings as before the scripts chose by themselves, without drawing, since there is no GPU there;
 - the published Soda package: Soda's own tests plus the Office fixes, before
   [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7);
 - the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
@@ -133,7 +149,8 @@ and the second monitor filling the whole external display.
 - any of this by someone other than the author;
 - Outlook, OneNote, Access and Publisher;
 - long use of the newest Soda: its last changes are from 25 December 2026;
-- other models and firmwares, work or school accounts, the microphone.
+- a device other than the author's: another Adreno GPU, one without Adreno, a root other than the temporary one of [step 0](#step-0--root);
+- work or school accounts, the microphone.
 
 If you try it, please open an issue saying what worked.
 

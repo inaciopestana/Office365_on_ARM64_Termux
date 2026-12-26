@@ -1,6 +1,6 @@
 # XFCE configuration of the author's tablet
 
-Reproduces the XFCE setup of the author's Galaxy Tab S9 (2560x1600, **150% scaling = Xft DPI 144**).
+Reproduces the XFCE setup of the author's Galaxy Tab S9 (2560x1600, 11 inches, **150% scaling = Xft DPI 144**). On another screen, choose another scale in the installation (item 4), or `XFCE_DPI=96`, `120`, `168` or `192`.
 These are the **original files** from `~/.config/xfce4/xfconf/xfce-perchannel-xml/` (sent by the author on 2026-12-23 and 24), copied as they are,
 plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean "XFCE default" and are kept as they are.
 
