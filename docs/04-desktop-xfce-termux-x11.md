@@ -92,6 +92,9 @@ right button opens a menu.
 When the installation adds Audacious, it brings [the author's settings](../config/audacious/README.md): this icon on, and the window closes to the tray while the music goes on. If you already have
 settings of your own, they are not touched.
 
+A song opened from the file manager plays with the window hidden, only the icon and the button in the tray; one click on the icon shows it. Audacious opened from the menu shows its window. To have the
+window with every song, turn off *Close to the system tray* in the settings of *Status Icon*. If the panel has no tray, the window appears by itself after a few seconds.
+
 It is a small library that is loaded only into Audacious ([`scripts/chroot/audacious-tray/`](../scripts/chroot/audacious-tray/audacious-tray.c), with its source), through
 `/usr/local/bin/audacious`. It is for the GTK interface, the one that Ubuntu's package opens.
 

@@ -1,10 +1,13 @@
 /* Loaded only into Audacious (GTK interface), for its icon in the tray:
  *  - the icon themes have a small drawing with wide margins for the tray, so it came out smaller than the ones of other programs. Here it is the
  *    icon of the program, without its margins, in the exact size that the panel gives it;
- *  - beside it, a button that plays or pauses the music with one click, and shows which of the two it does.
- * Both are there while the "Status Icon" plugin of Audacious is on. Build: build.sh (audacious-tray.so) */
+ *  - beside it, a button that plays or pauses the music with one click, and shows which of the two it does;
+ *  - a song opened from the file manager starts Audacious in the tray, without its window. Opened by itself, from the menu, it shows the window.
+ * All of it is there while the "Status Icon" plugin of Audacious is on; the last one also needs its option "Close to the system tray".
+ * Build: build.sh (audacious-tray.so) */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <gtk/gtk.h>
@@ -13,13 +16,18 @@
 
 static void (*toggle)(void); /* functions of Audacious itself */
 static gboolean (*is_playing)(void), (*is_paused)(void);
-static GtkStatusIcon *button;
+static GtkStatusIcon *button, *main_icon;
+static int arguments, files; /* of the command line */
 
 /* the programs that Audacious opens do not need this library */
-__attribute__((constructor)) static void leave_environment(void)
+__attribute__((constructor)) static void leave_environment(int argc, char **argv)
 {
     Dl_info me;
     char *old = getenv("LD_PRELOAD"), *all, *out, *p, *save = NULL;
+    int i;
+    arguments = argc - 1;
+    for (i = 1; i < argc; i++)
+        files += argv[i][0] != '-';
     if (!old || !dladdr((void *)leave_environment, &me) || !me.dli_fname || !(all = strdup(old)))
         return;
     if ((out = calloc(1, strlen(old) + 1))) {
@@ -178,8 +186,46 @@ __attribute__((visibility("default"))) GtkStatusIcon *gtk_status_icon_new_from_i
         next = (GtkStatusIcon * (*)(const char *))dlsym(RTLD_NEXT, "gtk_status_icon_new_from_icon_name");
     icon = next(name);
     if (icon && name && !strncmp(name, "audacious", 9)) {
+        main_icon = icon;
+        g_object_add_weak_pointer(G_OBJECT(icon), (gpointer *)&main_icon);
         exact(icon, gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), "audacious") ? "audacious" : name);
         g_idle_add(add_button, g_object_ref(icon));
     }
     return icon;
+}
+
+/* without a tray in the panel there would be no way to reach the window */
+static gboolean reachable(gpointer show_window)
+{
+    if (!main_icon || !gtk_status_icon_is_embedded(main_icon))
+        ((void (*)(bool))show_window)(true);
+    return G_SOURCE_REMOVE;
+}
+
+/* Audacious remembers whether its window was hidden the last time; here the way it is opened decides */
+static void window_or_tray(void)
+{
+    bool (*get)(const char *, const char *) = (bool (*)(const char *, const char *))dlsym(RTLD_DEFAULT, "_Z12aud_get_boolPKcS0_");
+    void (*set)(const char *, const char *, bool) = (void (*)(const char *, const char *, bool))dlsym(RTLD_DEFAULT, "_Z12aud_set_boolPKcS0_b");
+    int (*interface)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "_Z21aud_get_mainloop_typev");
+    void *(*plugin)(const char *) = (void *(*)(const char *))dlsym(RTLD_DEFAULT, "_Z26aud_plugin_lookup_basenamePKc"), *p;
+    bool (*enabled)(void *) = (bool (*)(void *))dlsym(RTLD_DEFAULT, "_Z22aud_plugin_get_enabledP12PluginHandle");
+    void *show = dlsym(RTLD_DEFAULT, "_Z11aud_ui_showb");
+    if (!get || !set || !interface || !plugin || !enabled || !show || interface() != 0 /* GTK */)
+        return;
+    if (arguments && !files)
+        return; /* only options: Audacious' own way */
+    if (files && (p = plugin("statusicon")) && enabled(p) && get("statusicon", "close_to_tray")) {
+        set(NULL, "show_interface", false);
+        g_timeout_add_seconds(4, reachable, show);
+    } else
+        set(NULL, "show_interface", true);
+}
+
+/* aud_run() of Audacious: its settings are loaded, its interface is not there yet */
+__attribute__((visibility("default"))) void _Z7aud_runv(void)
+{
+    void (*next)(void) = (void (*)(void))dlsym(RTLD_NEXT, "_Z7aud_runv");
+    window_or_tray();
+    next();
 }
