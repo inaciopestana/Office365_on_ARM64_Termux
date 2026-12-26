@@ -11,7 +11,8 @@
 #       1) normal   : OFFICIAL "nightly" build (github.com/termux/termux-x11), downloaded from the internet
 #       2) no_pinch : the author's build (inaciopestana/termux-x11-no_pinch), APK included in apk/,
 #                     WITHOUT touchpad pinch and WITH the recommended settings as defaults (physical keyboard,
-#                     touchpad, full screen). Without those settings: X11_CHOICE=nopinch-plain (older build)
+#                     touchpad, full screen) and WITH a second monitor when an external display is connected.
+#                     Without all that, only the touchpad change: X11_CHOICE=nopinch-plain (older build)
 #       3) skip     : it is already installed / I will install it myself
 #
 # Usage:  sh scripts/termux/install-x11.sh          (also called by install.sh)
@@ -100,8 +101,9 @@ echo
                 on the PHYSICAL touchpad does not zoom (the touch screen still does) and the pointer
                 rotation fix applies only to touchpads. COMES with the author's settings
                 as defaults (physical keyboard with scancodes, touchpad capture,
-                full screen...; see docs/02b). It is not an official build.
-                (Older build, without those settings: X11_CHOICE=nopinch-plain.)
+                full screen...; see docs/02b), and an external display becomes a second
+                monitor of the desktop. It is not an official build.
+                (Older build, only with the touchpad change: X11_CHOICE=nopinch-plain.)
   3) skip     - it is already installed, or I will install it myself.
 EOF
 }
@@ -121,6 +123,11 @@ case "$CHOICE" in
   *) echo "ERROR: invalid X11_CHOICE: $CHOICE"; exit 1 ;;
 esac
 [ "$CHOICE" = skip ] && { echo "Termux:X11: nothing to install."; exit 0; }
+
+# replacing the app takes the screen away from an open desktop
+if [ "$HAVE_ROOT" = 1 ] && su -c "ps -A -o ARGS" 2>/dev/null | grep -q "[C]mdEntryPoint"; then
+  echo "ERROR: the desktop is open. Save your work, log out of XFCE and run this again."; exit 1
+fi
 
 # ---------- get the APK ----------
 [ "$CHOICE" = nopinch ] && APK_NAME=$APK_BASE-defaults.apk
@@ -161,9 +168,10 @@ fi
 # ---------- install ----------
 if [ "$HAVE_ROOT" = 1 ]; then
   echo "Installing with root (pm install)..."
-  SZ=$(wc -c < "$APK")
-  if su -c "pm install -r -S $SZ" < "$APK"; then
-    echo "OK: Termux:X11 installed."; exit 0
+  # from a folder that Android's installer can read; given through a pipe, the APK is refused by some devices (the author's, on One UI 8.5)
+  T=/data/local/tmp/termux-x11-$$.apk; SZ=$(wc -c < "$APK")
+  if su -c "cp '$APK' $T && chmod 644 $T && pm install -r $T; r=\$?; rm -f $T; exit \$r" || su -c "pm install -r -S $SZ" < "$APK"; then
+    rm -f "$APK"; echo "OK: Termux:X11 installed."; exit 0
   fi
   echo "pm install failed; trying Android's installer."
 fi

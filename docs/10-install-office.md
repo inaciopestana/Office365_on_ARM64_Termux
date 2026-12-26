@@ -82,6 +82,16 @@ Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (
 `--odt FILE` (a Deployment Tool you already downloaded), `--runner FOLDER|ZIP`, `--prefix FOLDER`, `--apps word,excel,powerpoint` (also `outlook`, `onenote`, `access`, `publisher`, **never tested here**), `--no-account`, `--no-menu`,
 `--no-defaults`, `--fonts all|windows|none`, `--accept-terms` (you have read and accept the terms; skips the question).
 
+## Present on an external display
+
+You need the [Termux:X11 with a second monitor](02b-termux-x11-no-pinch.md#second-monitor) (the one that the quick start installs) and Soda `soda-office365-r7` or newer.
+
+1. Connect the display, preferably before you open the desktop. A window of Termux:X11 opens there with the rest of the desktop.
+2. In PowerPoint, tab *Slide Show*, choose **Automatic** in the list *Monitor*, and leave *Use Presenter View* on. PowerPoint remembers it.
+3. Press **F5**. The slides fill the external display; the tablet shows the current slide, the next one and your notes.
+
+If the slides open on the tablet, *Monitor* is set to the main monitor.
+
 ## Good to know
 
 - **Do not update Office.** Updates are turned off on purpose: this version is the one that works here. An older Office also stops

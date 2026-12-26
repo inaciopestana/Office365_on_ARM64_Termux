@@ -2,7 +2,7 @@
 
 Word, Excel and PowerPoint (Microsoft 365, version 2108) running **natively on Ubuntu 26.04 ARM64**, inside a chroot on a **Galaxy Tab S9 Wi-Fi
 (SM-X710)**, without unlocking the bootloader: XFCE desktop on Termux:X11, **accelerated Adreno GPU**, a personal Microsoft account, OneDrive
-folders and saving to OneDrive, and OneDrive as a folder of the desktop, on demand. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
+folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with PowerPoint's presenter view. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
 ## Step 0 — everything starts with DFRoot (temporary root)
 
@@ -63,7 +63,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why the firmware must not be updated, and how to collect yours |
 | [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: temporary root |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
-| [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork that stops the touchpad pinch-zooming the screen (build, patch, install; APKs in `apk/`) |
+| [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork: second monitor on an external display, no pinch-zoom on the touchpad (build, patches, install; APKs in `apk/`) |
 | [`docs/03-chroot-ubuntu-2604.md`](docs/03-chroot-ubuntu-2604.md) | How the chroot is built, with the safety decisions |
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
 | [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | **Why a modified Mesa** (FD740/KGSL), version, how to check, how to update |
@@ -76,8 +76,8 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/12-stage-by-stage.md`](docs/12-stage-by-stage.md) | The same installation by hand, answers without questions, updating, time and space measured |
 | [`docs/13-onedrive.md`](docs/13-onedrive.md) | OneDrive as a folder in Thunar: files are only downloaded when you open them |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
-| [`apk/`](apk/) | Termux:X11 no-touchpad-pinch APKs (universal = the one in use, and sharedUid; older build + newer `-defaults` build with the author's settings preset) with SHA-256 |
-| [`patches/`](patches/) | `termux-x11-no-touchpad-pinch.patch` (the touchpad change, applies on upstream `dc56088`) and `termux-x11-defaults-author-settings.patch` (12 preference defaults) |
+| [`apk/`](apk/) | APKs of the Termux:X11 fork (universal = the one in use, and sharedUid; `-defaults` = the recommended build, the others an older one) with SHA-256 |
+| [`patches/`](patches/) | The three patches of the Termux:X11 fork, on upstream `dc56088`: `termux-x11-no-touchpad-pinch.patch`, `termux-x11-defaults-author-settings.patch` (12 preference defaults) and `termux-x11-second-monitor.patch` |
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
@@ -92,12 +92,13 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-25): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, and the OneDrive folder in Thunar.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, and a wireless TV as a second monitor, with the slides of PowerPoint on it and the presenter view on the tablet.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r6);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7);
+- the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
@@ -116,7 +117,8 @@ the first opening of Word. The cloud fonts were downloading by themselves from M
 leaving the desktop, but only on a later try. That led to the cause: [a server of Microsoft that does not answer](docs/11-office-internals.md#the-first-opening). The launcher now looks for one that
 does. Word on the tablet then used the address chosen by the launcher in three openings out of three, and the list arrived in 7 s; the bad server did not come up in those minutes.
 
-**Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, and the keyboard and language choices.
+**Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, the keyboard and language choices,
+the second monitor filling the whole external display, and a display connected after the desktop is open.
 
 **Never done yet:**
 

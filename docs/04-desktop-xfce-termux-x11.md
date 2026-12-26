@@ -27,6 +27,7 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 - `touch ~/.nogpu` → software rendering (llvmpipe), no KGSL.
 - GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
 - `perf`: the `performance` governor is **opt-in** (`touch /data/local/ubuntu/perf` or `start perf on`).
+- XFCE does not ask what to do with a new display: Termux:X11 puts it at the right of the main one ([02b](02b-termux-x11-no-pinch.md#second-monitor)). A choice made in *Settings → Display → Advanced* is kept.
 - Desktop output goes to `~/.desktop.log` **without** the harmless `glXGetMscRateOML` and `XFree86-VidModeExtension` warnings
   (Chrome/Electron dumped them endlessly into the Termux terminal).
 

@@ -107,7 +107,7 @@ join_apps() { # $LIST and $OD -> APPS
 options() { # the list of what will be installed; Enter accepts everything
   split_apps
   while :; do
-    case $X11_CHOICE in nopinch*) x="author's build (touchpad pinch does not zoom), already configured" ;; normal) x="official build" ;; *) x="keep the one already installed" ;; esac
+    case $X11_CHOICE in nopinch*) x="author's build (second monitor, touchpad pinch does not zoom), already configured" ;; normal) x="official build" ;; *) x="keep the one already installed" ;; esac
     case $LOOK in author) l="author's: dock, clock, dark theme, wallpaper" ;; *) l="plain XFCE" ;; esac
     echo
     echo "This is what will be installed. Type a number to change it, or just press Enter to go on:"
@@ -135,7 +135,7 @@ options() { # the list of what will be installed; Enter accepts everything
       5) echo "  1 glmark2   2 screenshooter   3 mousepad   4 taskmanager   5 thunar   6 docklike   7 fileroller   8 papirus   9 chrome   10 claude   11 xclip   12 zapfast"
          echo "  (0 = none. Chrome is always installed with Office: the sign-in needs it)"
          printf 'Numbers separated by commas [all]: '; pick all $PROGRAMS; LIST=$PICKED; join_apps ;;   # one word for each program
-      6) echo "  1 author's build: a pinch on the touchpad does not zoom the screen; comes configured (recommended)"
+      6) echo "  1 author's build: an external display is a second monitor, a pinch on the touchpad does not zoom; comes configured (recommended)"
          echo "  2 official build   3 keep the one already installed"
          printf 'Number [1]: '; pick nopinch nopinch normal skip; case $PICKED in none|*,*) ;; *) X11_CHOICE=$PICKED ;; esac ;;
       7) echo "  1 yes: installs rclone and puts OneDrive in Thunar's bookmarks; you sign in when you open it for the first time   2 no"

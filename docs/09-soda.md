@@ -48,12 +48,28 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `win32u` | menus drawn with old ClearType (new option `SmoothText`) | color fringes in the letters of menus and boxes |
 | `win32u` | "are windows animated?" (`SPI_GETANIMATION`) was always answered with no; in Windows the default is yes | no animations in Excel ([below](#animations-in-excel-since-soda-office365-r5)) |
 | `dwrite` | the colors of a glyph were not found in fonts that list them out of order, like the icon fonts of Office | half of the icons without color, border icons without their dotted lines ([below](#icons-with-all-their-colors-since-soda-office365-r6)) |
+| `uiautomationcore` | an accessibility event could be added twice to its list, and raising it never came to an end | PowerPoint froze for good when the list *Monitor* of the slide show was opened |
+| `winex11` | a new full-screen window with the *maximized* style did not tell its position | the presenter view jumped from its monitor to the one with the pointer |
+| `win32u`, `winex11` | two monitors were reported as "only the internal screen", and programs were not told when one was plugged in or out | PowerPoint did not see the external display as such ([below](#powerpoint-on-two-monitors-since-soda-office365-r7)) |
 
 ### Smooth letters and shapes
 
 Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
 old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
 them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+### PowerPoint on two monitors, since `soda-office365-r7`
+
+With the [second monitor of Termux:X11](02b-termux-x11-no-pinch.md#second-monitor), the slides fill the external display and the presenter view stays on the tablet
+([how to use it](10-install-office.md#present-on-an-external-display)). Three defects of Wine were in the way:
+
+- **The freeze.** Wine runs a small program (`tabtip.exe`) that listens to which control has the focus, to show an on-screen keyboard. Each window of PowerPoint is told about it. The
+  main one does not take part in such events and the list of monitors does; Wine then added the same event a second time to a linked list, the entry pointed to itself, and the next change
+  of focus went around in it forever.
+- **The jump.** Wine left the position out of the hints of maximized windows. Xfwm4 therefore placed the new window at the monitor with the pointer, made it full screen there, and Wine
+  moved PowerPoint's window along.
+- **The answers.** `QueryDisplayConfig` always said that only the internal screen was in use. With *Automatic*, PowerPoint then asks Windows to extend the desktop, which Wine does not do.
+  Also, a monitor plugged in while nothing was open, but the wineserver was still running, was not noticed.
 
 ### Icons with all their colors, since `soda-office365-r6`
 
@@ -144,6 +160,6 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 ```
 
 `office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
-file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, and the loading of
-the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
+file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, a focus event
+in a program with two windows, and the loading of the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
 the release.

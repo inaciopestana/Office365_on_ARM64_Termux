@@ -590,6 +590,21 @@ XML_EOF
     dbus-run-session -- xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false >/dev/null 2>&1 || true
   fi
 fi
+# an external display is placed at the right of the main one by Termux:X11 (docs/02b), so XFCE does not need to ask what to do with it.
+# Only when nothing was chosen yet: what you set in Settings > Display > Advanced stays
+XF="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/displays.xml"
+if [ ! -f "$XF" ]; then
+  mkdir -p "$(dirname "$XF")"
+  cat > "$XF" <<'XML_EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="displays" version="1.0">
+  <property name="Notify" type="int" value="0"/>
+</channel>
+XML_EOF
+elif ! grep -q 'name="Notify"' "$XF"; then
+  # nothing of XFCE is running yet, so the file can be changed directly
+  sed -i -E -e 's|^(<channel name="displays"[^>]*)/>|\1>\n</channel>|' -e 's|^(<channel name="displays"[^>]*[^/])>|\1>\n  <property name="Notify" type="int" value="0"/>|' "$XF"
+fi
 # dark theme (Adwaita-dark) as the default, applied once; change it later as you like.
 # To apply it again: rm ~/.config/.dark-applied
 if [ ! -f "$HOME/.config/.dark-applied" ]; then
