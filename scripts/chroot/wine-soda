@@ -1,12 +1,12 @@
 #!/bin/bash
-# wine -- the modified Soda (Wine + FEX) that Office 365 uses, for your other Windows programs.
+# wine (tab-chroot) -- the modified Soda (Wine + FEX) that Office 365 uses, for your other Windows programs.
 #   wine program.exe | winecfg | wineboot -u | wineserver -k
 # The programs go to ~/.wine, or to the folder in WINEPREFIX. The folder of Office is never used here: Office opens with 'office365'.
 #
 # The first time that a folder is used, it gets the scale of the desktop (150% by default), the dark look and the links in Chrome.
 # After that it is yours: what you change in winecfg stays. To apply the look again, or to go back to the light one:
 #   WINE_LOOK=dark wine      WINE_LOOK=light wine
-# WINE_RUNNER=/folder uses another runner.
+# WINE_RUNNER=/folder uses another runner. Wine's messages are off; to see them: WINEDEBUG=fixme-all wine program.exe
 set -u
 me=$(basename "$0")
 die() { echo "$me: $*" >&2; exit 1; }
@@ -27,7 +27,7 @@ P=$(realpath -m -- "${WINEPREFIX:-$HOME/.wine}")
 if [ -n "$O" ] && [ "$P" = "$(realpath -m -- "$O")" ]; then die "$P is the folder of Office. Open Office with: office365 word"; fi
 
 export WINEPREFIX=$P FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu
-export WINEDEBUG=${WINEDEBUG:-fixme-all} DISPLAY=${DISPLAY:-:0}
+export WINEDEBUG=${WINEDEBUG:--all} DISPLAY=${DISPLAY:-:0}
 export RES_OPTIONS=${RES_OPTIONS:-"single-request-reopen timeout:1 attempts:4"}      # name lookups took 10 s in the Android chroot
 unset SODA_IDENTITY_BRIDGE_SOCKET OFFICE365_NAMES
 W=$R/bin/wine
@@ -71,9 +71,9 @@ Background=30 30 30
 ButtonAlternateFace=60 60 60
 ButtonDkShadow=24 24 24
 ButtonFace=53 53 53
-ButtonHilight=78 78 78
+ButtonHilight=68 68 68
 ButtonLight=62 62 62
-ButtonShadow=34 34 34
+ButtonShadow=112 112 112
 ButtonText=238 238 236
 GradientActiveTitle=47 47 47
 GradientInactiveTitle=53 53 53

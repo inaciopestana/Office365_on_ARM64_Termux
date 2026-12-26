@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,onedrive
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,onedrive
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -171,6 +171,7 @@ chrome|Google Chrome, native ARM64 (official deb from Google), with a choice of 
 claude|Claude Desktop for Linux (beta; official apt repository, key checked)
 xclip|xclip (copies what a command prints to the clipboard)
 zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key checked)
+audacious|Audacious (music player), with a play/pause button in the tray
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -407,6 +408,7 @@ cmd_apps() {
       chrome)  item_chrome  || failed="$failed $x" ;;
       claude)  item_claude  || failed="$failed $x" ;;
       zapfast) item_zapfast || failed="$failed $x" ;;
+      audacious) item_audacious || failed="$failed $x" ;;
       onedrive) item_onedrive || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;
@@ -439,9 +441,31 @@ EOF
 }
 
 # ------------------------------------------------------------------ what every program finds in the system, also the ones installed later
-INTEGRATION=/usr/local/share/tab-chroot/integration-1      # end mark, used by install-all.sh
+INTEGRATION=/usr/local/share/tab-chroot/integration-2      # end mark, used by install-all.sh (integration-1: 26 December 2026, without the wine command)
+
+# our program of the same name in /usr/local/bin comes before the one of the package; something that was put there by the person is left alone
+own_command() { [ ! -e "/usr/local/bin/$1" ] || grep -q 'tab-chroot' "/usr/local/bin/$1" 2>/dev/null; }
+preload_command() { # preload_command <program> <library>: the program of the package, with a small library loaded only into it
+  own_command "$1" || { warn "/usr/local/bin/$1 is not from here; left as it is"; return 1; }
+  rm -f "/usr/local/bin/$1"
+  printf '%s\n' '#!/bin/sh' "# written by tab-chroot: /usr/bin/$1 with $2" "L=/usr/local/share/tab-chroot/$2" \
+    '[ ! -r "$L" ] || export LD_PRELOAD="$L${LD_PRELOAD:+:$LD_PRELOAD}"' "exec /usr/bin/$1 \"\$@\"" > "/usr/local/bin/$1" && chmod 755 "/usr/local/bin/$1"
+}
+# Audacious prefers PipeWire, which does not run here, and does not try another output when it fails: without that plugin it takes PulseAudio
+audacious_sound() {
+  local f; f=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo aarch64-linux-gnu)/audacious/Output/pipewire.so
+  [ -z "$(dpkg-divert --list "$f")" ] || return 0
+  mkdir -p /usr/local/lib/tab-chroot
+  dpkg-divert --quiet --local --rename --divert /usr/local/lib/tab-chroot/audacious-pipewire.so --add "$f"
+}
+# the icon in the tray with the size of the others, and the play/pause button (scripts/chroot/audacious-tray)
+audacious_tray() { [ ! -f /usr/local/share/tab-chroot/audacious-tray.so ] || preload_command audacious audacious-tray.so; }
+item_audacious() {
+  audacious_sound || warn "Audacious may need Output > PulseAudio chosen by hand"
+  apt_missing audacious && audacious_tray
+}
 cmd_integration() {
-  local share=/usr/local/share/tab-chroot b f x
+  local share=/usr/local/share/tab-chroot b x
   apt_up || return 1
   # What tells the programs that follow the system that it is dark: the desktop portal, and gsettings for start-desktop
   apt_missing xdg-desktop-portal xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend dconf-service libglib2.0-bin || return 1
@@ -451,28 +475,28 @@ cmd_integration() {
     printf '%s\n' '# written by tab-chroot: there is no sound card here, ALSA goes to PulseAudio (/etc/pulse/client.conf.d says which server)' \
       'pcm.!default { type pulse hint { show on description "Android (PulseAudio of Termux)" } }' 'ctl.!default { type pulse }' > /etc/asound.conf
   fi
-  # Audacious prefers PipeWire, which does not run here, and does not try another output when it fails: without that plugin it takes PulseAudio
-  f=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo aarch64-linux-gnu)/audacious/Output/pipewire.so
-  if [ -z "$(dpkg-divert --list "$f")" ]; then
-    mkdir -p /usr/local/lib/tab-chroot
-    dpkg-divert --quiet --local --rename --divert /usr/local/lib/tab-chroot/audacious-pipewire.so --add "$f" || warn "Audacious may need Output > PulseAudio chosen by hand"
+  audacious_sound || warn "Audacious may need Output > PulseAudio chosen by hand"
+  [ ! -x /usr/bin/audacious ] || audacious_tray
+  # the wine command: the Soda of Office for other Windows programs, in ~/.wine; docs/09
+  if [ -f "$share/wine-soda" ] && own_command wine; then
+    install -m 755 "$share/wine-soda" /usr/local/bin/wine
+    for x in winecfg wineboot wineserver; do [ -e "/usr/local/bin/$x" ] || [ -L "/usr/local/bin/$x" ] || ln -s wine "/usr/local/bin/$x"; done
   fi
   # Thunar: the pictures and system files that Windows creates by itself are hidden files (Ctrl+H shows them); docs/04
   if [ -x /usr/bin/thunar ] && [ -f "$share/thunar-hidden.so" ]; then
     b=/usr/local/bin/thunar
-    printf '%s\n' '#!/bin/sh' '# written by tab-chroot: Thunar with the library that hides the files of thunar-hidden.list' \
-      "L=$share/thunar-hidden.so" '[ ! -r "$L" ] || export LD_PRELOAD="$L${LD_PRELOAD:+:$LD_PRELOAD}"' 'exec /usr/bin/thunar "$@"' > "$b" && chmod 755 "$b" && ln -sfn thunar /usr/local/bin/Thunar
+    preload_command thunar thunar-hidden.so && ln -sfn thunar /usr/local/bin/Thunar
     # it only works with "Show Hidden Files" off, which used to be on in the settings of this repository: turned off once
     x=$UH/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
-    if [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
+    if [ ! -e "$share/integration-1" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
     mkdir -p /usr/local/share/dbus-1/services
     for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
       ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"
     done
   fi
   apt-get clean
-  : > "$INTEGRATION"
-  info "dark preference, sound for every program and Thunar's hidden files: ready (they take effect when the desktop opens again)"
+  rm -f "$share/integration-1"; : > "$INTEGRATION"
+  info "dark preference, sound for every program, Thunar's hidden files and the wine command: ready (they take effect when the desktop opens again)"
 }
 
 # ------------------------------------------------------------------ the author's XFCE settings
