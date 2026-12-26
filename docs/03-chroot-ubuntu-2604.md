@@ -20,6 +20,7 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 | `apps` | yes | Menu of optional apps: Chrome, Claude, Thunar… ([04](04-desktop-xfce-termux-x11.md)) |
 | `keyboard` / `chrome-language` | yes | Keyboard layout ([04](04-desktop-xfce-termux-x11.md)) / Chrome's language ([07](07-chrome-and-claude.md)) |
 | `xfce-config` | yes | Applies the author's XFCE layout ([04](04-desktop-xfce-termux-x11.md)) |
+| `integration` | yes | Sound for ALSA programs ([06](06-storage-and-audio.md)), the dark preference for programs that follow the system, Windows' own files hidden in Thunar ([04](04-desktop-xfce-termux-x11.md)). Part of `desktop-install` |
 | `x11-prefs` | yes | Applies the recommended Termux:X11 settings ([02b](02b-termux-x11-no-pinch.md)) |
 | `office` | yes | Installs the dependencies of Office and prepares its installation in the desktop ([10](10-install-office.md)) |
 | `purge` | yes | Deletes the rootfs (refuses if anything is mounted; asks for "YES") |

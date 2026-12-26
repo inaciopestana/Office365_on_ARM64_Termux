@@ -1,0 +1,10 @@
+# Files that Windows creates by itself and that Thunar treats as hidden (Ctrl+H shows them). One name per line, * = anything, upper or lower case.
+# To change it: copy this file to ~/.config/tab-chroot/thunar-hidden.list, edit the copy and close every Thunar window (thunar -q).
+# An empty copy hides nothing more than Thunar already does. A line that begins with ! is never hidden: !.* keeps the files that begin with a dot in sight.
+AlbumArt_{*}_*.jpg
+AlbumArtSmall.jpg
+Folder.jpg
+Thumbs.db
+ehthumbs.db
+ehthumbs_vista.db
+desktop.ini
