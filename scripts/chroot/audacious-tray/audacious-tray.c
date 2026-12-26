@@ -213,12 +213,13 @@ static void window_or_tray(void)
     void *show = dlsym(RTLD_DEFAULT, "_Z11aud_ui_showb");
     if (!get || !set || !interface || !plugin || !enabled || !show || interface() != 0 /* GTK */)
         return;
-    if (!arguments)
-        set(NULL, "show_interface", true);
-    else if (files && (p = plugin("statusicon")) && enabled(p) && get("statusicon", "close_to_tray")) {
+    if (arguments && !files)
+        return; /* only options: Audacious' own way */
+    if (files && (p = plugin("statusicon")) && enabled(p) && get("statusicon", "close_to_tray")) {
         set(NULL, "show_interface", false);
         g_timeout_add_seconds(4, reachable, show);
-    }
+    } else
+        set(NULL, "show_interface", true);
 }
 
 /* aud_run() of Audacious: its settings are loaded, its interface is not there yet */
