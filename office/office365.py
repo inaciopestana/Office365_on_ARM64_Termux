@@ -7,10 +7,10 @@
   office365 status              shows what is installed and what is missing
   office365 adjust              redoes only the settings, without reinstalling Office
   office365 fonts status|windows|all     downloads Office's cloud fonts all at once
-  office365 soda previous|newest         goes back to the Soda of before the last update, if it is still here, or to the newest one
+  office365 soda previous|newest         goes back to the older Soda that was kept, if it is still here, or to the newest one
   office365 clean               deletes what was only needed to install, and shows the space that each part uses
   office365 stop                stops Office, Wine and the sign-in bridge of this prefix
-  office365 composition 2108|new         which windows.ui Office uses (default 2108)
+  office365 composition 2108|new         which windows.ui is registered (makes no difference today: docs/09)
   office365 log on|off          Office's own detailed log, for diagnosis
 
 Options of install:
@@ -404,7 +404,7 @@ def clean():
     check("installation files", True, "%s deleted" % mb(n) if paths else "none left")
     spare = backup()
     for old, question, default in (([x for x in old_runners() if x != spare], "Delete the previous Soda, which is not used any more (%s, %s)? [Y/n] ", "y"),
-                                   ([x for x in old_runners() if x == spare], "Delete the Soda of before the last update, kept to go back to it if something gets worse (%s, %s)? [y/N] ", "n")):
+                                   ([x for x in old_runners() if x == spare], "Delete the older Soda, kept to go back to it if something gets worse (%s, %s)? [y/N] ", "n")):
         if not old:
             continue
         n, names = size(*old), " and ".join(os.path.basename(x) for x in old)
