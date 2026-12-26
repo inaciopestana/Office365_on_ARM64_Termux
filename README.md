@@ -90,9 +90,9 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-25): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-26): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, and a wireless TV as a second monitor, with the slides of PowerPoint on it and the presenter view on the tablet.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
@@ -118,7 +118,7 @@ leaving the desktop, but only on a later try. That led to the cause: [a server o
 does. Word on the tablet then used the address chosen by the launcher in three openings out of three, and the list arrived in 7 s; the bad server did not come up in those minutes.
 
 **Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, the keyboard and language choices,
-the second monitor filling the whole external display, and a display connected after the desktop is open.
+and the second monitor filling the whole external display.
 
 **Never done yet:**
 

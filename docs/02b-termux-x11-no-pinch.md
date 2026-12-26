@@ -17,7 +17,7 @@ desktop session driven by a keyboard cover. Pinch-zoom on the *on-screen* touch 
 |---|---|
 | Repository | [inaciopestana/termux-x11-no_pinch](https://github.com/inaciopestana/termux-x11-no_pinch) |
 | Branch | **`no-touchpad-pinch-defaults`** (everything; the one installed here). `no-touchpad-pinch` has only the touchpad change, and `master` is plain upstream |
-| Commit built | `ea2aee4` (`30a54bd` for the older build) |
+| Commit built | `a82e41c` (`30a54bd` for the older build) |
 | Based on | upstream [termux/termux-x11](https://github.com/termux/termux-x11) `master` at `dc56088` (2026-11-10) |
 | Android package id | still `com.termux.x11`, so `ubuntu-chroot.sh` needs no change |
 | Patches in this repo, in this order | [`termux-x11-no-touchpad-pinch.patch`](../patches/termux-x11-no-touchpad-pinch.patch) (2 commits), [`termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch), [`termux-x11-second-monitor.patch`](../patches/termux-x11-second-monitor.patch); all `git am`-ready |
@@ -42,10 +42,10 @@ cover only the monitor they are on. In PowerPoint, the slides go to the external
 
 - The switch is *Preferences → Output → Use external display as a second monitor* (on by default). If you close that window, turn the switch off and on to bring it back.
 - Mouse, touch and keyboard work on both displays.
-- **Connect the display before you type `start`, if you can.** The first build only worked that way on the author's tablet, probably because DeX refuses windows while it is starting. This one tries
-  again for a minute, and when you go back to the main window; that works on the emulator, but was not confirmed on the tablet yet.
+- Connect the display before or after you type `start`. After it, the window can take some seconds to appear: DeX probably puts its own desktop above windows that open while it is starting, so the app
+  opens the window again when it is covered or closed in the first minute, unless you have already used it. Builds before `93f9fd7` only worked when the display was connected first.
 - The monitor has the size of that window. On a wireless TV through Samsung DeX it opened as a small one (864x545 on a display of 1600x900) instead of filling the TV. This build asks
-  Android for the full screen; whether DeX grants it was not confirmed yet. Making the window bigger by hand makes the monitor bigger.
+  Android and DeX for the full screen; whether DeX grants it was not confirmed yet. Making the window bigger by hand makes the monitor bigger.
 - Displays above 3440x1600 are drawn at half the resolution, to spare the GPU.
 - The order is fixed: the display settings of XFCE cannot move or resize the monitors. XFCE would ask what to do with each new display; `start` turns that question off, unless you have
   chosen something in *Settings → Display → Advanced*. On a desktop that is already open: `xfconf-query -c displays -p /Notify -n -t int -s 0`.
@@ -53,9 +53,9 @@ cover only the monitor they are on. In PowerPoint, the slides go to the external
 **How it works.** Android gives an app one window per display, and Termux:X11 has one X screen. The X server now has a second RandR output: the X screen grows to the right, and the app draws that part in another
 window, on the external display. Programs see an ordinary extended desktop. Two desktops side by side (`-tag`, which upstream has) would not do: a program cannot move from one X server to another.
 
-**Tested:** on the author's tablet, with a Samsung TV through wireless DeX (dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
+**Tested:** on the author's tablet, with a Samsung TV through wireless DeX (connected before and after `start`, dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
 displays ([`.github/second-monitor`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/no-touchpad-pinch-defaults/.github/second-monitor)): plugging and unplugging,
-other sizes, touch and mouse on both, the main window hidden, XFCE, and Wine seeing one monitor, then two. Not tested: displays connected by cable, and other brands.
+other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, and Wine seeing one monitor, then two. Not tested: displays connected by cable, and other brands.
 
 ## The older build
 
@@ -74,8 +74,8 @@ The two APKs from that run are stored in this repository: [`apk/`](../apk/) (wit
 
 ## The build used (recommended)
 
-[Run 51881481155](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51881481155)
-(branch `no-touchpad-pinch-defaults`, commit `ea2aee4`, 2026-12-25) also has the second monitor and other **default values**
+[Run 51941182976](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51941182976)
+(branch `no-touchpad-pinch-defaults`, commit `a82e41c`, 2026-12-26) also has the second monitor and other **default values**
 for 12 preferences (the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
 
 - `termux-x11-universal-debug-defaults.apk`

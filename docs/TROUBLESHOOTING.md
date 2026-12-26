@@ -20,7 +20,7 @@
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
 | ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |
 | `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
-| Nothing opens on an external display | Termux:X11 older than 25 December 2026, or the official one: [update it](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). With the current one, turn *Preferences → Output → Use external display as a second monitor* off and on |
+| Nothing opens on an external display | Termux:X11 older than 26 December 2026 (the one of the day before only worked with the display connected before `start`), or the official one: [update it](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). With the current one, turn *Preferences → Output → Use external display as a second monitor* off and on |
 | The desktop on the external display does not fill it | it has the size of that window: maximize it there ([02b](02b-termux-x11-no-pinch.md#second-monitor)) |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | `another terminal is using Ubuntu, so it stays mounted` after logging out | Close that terminal and run `start stop` |

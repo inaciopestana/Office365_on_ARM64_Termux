@@ -86,7 +86,7 @@ Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (
 
 You need the [Termux:X11 with a second monitor](02b-termux-x11-no-pinch.md#second-monitor) (the one that the quick start installs) and Soda `soda-office365-r7` or newer.
 
-1. Connect the display, preferably before you open the desktop. A window of Termux:X11 opens there with the rest of the desktop.
+1. Connect the display, before or after you open the desktop. A window of Termux:X11 opens there with the rest of the desktop; with wireless DeX it can take some seconds.
 2. In PowerPoint, tab *Slide Show*, choose **Automatic** in the list *Monitor*, and leave *Use Presenter View* on. PowerPoint remembers it.
 3. Press **F5**. The slides fill the external display; the tablet shows the current slide, the next one and your notes.
 
