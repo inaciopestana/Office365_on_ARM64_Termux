@@ -68,7 +68,8 @@ amd64 and arm64):
    `deb [arch=amd64,arm64 signed-by=…] https://downloads.claude.ai/claude-desktop/apt/stable stable main`;
 3. `apt-get update && apt-get install claude-desktop`, plus `gnome-keyring`/`libsecret` (the app keeps your sign-in in the keyring);
 4. copies the package's `.desktop` file to `~/.local/share/applications/` with **`--no-sandbox` added** to `Exec=` — the same reason
-   as for Chrome (no usable sandbox in the chroot). The author's own launcher uses exactly this: `Exec=claude-desktop --no-sandbox %U`. The app
+   as for Chrome (no usable sandbox in the chroot). The file is `com.anthropic.Claude.desktop`; the scripts from before 26 December 2026 did not recognize this name and did not make the copy
+   (`su -c "APPS=claude sh ~/ubuntu-chroot.sh apps"` makes it, and so does an update). The author's own launcher uses exactly this: `Exec=claude-desktop --no-sandbox %U`. The app
    also refuses to run as root, so use it as the normal chroot user (the desktop already does).
 
 Per Anthropic's documentation, *Cowork* needs KVM/QEMU, which the chroot does not have, and *Computer Use* is not available on Linux.

@@ -295,10 +295,11 @@ item_claude() {
     apt_i claude-desktop || return 1
   fi
   apt_missing gnome-keyring libsecret-1-0       # the app's sign-in is kept in the keyring
+  apt_missing libglib2.0-bin                    # gsettings: start-desktop tells the programs that follow the system that it is dark
   # Electron does not open with its sandbox in the chroot (same reason as Chrome): copies the package's launcher to the home and
   # adds --no-sandbox. It is the same command as the launcher in use on the author's tablet (docs/07).
   local f dst
-  for f in /usr/share/applications/*claude*.desktop; do
+  for f in $(dpkg -L claude-desktop | grep '^/usr/share/applications/.*\.desktop$'); do      # com.anthropic.Claude.desktop
     [ -f "$f" ] || continue
     dst=$UH/.local/share/applications/$(basename "$f")
     user_dir "$(dirname "$dst")"

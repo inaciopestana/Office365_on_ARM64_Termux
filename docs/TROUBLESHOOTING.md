@@ -18,6 +18,7 @@
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
+| Claude opens in white, with the theme set to follow the system | the desktop did not say that it is dark: update the scripts and open the desktop again, or in its terminal: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark` (it changes at once) |
 | ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |
 | `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
 | Nothing opens on an external display | Termux:X11 older than 26 December 2026 (the one of the day before only worked with the display connected before `start`), or the official one: [update it](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). With the current one, turn *Preferences → Output → Use external display as a second monitor* off and on |

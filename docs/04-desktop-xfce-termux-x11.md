@@ -22,7 +22,9 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 
 ## `start-desktop` defaults
 
-- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours).
+- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours). Programs that "follow the
+  system", such as Claude, do not look at the theme of XFCE but at the setting `org.gnome.desktop.interface color-scheme`: `start` sets it to `prefer-dark`, also once. If you change to a light
+  theme, change it too: `gsettings set org.gnome.desktop.interface color-scheme default`.
 - **xfwm4 compositor OFF** (with Zink/Turnip on Termux:X11 it tends to give a white screen; apps still use the GPU). To turn it on: `touch ~/.comp`.
 - `touch ~/.nogpu` → software rendering (llvmpipe), no KGSL.
 - GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
