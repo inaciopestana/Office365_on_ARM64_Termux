@@ -65,6 +65,7 @@ cp "$REPO/scripts/chroot/thunar-hidden/thunar-hidden.so" "$REPO/scripts/chroot/t
 bash -n "$FILES/chroot/tab-apps" 2>/dev/null || { echo "ERROR: syntax error in tab-apps"; exit 1; }
 cp "$REPO"/config/xfce/*.xml "$REPO"/config/xfce/*.rc "$FILES/xfce/"
 cp "$REPO"/config/xfce/autostart/* "$FILES/xfce/autostart/"
+mkdir -p "$FILES/audacious" && cp "$REPO/config/audacious/config" "$REPO/config/audacious/plugin-registry" "$FILES/audacious/"
 
 # Office 365: the whole folder (installer, sign-in bridge, launcher and data)
 [ -f "$REPO/office/office365.py" ] || { echo "ERROR: missing $REPO/office (clone the whole repository)"; exit 1; }

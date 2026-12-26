@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [winecmd, audtray]
+        script: [auddefault]
     timeout-minutes: 40
     container:
       image: ubuntu:26.04

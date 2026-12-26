@@ -1,0 +1,8 @@
+
+[audacious]
+clear_playlist=FALSE
+open_to_temporary=FALSE
+
+[statusicon]
+close_to_tray=TRUE
+disable_popup=TRUE

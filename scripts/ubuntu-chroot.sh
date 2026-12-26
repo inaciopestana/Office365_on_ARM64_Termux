@@ -741,6 +741,8 @@ install_helpers() {
   for f in thunar-hidden.so audacious-tray.so; do
     cp "$FILES/chroot/$f" "$R/usr/local/share/tab-chroot/$f.new" && chmod 644 "$R/usr/local/share/tab-chroot/$f.new" && mv -f "$R/usr/local/share/tab-chroot/$f.new" "$R/usr/local/share/tab-chroot/$f"
   done
+  mkdir -p "$R/usr/local/share/tab-chroot/audacious"
+  for f in config plugin-registry; do [ ! -f "$FILES/audacious/$f" ] || tr -d '\r' < "$FILES/audacious/$f" > "$R/usr/local/share/tab-chroot/audacious/$f"; done
   tr -d '\r' < "$FILES/chroot/wine-soda" > "$R/usr/local/share/tab-chroot/wine-soda"
   # already installed: gets the new version
   if [ -f "$R/usr/local/bin/wine" ] && [ ! -L "$R/usr/local/bin/wine" ] && grep -q tab-chroot "$R/usr/local/bin/wine"; then
