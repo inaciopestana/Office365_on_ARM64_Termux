@@ -29,6 +29,9 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 - `touch ~/.nogpu` → software rendering (llvmpipe), no KGSL.
 - GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
 - `perf`: the `performance` governor is **opt-in** (`touch /data/local/ubuntu/perf` or `start perf on`).
+  Nothing has to be set in Android for the desktop to use the whole CPU and GPU. Measured on the author's tablet on 2026-12-26, with the desktop in use: its programs run in the group of the
+  app in front (`top-app`, all 8 cores), a one-core calculation took the same time there as in that group (0.39 s; 1.6 to 4 s in the group of background apps), the three groups of cores
+  reached their hardware maximum (2.0, 2.8 and 3.36 GHz), and the GPU is allowed up to its maximum (719 MHz). It was a light, short test: heat after a long heavy load was not measured.
 - XFCE does not ask what to do with a new display: Termux:X11 puts it at the right of the main one ([02b](02b-termux-x11-no-pinch.md#second-monitor)). A choice made in *Settings → Display → Advanced* is kept.
 - Desktop output goes to `~/.desktop.log` **without** the harmless `glXGetMscRateOML` and `XFree86-VidModeExtension` warnings
   (Chrome/Electron dumped them endlessly into the Termux terminal).
