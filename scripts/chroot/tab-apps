@@ -464,7 +464,7 @@ cmd_integration() {
       "L=$share/thunar-hidden.so" '[ ! -r "$L" ] || export LD_PRELOAD="$L${LD_PRELOAD:+:$LD_PRELOAD}"' 'exec /usr/bin/thunar "$@"' > "$b" && chmod 755 "$b" && ln -sfn thunar /usr/local/bin/Thunar
     # it only works with "Show Hidden Files" off, which used to be on in the settings of this repository: turned off once
     x=$UH/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
-    if [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! pgrep -u "$U" -x xfconfd >/dev/null 2>&1; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
+    if [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
     mkdir -p /usr/local/share/dbus-1/services
     for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
       ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"

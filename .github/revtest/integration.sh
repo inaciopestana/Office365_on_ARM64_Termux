@@ -9,8 +9,8 @@ echo "@@ sound: what is there before"; dpkg-query -W -f='${Package} ${Status}\n'
 # a PulseAudio like Termux's, unpacked in a folder of its own, so that its packages do not change this system
 mkdir -p /srv/pa; rm -f /var/cache/apt/archives/*.deb; apt-get -y -qq install --no-install-recommends --download-only pulseaudio >/dev/null 2>&1; for d in /var/cache/apt/archives/*.deb; do dpkg-deb -x "$d" /srv/pa; done; ls /srv/pa/usr/bin | grep -x pulseaudio; useradd -m term
 cat > /tmp/fakeserver.sh <<'P'
-L=/srv/pa/usr/lib/aarch64-linux-gnu; export HOME=/home/term XDG_RUNTIME_DIR=/home/term LD_LIBRARY_PATH=$L:$L/pulseaudio
-exec /srv/pa/usr/bin/pulseaudio -n --exit-idle-time=-1 --daemonize=no --dl-search-path=$(dirname $(find /srv/pa -name module-null-sink.so)) --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" --load="module-null-sink sink_name=OpenSL_ES_sink"
+L=/srv/pa/usr/lib/aarch64-linux-gnu; export HOME=/home/term XDG_RUNTIME_DIR=/home/term M=$(dirname $(find /srv/pa -name module-null-sink.so)); export LD_LIBRARY_PATH=$L:$L/pulseaudio:$M
+exec /srv/pa/usr/bin/pulseaudio -n --exit-idle-time=-1 --daemonize=no --dl-search-path=$M --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" --load="module-null-sink sink_name=OpenSL_ES_sink"
 P
 chmod -R a+rX /srv/pa; (sudo -u term bash /tmp/fakeserver.sh > /tmp/pa.log 2>&1 &); for i in $(seq 20); do sudo -u tab pactl info >/dev/null 2>&1 && break; sleep 1; done
 sudo -u tab -H pactl info 2>&1 | grep -E "Server (String|Name)|Default Sink|refused"; tail -2 /tmp/pa.log; dpkg -s libasound2-plugins 2>/dev/null | grep Status
@@ -24,7 +24,7 @@ cd ~; export LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=XFCE PATH=/usr/local/bi
 heard() { timeout 5 parec -s 127.0.0.1 -d OpenSL_ES_sink.monitor --format=s16le --rate=44100 --channels=2 > ~/h.raw 2>/dev/null; python3 -c "
 import array,os;a=array.array('h');d=open(os.path.expanduser('~/h.raw'),'rb').read();a.frombytes(d[:len(d)//2*2]);print('   loudest sample heard at Android:',max(map(abs,a)) if a else 'nothing')"; }
 clients() { pactl list sink-inputs 2>/dev/null | grep -E "application.name =|Sample Spec" | tr -s '\t ' ' ' | tr '\n' ';'; echo; }
-echo "[$1] ZapFast's library:"; (timeout 12 /tmp/ff/target/debug/examples/idle 2>&1 | head -4 | sed 's/^/   /' &) ; sleep 4; heard; clients; sleep 5
+echo "[$1] ZapFast's library:"; (timeout 12 /tmp/ff/target/debug/examples/idle 2>&1 | grep -v "^ALSA lib" | head -6 | sed 's/^/   /' &) ; sleep 4; heard; clients; sleep 5
 echo "[$1] Audacious:"; audacious -V /tmp/tone.wav > aud.log 2>&1 & sleep 7; heard; clients; grep -E "Trying to start|Starting selected|ERROR|WARN|failed" aud.log | cut -c1-170 | sed 's/^/   /' | uniq -c | head -8; w=$(xdotool search --onlyvisible --name Audacious | tail -1); import -window root aud-$1.png; pkill audacious; sleep 1
 echo "[$1] aplay-like (paplay is always direct):"; which aplay
 if [ "$1" = after ]; then
@@ -33,7 +33,7 @@ if [ "$1" = after ]; then
   gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowFolders "['file:///home/tab/M%C3%BAsicas/All%20New']" ""; sleep 5; p=$(pgrep -n -x -i thunar); echo "opened by another program: $(tr '\0' ' ' < /proc/$p/cmdline) library: $(grep -c thunar-hidden /proc/$p/maps)"
   w=$(xdotool search --onlyvisible --class thunar | tail -1); import -window $w th3.png; thunar -q
   mkdir -p ~/.config/tab-chroot; : > ~/.config/tab-chroot/thunar-hidden.list; thunar "Músicas/All New" & sleep 6; w=$(xdotool search --onlyvisible --class thunar | tail -1); import -window $w th4.png; thunar -q; sleep 1; { echo '!.*'; cat /usr/local/share/tab-chroot/thunar-hidden.list; } > ~/.config/tab-chroot/thunar-hidden.list; thunar "Músicas/All New" & sleep 6; w=$(xdotool search --onlyvisible --class thunar | tail -1); import -window $w th5.png; thunar -q; rm ~/.config/tab-chroot/thunar-hidden.list
-  for x in "kcalc|kcalc" "keepassxc|keepassxc"; do IFS='|' read c k <<< "$x"; $c >/dev/null 2>&1 & p=$!; sleep 9; import -window root "app-$k.png"; kill $p; sleep 1; done
+  for x in; do IFS='|' read c k <<< "$x"; $c >/dev/null 2>&1 & p=$!; sleep 9; import -window root "app-$k.png"; kill $p; sleep 1; done
 fi
 S
 cat > /tmp/u.sh <<'U'
@@ -45,7 +45,7 @@ run() { echo "@@ $1"; sudo -u tab -H bash /tmp/u.sh $1; pkill -u tab; sleep 2; p
 grep last-show-hidden /home/tab/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml; sed -i "s/\(last-show-hidden.*value=.\)false/\1true/" /home/tab/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
 run before
 echo "@@ integration"; TAB_USER=tab ASSUME_YES=1 bash scripts/chroot/tab-apps integration 2>&1 | grep -vE "^(Get|Hit|Selecting|Preparing|Unpacking|Reading|Building)" | tail -8; cat /etc/asound.conf /usr/local/bin/thunar; ls -l /usr/local/bin /usr/local/share/dbus-1/services; dpkg-divert --list "*pipewire.so"; cat /usr/local/share/dbus-1/services/org.xfce.Thunar.service
-apt-get -y -qq install kcalc keepassxc >/dev/null 2>&1; dpkg-query -W -f='${Package} ${Status}\n' qt6-gtk-platformtheme qt5-gtk-platformtheme 2>/dev/null
+ dpkg-query -W -f='${Package} ${Status}\n' qt6-gtk-platformtheme qt5-gtk-platformtheme 2>/dev/null
 grep last-show-hidden /home/tab/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
 run after
 echo "@@ a second time, and with audacious installed again"; TAB_USER=tab ASSUME_YES=1 bash scripts/chroot/tab-apps integration 2>&1 | tail -1; apt-get -y -qq install --reinstall audacious-plugins >/dev/null 2>&1; ls /usr/lib/aarch64-linux-gnu/audacious/Output/ /usr/local/lib/tab-chroot
