@@ -8,7 +8,7 @@ echo "@@ files"; mkdir -p /tmp/music; for n in 1 2 3; do sox -n -r 44100 -c 2 /t
 cat > /tmp/s.sh <<'T'
 cd ~; export LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=XFCE PATH=/usr/local/bin:/usr/bin:/bin
 pulseaudio --start --exit-idle-time=-1 -n -L "module-native-protocol-unix" -L "module-null-sink" >/dev/null 2>&1; pactl info 2>/dev/null | grep "Default Sink"
-xprop -root -spy _NET_CLIENT_LIST 2>/dev/null | while read -r l; do for w in $(echo "$l" | grep -o "0x[0-9a-f]*"); do n=$(xprop -id $w WM_CLASS 2>/dev/null | sed 's/.*= //'); echo "$w $n" >> windows.log; done; done &
+xprop -root -spy _NET_CLIENT_LIST 2>/dev/null | while read -r l; do for w in $(echo "$l" | grep -o "0x[0-9a-f]*"); do n=$(xprop -id $w WM_CLASS 2>/dev/null | sed 's/.*= //'); echo "$w $n" >> windows.log; done; done >/dev/null 2>&1 &
 seen() { grep -ci audacious windows.log 2>/dev/null; }
 reset() { : > windows.log; }
 state() { echo "$1: window on screen $(wmctrl -lx | grep -ci audacious), any Audacious window ever shown in this step $(sort -u windows.log | grep -ci audacious), running $(pgrep -x audacious | wc -l), $(audtool --playback-status 2>&1 | head -1), $(audtool --playlist-length 2>/dev/null) song(s), tray $(xdotool search --name 'Audacious play-pause' 2>/dev/null | wc -l)"; }
@@ -31,11 +31,11 @@ import os,re
 p=os.path.expanduser("~/.config/audacious/plugin-registry"); s=open(p).read(); i=s.index("/statusicon.so"); j=s.index("enabled 1",i); open(p,"w").write(s[:j]+"enabled 0"+s[j+9:])
 P
 gio open /tmp/music/1.wav; sleep 7; state "song"; stop
-echo "-- config"; grep -v column .config/audacious/config; coredumpctl 2>/dev/null | tail -2; pkill -x thunar
+echo "-- config"; grep -v column .config/audacious/config; coredumpctl 2>/dev/null | tail -2; pkill -x thunar; echo finished
 T
 cat > /tmp/u.sh <<'U'
 cd ~; export XDG_RUNTIME_DIR=/tmp/runtime-$(id -u) DISPLAY=:9 LANG=en_US.UTF-8 XDG_SESSION_TYPE=x11 GDK_BACKEND=x11; rm -rf "$XDG_RUNTIME_DIR"; mkdir -p -m 700 "$XDG_RUNTIME_DIR"; (Xvfb :9 -screen 0 1600x1000x24 >/dev/null 2>&1 &); sleep 2
-timeout 260 dbus-run-session -- bash -c "startxfce4 >/dev/null 2>&1 & sleep 14; bash /tmp/s.sh" 2>&1 | grep -vE "dbus-daemon|WARNING|fuse|control socket|^$|pw.conf" | head -90
+timeout 300 dbus-run-session -- bash -c "startxfce4 >/dev/null 2>&1 & sleep 14; bash /tmp/s.sh" > /tmp/out.txt 2>&1; pkill -u tab xprop; grep --line-buffered -vE "dbus-daemon|WARNING|fuse|control socket|^$|pw.conf" /tmp/out.txt | head -90
 U
-chmod 755 /tmp/*.sh; mkdir -p /tmp/.X11-unix /tmp/.ICE-unix; chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix; sudo -u tab -H bash /tmp/u.sh
+chmod 755 /tmp/*.sh; mkdir -p /tmp/.X11-unix /tmp/.ICE-unix; chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix; timeout 400 sudo -u tab -H bash /tmp/u.sh > /tmp/all.txt 2>&1 < /dev/null; cat /tmp/all.txt
 cd /home/tab; for f in thunar.png song.png clicked.png; do convert $f -quality 75 -resize 900x /tmp/${f%.png}.jpg; echo "@@@ ${f%.png}"; base64 -w 3000 /tmp/${f%.png}.jpg; echo "@@@ end"; done
