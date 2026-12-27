@@ -34,7 +34,7 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 26 | `win32u-winex11-second-monitor` | the layout reported for one and two monitors; a monitor plugged in and out with a program open, and with none |
 | FEX | `fex-arm64ec-entry-l1-lookup` | applies on FEX `76adaa0f`: x64 Clang and Python with the same output as before |
 
-Patches 15–17 gave no measurable gain with Office 2108; 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
+Patches 15–17 gave no measurable gain with Office 365 (ARM64 hybrid, version 2108); 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
 
 Tests 1–8 and part of 15–20 ran on x86-64, 9–26 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9–14 and 22–26 were confirmed in use and 18–21 were
 measured; 15–17 are in use, without a gain; what patch 8 avoids has only been simulated.

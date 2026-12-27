@@ -1,10 +1,13 @@
 # Office 365 on ARM64 Android devices, via Termux
 
-**[➜ Installation](#installation)** · [Which devices](#which-devices) · [Root](#step-0--root) · [Update, options](docs/12-stage-by-stage.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What was tested](#verification-status)
+**[➜ Installation](#installation)** · **[Daily use](#daily-use)** · [Which devices](#which-devices) · [Root](#step-0--root) · [Update, options](docs/12-stage-by-stage.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What was tested](#verification-status)
 
-Word, Excel and PowerPoint (Microsoft 365, version 2108) on **Ubuntu 26.04 ARM64**, inside a chroot on an **Android tablet or phone with root**: XFCE desktop on Termux:X11, a personal
+**Office 365 (ARM64 hybrid, version 2108)**: Word, Excel and PowerPoint on **Ubuntu 26.04 ARM64**, inside a chroot on an **Android tablet or phone with root**: XFCE desktop on Termux:X11, a personal
 Microsoft account, OneDrive folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with PowerPoint's presenter view.
 On **Adreno 6xx, 7xx and 8xx** GPUs (Snapdragon) the drawing is **accelerated** by the driver that comes here; with any other GPU it is done in **software**. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
+
+**About the 2108:** it is the number of the version, from August 2021 (build 14326.20348), not an edition such as Office 2021. It is one of the first with official ARM64 code. *Hybrid* because Word, Excel and
+PowerPoint run as native ARM64 code (Microsoft calls it ARM64EC) next to some parts that are still x64, and only those are translated. It is also the one that ran best here ([more](docs/11-office-internals.md#version-2108-what-the-number-is-and-why-this-one)).
 
 **Made and tested on a Galaxy Tab S9 Wi-Fi (SM-X710)**, the [reference device](docs/DEVICE.md) of these guides. The scripts are not tied to that model and adapt to the GPU they find, so other
 devices should work, but nobody has confirmed one yet. If you try, [tell how it went](docs/DEVICE.md#other-devices).
@@ -41,13 +44,45 @@ device alone: the desktop opens by itself and Office is installed there.
 - To see your OneDrive in the file manager, click **OneDrive** in Thunar's side pane, double-click **Open OneDrive** and sign in. Files are only downloaded when you
   open them ([more](docs/13-onedrive.md)). Done.
 
-From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
+From now on, you open and close the desktop as in [Daily use](#daily-use).
 
 **How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 10 GB in the end,
 1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
 
 Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
 [Troubleshooting](docs/TROUBLESHOOTING.md).
+
+## Daily use
+
+### Open the desktop
+
+> [!TIP]
+> Open Termux, type this and press Enter:
+> ```sh
+> start
+> ```
+> The desktop opens by itself, in the Termux:X11 app. If the device was restarted and its root is temporary, do [step 0](#step-0--root) again first.
+
+### Close the desktop
+
+> [!WARNING]
+> Save your documents and choose **Applications → Log Out**, then **Log Out** in the window that appears.
+> Do not close Termux before it says that Ubuntu is closed.
+
+![Applications menu with Log Out at the end, and the window where Log Out is chosen again](docs/img/xfce-log-out.png)
+
+Then go back to Termux. After a few seconds it should show this:
+
+```
+==> session closed
+==> closing Ubuntu's programs and unmounting it (a few seconds)...
+==> Ubuntu is closed and unmounted. You can close Termux. To open it again: start
+```
+
+**With the last line, everything is closed.** Other messages above these are normal. If it shows something else at the end:
+
+- *something is still mounted*, or *another terminal is using Ubuntu*: leave Ubuntu in the other Termux sessions and type `start stop`;
+- the desktop does not respond and you cannot log out: press **Ctrl+C** in Termux. It closes everything in the same way.
 
 ## Which devices
 
@@ -75,7 +110,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 | Part | Content | Guides |
 |---|---|---|
 | **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
-| **2** | Modified Soda (Wine) → Office 2108 → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
+| **2** | Modified Soda (Wine) → Office 365 (ARM64 hybrid, version 2108) → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
 What was really tested, and what was not, is in [Verification status](#verification-status).
@@ -109,7 +144,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
 | [`config/audacious/`](config/audacious/README.md) | The author's Audacious settings, for a new installation |
-| [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog) |
+| [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog, log out) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
 | [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `gpu-info.sh` |
@@ -118,7 +153,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-26): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 2108 with a personal
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-26): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
 animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet.
 

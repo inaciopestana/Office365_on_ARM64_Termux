@@ -1,8 +1,8 @@
 # 09 — The modified Soda (Wine 11 + FEX for ARM64)
 
 **Soda** is the Wine build made by the [Bottles](https://usebottles.com) developers. On ARM64 it joins Wine (native ARM64 and ARM64EC code)
-with [FEX-Emu](https://github.com/FEX-Emu/FEX), which runs the x86/x64 parts of Windows programs. Almost all of Office 2108 is
-native ARM64EC code; the x64 part is small, but both call each other all the time.
+with [FEX-Emu](https://github.com/FEX-Emu/FEX), which runs the x86/x64 parts of Windows programs. Almost all of Office 365 (ARM64 hybrid, version 2108) is
+native ARM64EC code; the x64 part is small, but both call each other all the time. ([What this version is](11-office-internals.md#version-2108-what-the-number-is-and-why-this-one).)
 
 The official Soda 38/39 for ARM64 did not run Office on this tablet: first no window opened, then came crashes, freezes and OneDrive
 errors. The author's fork, [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64) (branch
@@ -37,7 +37,7 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `oledb32` | conversion from a value passed by reference | crash when opening a OneDrive file |
 | `ole32` | a read-only storage was flushed | crash when opening a OneDrive file |
 | `shell32`, `comdlg32` | the file dialog only knew Wine's own folders | *Browse* and *Save As* showed lines without names in OneDrive |
-| `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (Office 2105) |
+| `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (version 2105) |
 | `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
 | `dxgi` | `SetMaximumFrameLatency()` not implemented for Direct3D 10 and 11 | PowerPoint's slide show was a white screen |
 | `winex11` | Office's shadow windows stayed above full-screen windows | a black rectangle over the slide show |
@@ -110,7 +110,7 @@ The looks and the animations are the same: nothing was turned off. The time was 
 | `dwrite` | each glyph measured or drawn made a new size of the font, and FreeType ran the font's own programs again | 39% of Word's interface thread when the ribbon changes, 26% when scrolling; 33% of Excel's for the ribbon |
 | `wined3d`, `wineserver` | the interface thread waited for the GPU each time a shared picture changed hands (`IDXGIKeyedMutex`) | 32% of Word's interface thread and about half of PowerPoint's when scrolling |
 | `win32u`, `wineserver` | `GetWindow()` asked the server each time | 38% of Excel's interface thread when scrolling |
-| `ntdll` | the DLLs of Office 2108 export native functions with an older sequence of instructions, which Wine did not know: each call went through the x64 emulator | 138 ns instead of 2 |
+| `ntdll` | the DLLs of version 2108 export native functions with an older sequence of instructions, which Wine did not know: each call went through the x64 emulator | 138 ns instead of 2 |
 | FEX | native code that calls x64 code never looked in the first block cache, and took a global lock | 135 ns instead of 15 |
 
 Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the same run, so it stays off.
@@ -128,15 +128,15 @@ After an update, and in `office365 clean`, you are asked about the Sodas that we
 
 ## Two copies of `windows.ui.dll`
 
-`windows.ui.dll` draws the window of newer versions of Office in layers. Office 2108 draws its own window with Direct3D instead (its log says `AirSpaceWinCompIsEnabled=false`), so
+`windows.ui.dll` draws the window of newer versions of Office in layers. Version 2108 draws its own window with Direct3D instead (its log says `AirSpaceWinCompIsEnabled=false`), so
 this library matters little to it. The runner carries two versions:
 
-- its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for Office **2105**;
+- its own `windows.ui.dll`, the newest, with parallel drawing and the scrolling/animation fixes made for version **2105**;
 - `share/office365/windows.ui.2108.dll`, from the earlier build `d41f80e`, kept for reference.
 
 The installer registers the second one inside the Office prefix, **but it is not the one that runs**. Checked on 2026-12-25: Wine chooses its own
 libraries by the name written inside the file, and both say `windows.ui.dll`, so the runner's copy is always loaded. For the same reason
-`office365 composition new` and `office365 composition 2108` give the same result. What Office 2108 has been used and approved with is therefore the
+`office365 composition new` and `office365 composition 2108` give the same result. What version 2108 has been used and approved with is therefore the
 runner's `windows.ui.dll`, with `WINE_UI_SERIAL=1`.
 
 ## Build it yourself

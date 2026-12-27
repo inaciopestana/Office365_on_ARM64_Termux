@@ -1,4 +1,6 @@
-# 10 — Install Word, Excel and PowerPoint (Microsoft 365, version 2108)
+# 10 — Install Word, Excel and PowerPoint: Office 365 (ARM64 hybrid, version 2108)
+
+*2108* is the number of the version, build 16.0.14326.20348, one of the first with official ARM64 code: [what it is and why this one](11-office-internals.md#version-2108-what-the-number-is-and-why-this-one).
 
 ## Before you start
 

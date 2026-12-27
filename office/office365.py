@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Microsoft 365 (Word, Excel and PowerPoint 2108) on Ubuntu ARM64, with the modified Soda. Run as the desktop user, without sudo.
+"""Office 365 (ARM64 hybrid, version 2108): Word, Excel and PowerPoint on Ubuntu ARM64, with the modified Soda. Run as the desktop user, without sudo.
 
   office365 install             does everything, in steps; if it stops halfway, run it again and it continues
   office365 word|excel|powerpoint [files]       (and the other apps you installed)

@@ -824,7 +824,7 @@ cmd_chrome_language() { run_tab chrome-language; }
 cmd_xfce_config()     { run_tab xfce-config; }
 cmd_integration()     { run_tab integration; }
 
-# ---------------------------------------------------------------- Office 365 (Word, Excel, PowerPoint 2108)
+# ---------------------------------------------------------------- Office 365 (ARM64 hybrid, version 2108): Word, Excel, PowerPoint
 # As root: copies the office/ folder of the repository to the rootfs, installs the dependencies and leaves an autostart that,
 # when the desktop opens, runs 'office365 install' in a terminal (the sign-in needs Chrome and the session's keyring).
 # OFFICE_LANG=en-US changes Office's language (default pt-BR). OFFICE_APPS=word,excel chooses the apps (default word,excel,powerpoint).
