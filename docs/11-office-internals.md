@@ -28,7 +28,7 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 
 Office does not talk to Microsoft by itself for this. It asks Windows' account manager (WAM). In Soda, that part of Wine
 passes the request through a Unix socket (`SODA_IDENTITY_BRIDGE_SOCKET`) to the **identity bridge**, a small Python program written for
-Bottles, which opens the browser and keeps the account in the keyring. Without the bridge, Office 2108 cannot sign in at all.
+Bottles, which opens the browser and keeps the account in the keyring. Without the bridge, Office 365 (ARM64 hybrid, version 2108) cannot sign in at all.
 
 ```text
 Word → WAM (Wine) → socket → bridge → Chrome → login.live.com
@@ -40,7 +40,7 @@ needed on the tablet ([diff](../office/bridge/identity-office365.diff)):
 
 | Change | Why |
 |---|---|
-| tickets for the old client `00000000480728C5` (`t=…`), always on the `consumers` endpoint | Office 2108 asks for the legacy kind of ticket, not the new tokens |
+| tickets for the old client `00000000480728C5` (`t=…`), always on the `consumers` endpoint | Version 2108 asks for the legacy kind of ticket, not the new tokens |
 | the licence request receives a personal-account ticket | otherwise the server answered with an empty list of entitlements |
 | vault without backslashes, checked after writing, and a second copy | the account vanished from a password-less vault ([08](08-keyring.md)) |
 | an unreadable entry no longer hides the others | one bad entry signed everybody out |
@@ -107,17 +107,35 @@ small DLL of ours that forwards everything to the real one and, when that exact 
 the expected ones, puts the right value back. It changes no file of Office. The installer runs a simulation first (200 failures in a
 row) and leaves it off if the simulation fails. Source: [`office/source/guard/`](../office/source/guard/).
 
-## Why version 2108
+## Version 2108: what the number is, and why this one
+
+**The number.** *2108* is the version of Microsoft 365 of August 2021 (year 21, month 08), not an edition such as Office 2019 or 2021. The build used here is **16.0.14326.20348**, published on
+[7 September 2021](https://learn.microsoft.com/en-us/officeupdates/monthly-channel-archived). The account and the subscription are the same as in any other version.
+
+**ARM64 hybrid.** Microsoft [announced](https://insider.office.com/blog/64-bit-office-for-windows-on-arm) native ARM64 Office for Windows 11 in June 2021, in a beta of version 2106. It is made with *ARM64EC*: a
+program counts as x64, so that x64 add-ins and the parts that were not converted still work in it, but its own code is native ARM64. In version 2108, the programs themselves and their
+largest libraries (`EXCEL.EXE`, `MSO.DLL`, `WWLIB.DLL`) were seen running natively on the tablet. FEX only translates the x64 parts that remain ([09](09-soda.md)).
+
+**One of the first, and the first that was nearly complete.** Click-to-Run downloads the x64 files and, on ARM64, one more file with the ARM64 parts. The size of that file on Microsoft's server
+(Current Channel, seen on 2026-12-27) shows how the conversion went:
+
+| Version | 2104 | 2105 | 2106 | 2107 | **2108** | 2109 | 2110 |
+|---|---|---|---|---|---|---|---|
+| ARM64 parts, compressed | 27 MB | 131 MB | 248 MB | 317 MB | **353 MB** | 361 MB | 359 MB |
+
+It grew each month until 2108 and then almost stopped. (That is what the sizes suggest; Microsoft does not say so.)
+
+**What was tried here:**
 
 | Version | Result on this tablet |
 |---|---|
-| 2002 | stuck in the App-V layer, no window |
-| 2105 | works; needed more fixes for scrolling |
-| **2108 (16.0.14326.20348)** | **works, with the best performance of all** |
-| 2402 | sign-in window needs a component missing in Wine; crashes |
-| 2610 (current at the time) | opens and edits; slower, crashed when opening OneDrive files |
+| 2002, only x64 | stuck in the App-V layer, no window |
+| 2105, Word itself still x64 | works; needed more fixes for scrolling |
+| **2108 (16.0.14326.20348), hybrid** | **works, with the best performance of all** |
+| 2402, hybrid | sign-in window needs a component missing in Wine; crashes |
+| 2610 (current at the time), hybrid | opens and edits; slower, crashed when opening OneDrive files |
 
-From version 2106 on, Office also has native ARM64 parts for Windows 11. Being newer or "more native" did not make it faster here.
+Being newer, or having more ARM64 code, did not make the later ones faster here.
 
 ## Known limits
 
