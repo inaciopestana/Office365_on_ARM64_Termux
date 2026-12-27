@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [generic before, generic adreno, generic software]
+        script: [daily software]
     timeout-minutes: 40
     container:
       image: ubuntu:26.04
