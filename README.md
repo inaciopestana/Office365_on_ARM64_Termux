@@ -1,11 +1,53 @@
 # Office 365 on ARM64 Android devices, via Termux
 
+**[➜ Installation](#installation)** · [Which devices](#which-devices) · [Root](#step-0--root) · [Update, options](docs/12-stage-by-stage.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What was tested](#verification-status)
+
 Word, Excel and PowerPoint (Microsoft 365, version 2108) on **Ubuntu 26.04 ARM64**, inside a chroot on an **Android tablet or phone with root**: XFCE desktop on Termux:X11, a personal
 Microsoft account, OneDrive folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with PowerPoint's presenter view.
 On **Adreno 6xx, 7xx and 8xx** GPUs (Snapdragon) the drawing is **accelerated** by the driver that comes here; with any other GPU it is done in **software**. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
 **Made and tested on a Galaxy Tab S9 Wi-Fi (SM-X710)**, the [reference device](docs/DEVICE.md) of these guides. The scripts are not tied to that model and adapt to the GPU they find, so other
 devices should work, but nobody has confirmed one yet. If you try, [tell how it went](docs/DEVICE.md#other-devices).
+
+<a name="quick-start"></a>
+
+## Installation
+
+**One command installs everything**: Ubuntu, the desktop, the graphics driver and Office.
+
+### 1. Before you start
+
+- **Your device** is ARM64 ([which ones](#which-devices)) and has **root** ([step 0](#step-0--root)), with Termux authorized in the root manager (KernelSU, for example).
+- **Termux**, from [its releases page on GitHub](https://github.com/termux/termux-app/releases): in the release marked *Latest*, open *Assets* and install the file that ends in
+  `arm64-v8a.apk`. Do not use the Play Store version.
+- About **15 GB free** and a **Microsoft 365 subscription of your own**.
+
+### 2. Open Termux and paste this command
+
+> [!IMPORTANT]
+> ```sh
+> bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_on_ARM64_Termux/main/setup.sh)"
+> ```
+> Paste it as it is, without `su`. If something fails, run it again: it continues from where it stopped. To update later, close the desktop and run it again too.
+
+It asks your user name and password for Ubuntu and shows a list of what will be installed. **Enter** accepts it, or type a number to change something, such as which Office
+apps you want (Word, Excel and PowerPoint by default), the language (Brazilian Portuguese by default), the keyboard and the scale of the screen. The last question is whether you accept [Microsoft's terms](https://www.microsoft.com/useterms) for Office. Then you can leave the
+device alone: the desktop opens by itself and Office is installed there.
+
+### 3. Sign in
+
+- At the end Chrome opens: sign in to your Microsoft account. If a window asks for a password for a new *keyring*, you may leave it blank ([more](docs/08-keyring.md)).
+- Open **Word** from the *Office 365* menu, click **Sign in** and type the same account.
+- To see your OneDrive in the file manager, click **OneDrive** in Thunar's side pane, double-click **Open OneDrive** and sign in. Files are only downloaded when you
+  open them ([more](docs/13-onedrive.md)). Done.
+
+From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
+
+**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 10 GB in the end,
+1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
+
+Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
+[Troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Which devices
 
@@ -26,41 +68,6 @@ The author's tablet has a **locked bootloader** (the *OEM unlock* option is not 
 **[DFRoot v4.7](https://github.com/diabl0w/DFRoot/releases/tag/v4.7)**, with KernelSU for Samsung `samsung-v2.2` ([docs/01](docs/01-temporary-root-dfroot.md)). It lasts **until the next
 reboot**; afterwards you simply repeat the procedure. It only works on some devices and firmwares. The usual root of a device with an unlocked bootloader (KernelSU, Magisk) was not tested here.
 
-## Quick start
-
-You need:
-
-- **Termux**, from [its releases page on GitHub](https://github.com/termux/termux-app/releases): in the release marked *Latest*, open *Assets* and install the file that ends in
-  `arm64-v8a.apk`. Do not use the Play Store version.
-- The root of step 0 active, with Termux authorized in its manager (KernelSU, for example).
-- About **15 GB free** and a **Microsoft 365 subscription of your own**.
-
-**1.** Open Termux and paste this (without `su`):
-
-```sh
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/inaciopestana/Office365_on_ARM64_Termux/main/setup.sh)"
-```
-
-It asks your user name and password for Ubuntu and shows a list of what will be installed. **Enter** accepts it, or type a number to change something, such as which Office
-apps you want (Word, Excel and PowerPoint by default), the language (Brazilian Portuguese by default), the keyboard and the scale of the screen. The last question is whether you accept [Microsoft's terms](https://www.microsoft.com/useterms) for Office. Then you can leave the
-device alone: the desktop opens by itself and Office is installed there.
-
-**2.** At the end Chrome opens: sign in to your Microsoft account. If a window asks for a password for a new *keyring*, you may leave it blank ([more](docs/08-keyring.md)).
-
-**3.** Open **Word** from the *Office 365* menu, click **Sign in** and type the same account.
-
-**4.** To see your OneDrive in the file manager, click **OneDrive** in Thunar's side pane, double-click **Open OneDrive** and sign in. Files are only downloaded when you
-open them ([more](docs/13-onedrive.md)). Done.
-
-From then on, to open the desktop, type `start` in Termux. When you log out of XFCE, Ubuntu is closed and unmounted by itself.
-
-**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 10 GB in the end,
-1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
-If something fails, run the same command again: it continues from where it stopped.
-
-Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
-[Troubleshooting](docs/TROUBLESHOOTING.md).
-
 ## Repository map
 
 This repository has the scripts and the step-by-step guides to repeat it.
@@ -79,7 +86,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 | Path | What it is |
 |---|---|
-| [`setup.sh`](setup.sh) | The single command of the quick start |
+| [`setup.sh`](setup.sh) | The single command of the [installation](#installation) |
 | [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why its firmware must not be updated, and the list of other devices, with how to add yours |
 | [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: root, and the temporary one of the author's tablet |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |

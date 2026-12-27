@@ -109,7 +109,7 @@ It is a small library that is loaded only into Thunar ([`scripts/chroot/thunar-h
 
 ## The author's XFCE layout: `ubuntu-chroot.sh xfce-config`
 
-Applied by default by the [quick start](../README.md#quick-start) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
+Applied by default by the [installation command](../README.md#installation) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
 Docklike, system tray and a `dd/mm/yyyy` clock; **150% scaling = Xft DPI 144**; dark theme with Papirus icons; windows centered;
 compositor off; Thunar in compact view; Ubuntu 26.04's *Resolute Raccoon* wallpaper, from the package `ubuntu-wallpapers-resolute`).
 It also installs what the look needs: Docklike, Papirus, `gnome-themes-extra` and the wallpapers. Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE

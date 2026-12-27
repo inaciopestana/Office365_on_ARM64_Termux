@@ -26,7 +26,7 @@ start
 ```
 
 A terminal titled *Office 365* opens by itself and runs `office365 install`. Microsoft's own
-installer runs without a window, so you have to accept [its terms](https://www.microsoft.com/useterms) before: the single command of the quick start asks at the beginning, in Termux; if you
+installer runs without a window, so you have to accept [its terms](https://www.microsoft.com/useterms) before: the installation command asks at the beginning, in Termux; if you
 did not answer there, or are doing it by hand, this terminal asks (`y` = yes). The Office stage took about 10 minutes on the author's tablet; a slower
 connection takes longer. It does this:
 
@@ -85,7 +85,7 @@ Options of `office365 install`: `--language en-US`, `--dpi 96|120|144|168|192` (
 
 ## Present on an external display
 
-You need the [Termux:X11 with a second monitor](02b-termux-x11-no-pinch.md#second-monitor) (the one that the quick start installs) and Soda `soda-office365-r7` or newer.
+You need the [Termux:X11 with a second monitor](02b-termux-x11-no-pinch.md#second-monitor) (the one that the installation command installs) and Soda `soda-office365-r7` or newer.
 
 1. Connect the display, before or after you open the desktop. A window of Termux:X11 opens there with the rest of the desktop; with wireless DeX it can take some seconds.
 2. In PowerPoint, tab *Slide Show*, choose **Automatic** in the list *Monitor*, and leave *Use Presenter View* on. PowerPoint remembers it.

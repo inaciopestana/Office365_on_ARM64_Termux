@@ -2,8 +2,8 @@
 
 | Symptom | Cause / what to do |
 |---|---|
-| `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. The [quick-start command](../README.md#quick-start) selects the main mirror by itself; or choose one with `termux-change-repo` |
-| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. The [quick-start command](../README.md#quick-start) does it; or run `pkg upgrade` |
+| `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. The [installation command](../README.md#installation) selects the main mirror by itself; or choose one with `termux-change-repo` |
+| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. The [installation command](../README.md#installation) does it; or run `pkg upgrade` |
 | `su: not found` / `su -c id` does not show uid 0 | No root: see [step 0](01-temporary-root-dfroot.md) (a temporary one disappears on every reboot) and authorize Termux in the root manager |
 | `this needs a 64-bit ARM device and the 64-bit Termux` | Install the Termux file that ends in `arm64-v8a.apk`. A 32-bit processor does not run any of this |
 | `the kernel of this device uses memory pages of 16 KB` | Office cannot run on it ([why](DEVICE.md#other-devices)); the desktop can: `OFFICE_APPS=none` before the command |
@@ -22,7 +22,7 @@
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
-| ZapFast: `Cannot open the audio device`; Audacious: `Error opening output stream`; but Chrome has sound | scripts from before 26 December 2026: close the desktop and run the quick-start command again, or `su -c "sh ~/ubuntu-chroot.sh integration"` after updating the scripts ([06](06-storage-and-audio.md)) |
+| ZapFast: `Cannot open the audio device`; Audacious: `Error opening output stream`; but Chrome has sound | scripts from before 26 December 2026: close the desktop and run the installation command again, or `su -c "sh ~/ubuntu-chroot.sh integration"` after updating the scripts ([06](06-storage-and-audio.md)) |
 | Thunar shows `AlbumArt_{...}.jpg`, `Thumbs.db`, `desktop.ini` | "Show Hidden Files" is on: `Ctrl+H` ([04](04-desktop-xfce-termux-x11.md)) |
 | Claude opens in white, with the theme set to follow the system | the desktop did not say that it is dark: update the scripts and open the desktop again, or in its terminal: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark` (it changes at once) |
 | ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |

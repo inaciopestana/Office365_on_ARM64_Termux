@@ -1,6 +1,6 @@
 # 12 — Stage by stage, options and updates
 
-The [quick start](../README.md#quick-start) does all of this with one command. This page is for doing it by hand, answering without questions, updating, or
+The [installation command](../README.md#installation) does all of this with one command. This page is for doing it by hand, answering without questions, updating, or
 installing only a part.
 
 ## What the single command does
@@ -69,7 +69,7 @@ start
 
 ## Update, or add an Office app later
 
-Close the desktop and run the quick-start command again, or:
+Close the desktop and run the installation command again, or:
 
 ```sh
 cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-all.sh

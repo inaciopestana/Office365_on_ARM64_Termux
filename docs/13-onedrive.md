@@ -5,7 +5,7 @@ brings names, sizes and dates. It is made with [rclone](https://rclone.org) (MIT
 
 ## Turn it on
 
-The [quick start](../README.md#quick-start) installs it, unless you answer *no* to item 7 of its questions. (By hand: item `onedrive` of the
+The [installation command](../README.md#installation) installs it, unless you answer *no* to item 7 of its questions. (By hand: item `onedrive` of the
 [apps menu](04-desktop-xfce-termux-x11.md#optional-apps-ubuntu-chrootsh-apps).) It does nothing until you sign in:
 
 1. Click **OneDrive** in Thunar's side pane and double-click **Open OneDrive**, the only thing in the folder. Or: **Applications → Internet → OneDrive**.

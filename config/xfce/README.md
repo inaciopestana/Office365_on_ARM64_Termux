@@ -17,5 +17,5 @@ plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean
 Apply with `su -c "sh ~/ubuntu-chroot.sh xfce-config"` (desktop must be stopped; backups are kept as `*.bak-<date>`).
 The DPI is selectable there (96/120/144/168/192 = 100%…200%); panel and Docklike sizes were tuned for 144 and are not rescaled.
 
-The quick start applies it by default. Not versioned on purpose: the `zapfast` autostart (the tray `known-items` list still mentions it because
+The installation command applies it by default. Not versioned on purpose: the `zapfast` autostart (the tray `known-items` list still mentions it because
 the author's panel does). `thunar.xml` also carries the author's last window size.
