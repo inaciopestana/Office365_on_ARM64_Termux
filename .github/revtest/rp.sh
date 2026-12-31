@@ -14,5 +14,6 @@ xdotool type --delay 30 'cat(getOption("repos"), "|", getOption("HTTPUserAgent")
 U
 chmod 755 /tmp/u.sh /tmp/like-tablet; echo "@@ RStudio"; sudo -u tab timeout -k 5 200 dbus-run-session -- bash /tmp/u.sh > /tmp/o.txt 2>&1; grep -vE "dbus-daemon|xfconfd|^$" /tmp/o.txt
 echo "@@ docs: maps, magick, pdftools"; apt-get -y --no-install-recommends --print-uris install libgdal38 libudunits2-0 | awk "/^'http/{s+=\$3;n++} END{print n\" packages, \"int(s/1e6)\" MB\"}"; for c in "libgdal38 libudunits2-0" libmagick++-7.q16-5 libpoppler-cpp3; do apt-get -y -qq install --no-install-recommends $c >/dev/null 2>/tmp/e || head -3 /tmp/e; done
-sudo -u tab -H Rscript -e 'P <- c("sf","terra","units","magick","pdftools","RcppParallel"); install.packages(P, quiet=TRUE); for (p in P) cat(p, tryCatch({loadNamespace(p); "ok"}, error=function(e) conditionMessage(e)), "\n")' 2>&1 | grep -v "^also\|^$\|^ *'" | tail -12
+sudo -u tab -H Rscript -e 'P <- c("sf","terra","units","magick","pdftools","RcppParallel","data.table","arrow","rstan"); print(system.time(install.packages(P))); for (p in P) cat(p, tryCatch({loadNamespace(p); "ok"}, error=function(e) conditionMessage(e)), "\n")' > /tmp/m.log 2>&1; echo "binary $(grep -c 'installing \*binary' /tmp/m.log), compiled $(grep -c 'installing \*source' /tmp/m.log)"; tail -13 /tmp/m.log
+echo "@@ base R, without the item, for comparison"; sudo -u tab -H Rscript --vanilla -e 'cat(getOption("repos"), "\n")'
 convert /home/tab/rs.png -quality 70 /tmp/rs.jpg; echo "@@@ rs"; base64 -w 3000 /tmp/rs.jpg; echo "@@@ end"

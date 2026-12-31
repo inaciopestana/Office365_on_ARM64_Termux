@@ -428,9 +428,10 @@ local({
   if (length(ubuntu) == 1 && isTRUE(sub("/$", "", repos["CRAN"]) %in% c("https://cloud.r-project.org", "@CRAN@"))) {
     repos["CRAN"] <- paste0("https://packagemanager.posit.co/cran/__linux__/", ubuntu, "/latest")
     options(repos = repos)
-    # the mirror sends the compiled ones to who says which R it is
-    if (is.null(getOption("HTTPUserAgent")))
-      options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))
+    # the mirror sends the compiled ones to who says which R it is; what R says by itself is not enough
+    agent <- sprintf("R (%s)", paste(getRversion(), R.version$platform, R.version$arch, R.version$os))
+    if (is.null(getOption("HTTPUserAgent")) || identical(getOption("HTTPUserAgent"), agent))
+      options(HTTPUserAgent = paste0("R/", getRversion(), " ", agent))
   }
 })
 EOF
