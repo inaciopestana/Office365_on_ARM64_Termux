@@ -30,12 +30,24 @@
 | A light theme was chosen, but some programs stay dark | scripts from before 31 December 2026: close the desktop and run the installation command again ([04](04-desktop-xfce-termux-x11.md#light-or-dark)) |
 | ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |
 | `download failed` for the official Termux:X11 | upstream may have renamed the nightly APK again: see its [release page](https://github.com/termux/termux-x11/releases/tag/nightly), or choose *no_pinch*, which needs no download |
-| Nothing opens on an external display | Termux:X11 older than 26 December 2026 (the one of the day before only worked with the display connected before `start`), or the official one: [update it](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). With the current one, turn *Preferences → Output → Use external display as a second monitor* off and on |
-| The desktop on the external display does not fill it | it has the size of that window: maximize it there ([02b](02b-termux-x11-no-pinch.md#second-monitor)) |
 | SD card does not show up in `/mnt/ext` | Only what Android already mounted before `start` is bound; `start stop` and `start` again |
 | `another terminal is using Ubuntu, so it stays mounted` after logging out | Close that terminal and run `start stop` |
 | Lost everything after a reboot | Root and the mounts disappear; the rootfs stays in `/data/local/ubuntu`. Redo root and run `start` |
 | I want to start over | `su -c "sh ~/ubuntu-chroot.sh purge"` (refuses if mounts exist; type YES) and redo `install` |
+
+## External display
+
+How it works: [02b](02b-termux-x11-no-pinch.md#second-monitor). The build of Termux:X11 that you have: *Settings → Apps → Termux:X11*, the letters and digits in the middle of the version.
+
+| Symptom | Cause / what to do |
+|---|---|
+| Nothing opens on an external display | Termux:X11 older than 26 December 2026 (the one of the day before only worked with the display connected before `start`), or the official one: [update it](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). With the current one, turn *Preferences → Output → Use external display as a second monitor* off and on |
+| The desktop on the external display does not fill it | it has the size of that window: maximize it there ([02b](02b-termux-x11-no-pinch.md#second-monitor)) |
+| Everything too large on the TV or monitor, no wallpaper or panel there, or the icons of the desktop on it | the app and the scripts are from before 31 December 2026: with the desktop closed, [update the scripts](12-stage-by-stage.md#update-or-add-an-office-app-later) and [the app](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). Size and panel can be changed ([02b](02b-termux-x11-no-pinch.md#the-size-of-things-there)) |
+| With two monitors, a strip under a maximized Word, Excel or PowerPoint on the second one, or their status bar cut or behind the panel | scripts from before the evening of 31 December 2026: with the desktop closed, [update](12-stage-by-stage.md#update-or-add-an-office-app-later) ([02b](02b-termux-x11-no-pinch.md#wallpaper-panel-and-icons-there)) |
+| Letters on the external display less sharp than on the tablet | [update the app](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks): the builds before `cee45fc` drew them softer. What else can be done: [02b](02b-termux-x11-no-pinch.md#the-size-of-things-there) |
+| The slides open on the tablet and the presenter view on the external display | in PowerPoint, *Slide Show → Monitor* is set to the main monitor: choose *Automatic* ([10](10-install-office.md#present-on-an-external-display)) |
+| PowerPoint freezes when you open the list *Monitor*, or the slides and the presenter view appear on the same screen | a Soda older than `soda-office365-r7`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
 
 ## Office
 
@@ -60,12 +72,7 @@ names can appear.
 | Office says that the product is not licensed | sign in again in *File → Account*. Office needs a Microsoft 365 subscription; since `soda-office365-r8` nothing here covers for a missing one ([09](09-soda.md#fixes-from-the-newer-official-soda-since-soda-office365-r8)) |
 | Office is white and the desktop is dark, or the other way round | *File → Account → Office Theme* has to be *Use system setting*. Close all the apps and open again; if it stays, the scripts are from before 31 December 2026: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office). `python3 ~/.local/share/office365/launcher/theme.py` says what was seen |
 | Dark strip around maximized windows, or the pointer a few pixels away from what it clicks | a Soda older than `soda-office365-r8`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
-| PowerPoint freezes when you open the list *Monitor*, or the slides and the presenter view appear on the same screen | a Soda older than `soda-office365-r7`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
 | Only a corner of the icon in the title bar of RStudio, Inkscape and other programs | the scripts are from before 31 December 2026: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) ([04](04-desktop-xfce-termux-x11.md#icons-in-the-title-bars)) |
-| Everything too large on the TV or monitor, no wallpaper or panel there, or the icons of the desktop on it | the app and the scripts are from before 31 December 2026: with the desktop closed, [update the scripts](12-stage-by-stage.md#update-or-add-an-office-app-later) and [the app](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks). Size and panel can be changed ([02b](02b-termux-x11-no-pinch.md#the-size-of-things-there)) |
-| With two monitors, a strip under a maximized Word, Excel or PowerPoint on the second one, or their status bar cut or behind the panel | scripts from before the evening of 31 December 2026: with the desktop closed, [update](12-stage-by-stage.md#update-or-add-an-office-app-later) ([02b](02b-termux-x11-no-pinch.md#wallpaper-panel-and-icons-there)) |
-| Letters on the external display less sharp than on the tablet | [update the app](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks): the builds before `cee45fc` drew them softer. What else can be done: [02b](02b-termux-x11-no-pinch.md#the-size-of-things-there) |
-| The slides open on the tablet and the presenter view on the external display | in PowerPoint, *Slide Show → Monitor* is set to the main monitor: choose *Automatic* ([10](10-install-office.md#present-on-an-external-display)) |
 | Icons of the ribbon without color, or border icons with loose dots | a Soda older than `soda-office365-r6`: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
 | Animations in Word and PowerPoint, none in Excel | a Soda older than `soda-office365-r5`: update ([12](12-stage-by-stage.md)); or *Provide feedback with animation* is off in Excel's options, under Advanced ([09](09-soda.md#animations-in-excel-since-soda-office365-r5)) |
 | A gear instead of the icons of Word, Excel and PowerPoint in the taskbar | the scripts are from before 24 December 2026: [update them](12-stage-by-stage.md#update-or-add-an-office-app-later) and open the app again |

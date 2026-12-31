@@ -105,7 +105,10 @@ branch's build of 2026-12-21, byte for byte (same SHA-256).
 Variables: `MESA_LOADER_DRIVER_OVERRIDE=kgsl` and `TU_DEBUG=noconform` (in `/etc/profile.d/10-kgsl.sh`, `/etc/environment` and `start-desktop`), and
 `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (in `/etc/profile.d/11-vulkan.sh` and `start-desktop`).
 
-## Version in use (measured on the author's tablet, 2026-12-23)
+## What the driver says (measured on the author's tablet, 2026-12-23)
+
+This was measured with the build that the tablet had before, `git-406c855703`, without the two fixes. The one of this repository is also 27.0.0-devel and says **`git-8a631f8c95`** (seen on the tablet on 2026-12-25, after
+the installation from scratch). To see yours: `glxinfo -B | grep version`.
 
 | Item | Value |
 |---|---|
@@ -114,7 +117,7 @@ Variables: `MESA_LOADER_DRIVER_OVERRIDE=kgsl` and `TU_DEBUG=noconform` (in `/etc
 | EGL | `EGL driver name: kgsl` (plus `swrast` as the software fallback) |
 | Kernel node | `/dev/kgsl-3d0` (`crw-rw-rw-`), `gpu_model` = `Adreno740v2`; there is **no** `/dev/dri` (expected: KGSL, not DRM) |
 | Ubuntu packages (held with `apt-mark hold`) | `libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers` = `26.0.8-1ubuntu0.3`; `libvulkan1` / `vulkan-tools` = `1.4.341.0`; `mesa-utils` `9.0.0-2build1`. The `27.0.0-devel` libraries come from the **tarball extracted over** these packages |
-| Tarball used | `mesa-for-android-container_27.0.0-devel-20261221_ubuntu_resolute_arm64` — kept in [`mesa/`](../mesa/README.md) with its SHA-256 |
+| Tarball of this repository | `mesa-for-android-container_27.0.0-devel-20261221_ubuntu_resolute_arm64` (`git-8a631f8c95`), kept in [`mesa/`](../mesa/README.md) with its SHA-256 |
 
 Environment that is set in the desktop session (checked in the `xfce4-panel` process and in the terminal), from
 `/etc/profile.d/10-kgsl.sh`, `/etc/profile.d/11-vulkan.sh`, `/etc/environment` and `start-desktop`:

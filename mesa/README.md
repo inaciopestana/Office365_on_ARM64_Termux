@@ -7,7 +7,7 @@ For Adreno 6xx, 7xx and 8xx GPUs. On any other the installation does not use it 
 | File | `mesa-for-android-container_27.0.0-devel-20261221_ubuntu_resolute_arm64.zip` (as received; it contains the `.tar.gz` and a `sha256sums.txt`) |
 | SHA-256 of the zip | `42879d2c91df5f0e2cb7e648bb337b47df4774b21a8535e37b2a6a93cd3b2130` |
 | SHA-256 of the inner `.tar.gz` | `d3a3c239479ceff587c956b472716816a519d0608445fb7167fcf70ee01d6d81` |
-| Reported by the running system | `Mesa 27.0.0-devel (git-406c855703)`, Turnip Vulkan 1.4.368, `FD740`, OpenGL 4.6 compat |
+| What it says when it runs | `Mesa 27.0.0-devel (git-8a631f8c95)`; on the author's tablet, `FD740` in OpenGL and *Turnip Adreno (TM) 740* in Vulkan |
 | Naming | same scheme as the releases of [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) (`ubuntu_resolute_arm64`) |
 
 It is lfdevs' source at `c49a0725` plus two fixes for freezes seen with Office under Wine, kept in [`patches/`](patches/):
