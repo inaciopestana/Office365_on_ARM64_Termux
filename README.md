@@ -164,7 +164,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-31, the last day with Soda `soda-office365-r8`): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
+**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-31, the last day with Soda `soda-office365-r8`): the chroot, which unmounts itself when you log out, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
 animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, the wallpaper and the panel there too, sharper letters since the build `cee45fc` of Termux:X11, and a maximized Word that reaches the panel of that monitor.
 
@@ -201,7 +201,7 @@ does. Word on the tablet then used the address chosen by the launcher in three o
 
 **From scratch a third time, on 2026-12-26**, with the Ubuntu of before deleted: it went to the end, with the look of the desktop applied by default. Claude opened in white, which was corrected on the same day.
 
-**Simulated only, or not confirmed yet:** unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, and the keyboard and language choices.
+**Simulated only, or not confirmed yet:** installing with a choice of Office apps other than the default, `x11-prefs`, and the keyboard and language choices.
 
 **Never done yet:**
 
