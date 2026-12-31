@@ -63,7 +63,7 @@ def dark():
         light = next((x for x in map(background, map(read, files)) if x is not None), None)
         if light is not None:
             return light < 0.5
-    return bool(re.search(r"dark|black|night|noir", theme, re.I)) or prefers and two
+    return bool(re.search(r"dark(?!er)|black|night|noir", theme, re.I)) or prefers and two       # "Darker" ones are light, with a dark title bar
 
 
 def main():

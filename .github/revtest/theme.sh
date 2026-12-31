@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test only: an installation with the sixth published Soda is updated to the seventh one, goes back and returns; then the same with the third one present
 set -u; export DEBIAN_FRONTEND=noninteractive
-bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xfce4-settings xfwm4 xfconf zenity xdotool imagemagick greybird-gtk-theme arc-theme gnome-themes-extra dconf-gsettings-backend gsettings-desktop-schemas xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils >/dev/null 2>&1
+bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xfce4-settings xfwm4 xfconf zenity xdotool imagemagick greybird-gtk-theme arc-theme gnome-themes-extra gir1.2-gtk-3.0 dconf-gsettings-backend gsettings-desktop-schemas xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils >/dev/null 2>&1
 mkdir -p /tmp/fo; tar -C /tmp/fo -xJf .github/revtest/fake-office.tar.xz; cp .github/revtest/focus.exe .github/revtest/an.exe .github/revtest/cfs.exe .github/revtest/colors.ttf .github/revtest/fakeapp.exe /tmp/fo/; cp -r office /home/tab/office; chmod -R a+rX /tmp/fo; chown -R tab: /home/tab
 cp scripts/chroot/chrome-launch /home/tab/chrome-launch; chown tab: /home/tab/chrome-launch
 cat > /tmp/u.sh <<'U'
@@ -29,10 +29,15 @@ cat > th.sh <<'S'
 P=$HOME/.wine-office365; L=~/.local/share/office365/launcher; O=.local/bin/office365
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3
 mkdir -p .config/gtk-3.0; printf '[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-application-prefer-dark-theme=%s\n' 1 > .config/gtk-3.0/settings.ini
-seen() { zenity --text-info --width=600 --height=400 --title=probe >/dev/null 2>&1 </dev/null & z=$!; sleep 3; import -window "$(xdotool search --name '^probe$' | tail -1)" p.png; convert p.png -gravity south -crop 100%x14%+0+0 -colorspace Gray -format '%[fx:mean]' info:; kill $z; }
+cat > seen.py <<'Y'
+import gi; gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+w = Gtk.Window(); w.show_all(); ok, c = w.get_style_context().lookup_color("theme_bg_color"); print("%.2f" % ((c.red + c.green + c.blue) / 3) if ok else "?")
+Y
+seen() { python3 seen.py 2>/dev/null; }
 for t in Adwaita-dark:1 Adwaita:1 Adwaita:0 Greybird:0 Greybird-dark:0 Arc:0 Arc-Dark:0 Arc-Darker:0; do
   sed -i "s/^gtk-application.*/gtk-application-prefer-dark-theme=${t#*:}/" .config/gtk-3.0/settings.ini; xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "${t%:*}"; sleep 1.5
-  echo "  $t: theme.py says $(python3 $L/theme.py); a GTK window is $(seen | cut -c1-5) (0 black, 1 white)"
+  echo "  $t: theme.py says $(python3 $L/theme.py); a GTK 3 window is $(seen) (0 black, 1 white)"
 done
 go() { rm -f "$P/drive_c/theme.log"; timeout 60 bash $L/begin.sh "$1" > go.log 2>&1 & for i in $(seq 50); do sleep 1; [ -s "$P/drive_c/theme.log" ] && break; done; echo "  $2: $(tr -d '\r' < "$P/drive_c/theme.log")"; }
 th() { sed -i "s/^gtk-application.*/gtk-application-prefer-dark-theme=0/" .config/gtk-3.0/settings.ini; xfconf-query -c xsettings -p /Net/ThemeName -s "$1"; }
