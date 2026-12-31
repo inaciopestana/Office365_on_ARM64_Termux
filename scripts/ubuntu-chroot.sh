@@ -714,6 +714,8 @@ bookmarks() {
   done
 }
 bookmarks
+# the wallpaper and a copy of the panel for the second monitor of Termux:X11; the icons only on the tablet
+[ ! -x /usr/local/bin/tab-second-screen ] || timeout 20 /usr/local/bin/tab-second-screen prepare
 # Chrome/Electron fill Termux's terminal with harmless EGL/Xlib warnings: filter them and keep the rest in ~/.desktop.log
 exec > >(grep --line-buffered -v -e glXGetMscRateOML -e XFree86-VidModeExtension > "$HOME/.desktop.log") 2>&1
 exec dbus-launch --exit-with-session startxfce4
@@ -771,7 +773,7 @@ cmd_desktop_install() {
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/inkscape-launch chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so chroot/electron-empty-write.so chroot/inkscape-scale.so; do
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/tab-second-screen chroot/inkscape-launch chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so chroot/electron-empty-write.so chroot/inkscape-scale.so; do
     [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
   [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
@@ -792,11 +794,13 @@ install_helpers() {
   if [ -f "$R/usr/local/bin/inkscape" ] && grep -q tab-chroot "$R/usr/local/bin/inkscape"; then
     cp "$R/usr/local/share/tab-chroot/inkscape-launch" "$R/usr/local/bin/inkscape.new" && chmod 755 "$R/usr/local/bin/inkscape.new" && mv -f "$R/usr/local/bin/inkscape.new" "$R/usr/local/bin/inkscape"
   fi
-  tr -d '\r' < "$FILES/chroot/tab-theme" > "$R/usr/local/share/tab-chroot/tab-theme"
-  # already installed: gets the new version
-  if [ -f "$R/usr/local/bin/tab-theme" ]; then
-    cp "$R/usr/local/share/tab-chroot/tab-theme" "$R/usr/local/bin/tab-theme.new" && chmod 755 "$R/usr/local/bin/tab-theme.new" && mv -f "$R/usr/local/bin/tab-theme.new" "$R/usr/local/bin/tab-theme"
-  fi
+  for f in tab-theme tab-second-screen; do
+    tr -d '\r' < "$FILES/chroot/$f" > "$R/usr/local/share/tab-chroot/$f"
+    # already installed: gets the new version
+    if [ -f "$R/usr/local/bin/$f" ]; then
+      cp "$R/usr/local/share/tab-chroot/$f" "$R/usr/local/bin/$f.new" && chmod 755 "$R/usr/local/bin/$f.new" && mv -f "$R/usr/local/bin/$f.new" "$R/usr/local/bin/$f"
+    fi
+  done
   if [ -f "$R/usr/local/bin/wine" ] && [ ! -L "$R/usr/local/bin/wine" ] && grep -q tab-chroot "$R/usr/local/bin/wine"; then
     cp "$R/usr/local/share/tab-chroot/wine-soda" "$R/usr/local/bin/wine.new" && chmod 755 "$R/usr/local/bin/wine.new" && mv -f "$R/usr/local/bin/wine.new" "$R/usr/local/bin/wine"
   fi

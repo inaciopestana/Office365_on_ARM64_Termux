@@ -60,7 +60,7 @@ for f in "$REPO/scripts/chroot/tab-apps" "$REPO/scripts/chroot/tab-session-init"
   [ -f "$f" ] || { echo "ERROR: missing $f (clone the whole repository)"; exit 1; }
 done
 mkdir -p "$FILES/chroot" "$FILES/xfce/autostart" || exit 1
-for f in tab-apps tab-session-init chrome-launch onedrive-folder wine-soda tab-theme inkscape-launch; do tr -d '\r' < "$REPO/scripts/chroot/$f" > "$FILES/chroot/$f"; done
+for f in tab-apps tab-session-init chrome-launch onedrive-folder wine-soda tab-theme tab-second-screen inkscape-launch; do tr -d '\r' < "$REPO/scripts/chroot/$f" > "$FILES/chroot/$f"; done
 cp "$REPO/scripts/chroot/thunar-hidden/thunar-hidden.so" "$REPO/scripts/chroot/thunar-hidden/thunar-hidden.list" "$REPO/scripts/chroot/audacious-tray/audacious-tray.so" \
    "$REPO/scripts/chroot/electron-empty-write/electron-empty-write.so" "$REPO/scripts/chroot/inkscape-scale/inkscape-scale.so" "$FILES/chroot/" || exit 1
 bash -n "$FILES/chroot/tab-apps" 2>/dev/null || { echo "ERROR: syntax error in tab-apps"; exit 1; }

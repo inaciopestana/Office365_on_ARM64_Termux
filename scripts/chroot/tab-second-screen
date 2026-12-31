@@ -1,0 +1,348 @@
+#!/bin/bash
+# tab-second-screen (tab-chroot) -- the second monitor of Termux:X11 (docs/02b) with the wallpaper and the panel of the tablet, and the icons only on the tablet
+#
+#   tab-second-screen           says what it does now
+#   tab-second-screen off       no panel there, from the next time the desktop opens (on = again)
+#
+# start-desktop calls "prepare" before XFCE starts, and XFCE starts "watch" (autostart):
+#   prepare   makes a copy of the first panel that only shows on the output "external" (without the notification area, of which there can be only one), gives
+#             that output the wallpaper of the tablet, and brings back to the tablet the icons that an older version of the app had left on the other display
+#   watch     a new wallpaper on the tablet goes to the second screen too, and that panel stays below the windows: a slide show must cover it
+# What you change by hand stays: a panel of the second screen that you edited or removed, or another wallpaper for it, is left alone.
+set -u
+STATE=$HOME/.config/tab-chroot
+XML=$HOME/.config/xfce4/xfconf/xfce-perchannel-xml
+export STATE XML
+
+prepare() {
+  local outputs
+  command -v python3 >/dev/null 2>&1 && [ -d "$XML" ] || return 0
+  mkdir -p "$STATE"
+  # the app of this repository has two outputs: the main one and "external", connected or not. With the official app the only one can be called "external"
+  outputs=$(xrandr 2>/dev/null | awk '$2 == "connected" || $2 == "disconnected" {print $1}')
+  [ -n "$outputs" ] || return 0
+  OUTPUTS=$outputs python3 - <<'P'
+import copy, hashlib, os, re, shutil, sys, time
+import xml.etree.ElementTree as ET
+
+state, xml, home = os.environ["STATE"], os.environ["XML"], os.environ["HOME"]
+outputs = os.environ["OUTPUTS"].split()
+second = "external" in outputs and any(o != "external" for o in outputs)
+plugins_dir = os.path.join(home, ".config/xfce4/panel")
+OFFSET = 9000                       # the numbers of the copied plugins: far from the ones that XFCE gives
+
+
+def note(name, value=None):         # a small file of ours; with a value, writes it
+    path = os.path.join(state, name)
+    if value is not None:
+        with open(path, "w") as f:
+            f.write(value + "\n")
+        return value
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def load(name):                     # XFCE writes XML 1.1, which Python does not read; the files are plain enough for 1.0
+    with open(os.path.join(xml, name), encoding="utf-8") as f:
+        text = f.read()
+    return ET.fromstring(re.sub(r"^\s*<\?xml[^>]*\?>", "", text).encode("utf-8"))
+
+
+def save(name, root):
+    path = os.path.join(xml, name)
+    ET.indent(root)
+    with open(path + ".new", "wb") as f:
+        f.write(b'<?xml version="1.1" encoding="UTF-8"?>\n\n' + ET.tostring(root, encoding="utf-8") + b"\n")
+        f.flush()
+        os.fsync(f.fileno())
+    shutil.copymode(path, path + ".new")
+    os.replace(path + ".new", path)
+
+
+def prop(parent, name):
+    return None if parent is None else next((p for p in parent.findall("property") if p.get("name") == name), None)
+
+
+def put(parent, name, kind, value):
+    p = prop(parent, name)
+    if p is None:
+        p = ET.SubElement(parent, "property", name=name)
+    p.clear()
+    p.attrib.update(name=name, type=kind, value=value)
+
+
+def text(element):                  # the same settings give the same text, whatever the order and the spaces
+    kids = [text(e) for e in element]
+    if element.get("type") != "array":
+        kids.sort()
+    return "%s%s(%s)" % (element.tag, sorted(element.attrib.items()), ",".join(kids))
+
+
+def base(path, new=None):           # the last common version of a file that both panels have
+    p = os.path.join(state, "second-panel.d", os.path.basename(path))
+    if new is not None:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(new)
+        return new
+    return read(p)
+
+
+def read(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def write(path, data):
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+# the files of a plugin (the programs pinned in the dock, a launcher): changed in one of the two panels, it goes to the other one
+def same_files(kind, old, new):
+    a, b = (os.path.join(plugins_dir, "%s-%d.rc" % (kind, i)) for i in (old, new))
+    x, y, was = read(a), read(b), base(b)
+    if x is not None:
+        if y is not None and was is not None and x == was and y != was:
+            write(a, y)
+            x = y
+        if x != y:
+            write(b, x)
+        base(b, x)
+    a, b = (os.path.join(plugins_dir, "%s-%d" % (kind, i)) for i in (old, new))
+    if os.path.isdir(a):
+        os.makedirs(b, exist_ok=True)
+        for f in os.listdir(a):
+            if os.path.isfile(os.path.join(a, f)):
+                shutil.copyfile(os.path.join(a, f), os.path.join(b, f))
+
+
+def panel():
+    wanted = note("second-panel")   # "": not made yet; "N <mark>": the panel N is ours; "off"; "off-N <mark>": to be removed now
+    if not os.path.exists(os.path.join(xml, "xfce4-panel.xml")):
+        return
+    root = load("xfce4-panel.xml")
+    panels, plugins = prop(root, "panels"), prop(root, "plugins")
+    if panels is None or plugins is None:
+        return
+    ids = [v.get("value") for v in panels.findall("value")]
+    turned_off = wanted.startswith("off")
+    ours = wanted.removeprefix("off").removeprefix("-").split(" ")[0]
+
+    def of(number):                 # what defines a panel: itself and its plugins
+        p = prop(panels, "panel-" + number)
+        if p is None:
+            return None, []
+        found = prop(p, "plugin-ids")
+        return p, [v.get("value") for v in (found.findall("value") if found is not None else [])]
+
+    def mark(number):
+        p, found = of(number)
+        parts = [text(p)] + [text(q) for q in (prop(plugins, "plugin-" + i) for i in found) if q is not None]
+        return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+    def remove(number):
+        p, found = of(number)
+        for i in found:
+            q = prop(plugins, "plugin-" + i)
+            if q is not None and int(i) > OFFSET:
+                plugins.remove(q)
+        if p is not None:
+            panels.remove(p)
+        for v in panels.findall("value"):
+            if v.get("value") == number:
+                panels.remove(v)
+
+    if ours and (ours not in ids or prop(panels, "panel-" + ours) is None):
+        note("second-panel", "off")     # you removed it in the settings of the panel
+        return
+    if ours and not turned_off and mark(ours) != wanted.split()[1]:
+        return                          # you changed it: yours from now on
+    if turned_off or not second:
+        if ours:                        # or another Termux:X11, without the second monitor
+            remove(ours)
+            save("xfce4-panel.xml", root)
+            note("second-panel", "off" if turned_off else "")
+        return
+    first = next((i for i in ids if i != ours), None)
+    source, found = of(first) if first else (None, [])
+    if source is None or not found:
+        return
+    before = text(root)
+    if ours:
+        remove(ours)
+    number = ours or str(next(n for n in range(2, 100) if str(n) not in ids and prop(panels, "panel-%d" % n) is None))
+    twin = copy.deepcopy(source)
+    twin.set("name", "panel-" + number)
+    for name in ("span-monitors", "output-name", "plugin-ids"):
+        p = prop(twin, name)
+        if p is not None:
+            twin.remove(p)
+    put(twin, "output-name", "string", "external")
+    place = prop(twin, "position")
+    m = re.match(r"p=(\d+);", place.get("value", "") if place is not None else "")
+    put(twin, "position", "string", "p=%s;x=0;y=0" % (m[1] if m and m[1] != "0" else "8"))
+    put(twin, "position-locked", "bool", "true")
+    chosen = ET.SubElement(twin, "property", {"name": "plugin-ids", "type": "array"})
+    skipped = False
+    for i in found:
+        p = prop(plugins, "plugin-" + i)
+        if p is None:
+            continue
+        kind = p.get("value", "")
+        # one notification area per desktop; the separator after it goes too
+        if kind == "systray" or (skipped and kind == "separator"):
+            skipped = kind == "systray"
+            continue
+        skipped = False
+        q = copy.deepcopy(p)
+        q.set("name", "plugin-%d" % (OFFSET + int(i)))
+        plugins.append(q)
+        ET.SubElement(chosen, "value", type="int", value=str(OFFSET + int(i)))
+        same_files(kind, int(i), OFFSET + int(i))
+    ids = panels.findall("value")
+    panels.insert(list(panels).index(ids[-1]) + 1, ET.Element("value", type="int", value=number))
+    panels.append(twin)
+    if text(root) != before:
+        if not ours:
+            path = os.path.join(xml, "xfce4-panel.xml")
+            shutil.copy2(path, path + time.strftime(".bak-%Y%m%d%H%M%S"))
+        save("xfce4-panel.xml", root)
+    note("second-panel", "%s %s" % (number, mark(number)))
+
+
+def wallpaper():
+    if not second or not os.path.exists(os.path.join(xml, "xfce4-desktop.xml")):
+        return
+    root = load("xfce4-desktop.xml")
+    screen = prop(prop(root, "backdrop"), "screen0")
+    source = prop(screen, "monitorbuiltin")
+    if source is None:
+        return
+
+    def image(monitor):
+        return next((p.get("value") for p in monitor.iter("property") if p.get("name") == "last-image"), None) if monitor is not None else None
+
+    now = prop(screen, "monitorexternal")
+    if image(source) is None or (image(now) is not None and image(now) not in (image(source), note("second-wallpaper"))):
+        return                          # another one was chosen for the second screen
+    twin = copy.deepcopy(source)
+    twin.set("name", "monitorexternal")
+    if now is None or text(now) != text(twin):
+        if now is not None:
+            screen.remove(now)
+        screen.append(twin)
+        save("xfce4-desktop.xml", root)
+    note("second-wallpaper", image(source))
+
+
+# xfdesktop keeps the place of each icon by the name of the output. Until 31 December 2026 the whole desktop had another name when it was only on the external
+# display, the same one as the second monitor: after that, with both displays, the icons opened on the second one
+def icons():
+    path = os.path.join(home, ".config/xfce4/desktop/icons.screen0.yaml")
+    if "builtin" not in outputs or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        lines = f.read()
+    parts = re.split(r"(?m)^(?=- level: )", lines)
+    entry = re.compile(r'^    (?:"(?:[^"\\]|\\.)*"|[^\s"][^\n]*?):\n      row: \d+\n      col: \d+\n', re.M)
+    keep, move, main = [parts[0]], [], None
+    for part in parts[1:]:
+        at = re.search(r"(?m)^  icons:.*$", part)
+        if at is None:
+            return
+        inside = part[at.end() + 1:]
+        if entry.sub("", inside).strip():
+            return                      # something that is not understood: better not to touch it
+        if 'display_name: "builtin"' in part:
+            main = len(keep)
+            keep.append(part)
+        elif part.startswith("- level: 0\n"):
+            move += entry.findall(inside)   # it was the main one
+        else:
+            keep.append(part)
+    if not move or main is None:
+        return
+    head, inside = re.split(r"(?m)^  icons:.*\n", keep[main], maxsplit=1)
+    there = entry.findall(inside)
+    have = {e.split("\n")[0] for e in there}
+    taken = {tuple(e.split("\n")[1:3]) for e in there}
+    # a place that is taken in the meantime: without a place, xfdesktop finds one
+    there += [e for e in move if e.split("\n")[0] not in have and tuple(e.split("\n")[1:3]) not in taken]
+    keep[main] = head + "  icons:\n" + "".join(there)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.write("".join(keep))
+    os.replace(path + ".new", path)
+
+
+for step in (icons, wallpaper, panel):
+    try:
+        step()
+    except Exception as e:              # the desktop opens anyway
+        print("tab-second-screen: %s: %s: %s" % (step.__name__, type(e).__name__, e), file=sys.stderr)
+P
+}
+
+# ---- in the session
+# The second screen follows the tablet while it still has the wallpaper that it got from there
+follow_wallpaper() {
+  local image now p type
+  image=$(xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorbuiltin/workspace0/last-image 2>/dev/null) || return 0
+  now=$(xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorexternal/workspace0/last-image 2>/dev/null)
+  [ -z "$now" ] || [ "$now" = "$image" ] || [ "$now" = "$(cat "$STATE/second-wallpaper" 2>/dev/null)" ] || return 0
+  for p in last-image:string image-style:int color-style:int; do
+    type=${p#*:}; p=${p%:*}
+    now=$(xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitorbuiltin/workspace0/$p" 2>/dev/null) || continue
+    [ "$now" = "$(xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitorexternal/workspace0/$p" 2>/dev/null)" ] \
+      || xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitorexternal/workspace0/$p" -n -t "$type" -s "$now"
+  done
+  echo "$image" > "$STATE/second-wallpaper"
+}
+# A full-screen window that loses the focus goes under the panels in XFCE. On the second screen that is the slide show, while the presenter view has the focus
+panel_below() {
+  local id x y w h g
+  g=$(xrandr 2>/dev/null | sed -nE 's/^external connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+).*/\2 \3 \4 \5/p'); [ -n "$g" ] || return 0
+  read -r w h x y <<< "$g"
+  wmctrl -lxG 2>/dev/null | awk -v x="$x" -v e=$((x + w)) 'tolower($7) ~ /^xfce4-panel\./ && $3 >= x && $3 < e {print $1}' \
+    | while read -r id; do wmctrl -i -r "$id" -b add,below; done
+}
+watch() {
+  local known=" " list id new
+  mkdir -p "$STATE"
+  exec 9> "$STATE/second-screen.lock"; flock -n 9 || exit 0      # only one
+  if command -v wmctrl >/dev/null 2>&1; then
+    # a line for each window that opens or closes; only the windows of the panel matter, and they come back when the display is connected
+    xprop -root -spy _NET_CLIENT_LIST 2>/dev/null | while read -r list; do
+      list=" ${list##*#}"; list=" ${list//,/} "; new=
+      for id in $list; do
+        case $known in *" $id "*) ;; *) case $(xprop -id "$id" WM_CLASS 2>/dev/null) in *xfce4-panel*) new=1 ;; esac ;; esac
+      done
+      known=$list
+      [ -z "$new" ] || { sleep 1; panel_below; }
+    done &
+  fi
+  follow_wallpaper
+  xfconf-query -c xfce4-desktop -m 2>/dev/null | while read -r list; do
+    case $list in *monitorbuiltin*) sleep 0.5; follow_wallpaper ;; esac
+  done
+  wait
+}
+
+case "${1:-}" in
+  prepare) prepare ;;
+  watch)   watch ;;
+  off)     mkdir -p "$STATE"
+           # the panel itself is removed by "prepare", when nothing of XFCE is running
+           case $(cat "$STATE/second-panel" 2>/dev/null) in [0-9]*) sed -i 's/^/off-/' "$STATE/second-panel" ;; off*) ;; *) echo off > "$STATE/second-panel" ;; esac
+           echo "No panel on the second screen, from the next time the desktop opens" ;;
+  on)      case $(cat "$STATE/second-panel" 2>/dev/null) in off-*) sed -i 's/^off-//' "$STATE/second-panel" ;; off) rm -f "$STATE/second-panel" ;; esac
+           echo "The second screen has a copy of the panel, from the next time the desktop opens" ;;
+  '')      case $(cat "$STATE/second-panel" 2>/dev/null) in off*) echo "The second screen has no panel (tab-second-screen on)" ;; *) echo "The second screen has a copy of the panel (tab-second-screen off)" ;; esac ;;
+  *)       echo "Usage: tab-second-screen [on | off]" >&2; exit 1 ;;
+esac
