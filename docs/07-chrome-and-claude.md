@@ -111,5 +111,6 @@ installed by default since 31 December 2026 (about 160 MB); its makers still cal
 - The apps menu (`pdfcraft`) adds the apt repository of its makers, `https://getartcraft.com/apt`, with their key (`2B76741B414AAD6CD33E631213A005C0B9D7C3ED`), which is written in `tab-apps`:
   `/etc/apt/keyrings/artcraft.gpg` and `/etc/apt/sources.list.d/artcraft.sources`. From then on it is updated together with Ubuntu (`sudo apt update && sudo apt upgrade`).
 - **If you installed the `.deb` by hand:** version 0.23.2 does not add the repository, so it would never be updated. The installation command, run again, adds it and keeps your PdfCraft and its settings.
+- PDF files open in it with a double click, unless you had already chosen another program for them (*right click → Open With → Set Default Application*).
 - If that repository does not answer, the installation goes on without PdfCraft, and the repository is not left behind to disturb Ubuntu's updates.
 - To remove it: `sudo apt remove pdfcraft && sudo rm /etc/apt/sources.list.d/artcraft.sources /etc/apt/keyrings/artcraft.gpg`.

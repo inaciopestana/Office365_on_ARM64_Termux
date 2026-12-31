@@ -180,7 +180,7 @@ claude|Claude Desktop for Linux (beta; official apt repository, key checked)
 xclip|xclip (copies what a command prints to the clipboard)
 zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key checked)
 audacious|Audacious (music player), with a play/pause button in the tray
-7zip|7-Zip, with RAR (7z in the terminal; File Roller uses it too)
+7zip|7-Zip, with RAR (7z in the terminal; File Roller uses it for 7z and zip)
 pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, key checked)
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
@@ -194,6 +194,7 @@ packages_of() {
     fileroller)    echo file-roller ;;
     papirus)       echo papirus-icon-theme ;;
     xclip)         echo xclip ;;
+    7zip)          echo "7zip 7zip-rar" ;;
   esac
 }
 
@@ -346,13 +347,6 @@ item_zapfast() {
   links_in_chrome
 }
 
-item_7zip() {
-  apt_missing 7zip 7zip-rar || return 1
-  # File Roller 44 only gives RAR files to 7-Zip if it finds the RAR part where p7zip, the old package, had it. Without this, the older "solid" RAR
-  # files and the ones with a password do not open in it. A relative link: install-all.sh looks at it from outside of the chroot
-  [ -e /usr/lib/p7zip ] || [ ! -f /usr/lib/7zip/Codecs/Rar.so ] || { mkdir -p /usr/lib/p7zip/Codecs && ln -s ../../7zip/Codecs/Rar.so /usr/lib/p7zip/Codecs/Rar.so; }
-}
-
 # From the makers' apt repository, so that it is updated together with Ubuntu
 item_pdfcraft() {
   local k=/etc/apt/keyrings/artcraft.gpg l=/etc/apt/sources.list.d/artcraft.sources ours=0
@@ -449,7 +443,6 @@ cmd_apps() {
       claude)  item_claude  || failed="$failed $x" ;;
       zapfast) item_zapfast || failed="$failed $x" ;;
       audacious) item_audacious || failed="$failed $x" ;;
-      7zip) item_7zip || failed="$failed $x" ;;
       pdfcraft) item_pdfcraft || failed="$failed $x" ;;
       onedrive) item_onedrive || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046

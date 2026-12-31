@@ -79,7 +79,7 @@ case ",$APPS," in *,all,*|*,xclip,*) exists /usr/bin/xclip || as_root "$V APPS=x
 case ",$APPS," in *,all,*|*,zapfast,*) exists /usr/bin/zapfast || as_root "$V APPS=zapfast sh $S apps" </dev/null || echo "warning: ZapFast was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,onedrive,*) exists /usr/local/bin/onedrive-folder || as_root "$V APPS=onedrive sh $S apps" </dev/null || echo "warning: the OneDrive folder was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,audacious,*) exists /usr/bin/audacious || as_root "$V APPS=audacious sh $S apps" </dev/null || echo "warning: Audacious was not installed; everything else works without it" ;; esac
-case ",$APPS," in *,all,*|*,7zip,*) exists /usr/lib/p7zip/Codecs/Rar.so || as_root "$V APPS=7zip sh $S apps" </dev/null || echo "warning: 7-Zip was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,7zip,*) exists /usr/lib/7zip/Codecs/Rar.so || as_root "$V APPS=7zip sh $S apps" </dev/null || echo "warning: 7-Zip was not installed; everything else works without it" ;; esac
 # also when PdfCraft was installed by hand and its apt repository is not there
 case ",$APPS," in *,all,*|*,pdfcraft,*) { exists /usr/bin/pdfcraft && exists /etc/apt/sources.list.d/artcraft.sources; } || as_root "$V APPS=pdfcraft sh $S apps" </dev/null || echo "warning: PdfCraft was not installed; everything else works without it" ;; esac
 # sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme: on the 31st
