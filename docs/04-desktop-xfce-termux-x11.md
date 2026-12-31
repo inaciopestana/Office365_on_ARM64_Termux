@@ -140,6 +140,12 @@ renamed, deleted or uploaded, and the windows with which other programs open fil
 It is a small library that is loaded only into Thunar ([`scripts/chroot/thunar-hidden/`](../scripts/chroot/thunar-hidden/thunar-hidden.c), with its source), through `/usr/local/bin/thunar`; the
 `integration` step installs it. To change the names, copy `/usr/local/share/tab-chroot/thunar-hidden.list` to `~/.config/tab-chroot/`, edit the copy and run `thunar -q`.
 
+## Icons in the title bars
+
+Some programs, such as RStudio and Inkscape, do not give an icon to their windows. XFCE's window manager then takes the one of the icon theme, and when the theme only has it larger, XFCE cuts it instead of making
+it smaller: the title bar showed the upper left corner of the icon. A small library loaded only into the window manager ([`scripts/chroot/xfwm4-icons/`](../scripts/chroot/xfwm4-icons/xfwm4-icons.c), with its source),
+through `/usr/local/bin/xfwm4`, asks for the icon with the right size. The `integration` step installs it.
+
 ## The author's XFCE layout: `ubuntu-chroot.sh xfce-config`
 
 Applied by default by the [installation command](../README.md#installation) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with

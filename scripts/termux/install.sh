@@ -62,7 +62,7 @@ done
 mkdir -p "$FILES/chroot" "$FILES/xfce/autostart" || exit 1
 for f in tab-apps tab-session-init chrome-launch onedrive-folder wine-soda tab-theme tab-second-screen inkscape-launch; do tr -d '\r' < "$REPO/scripts/chroot/$f" > "$FILES/chroot/$f"; done
 cp "$REPO/scripts/chroot/thunar-hidden/thunar-hidden.so" "$REPO/scripts/chroot/thunar-hidden/thunar-hidden.list" "$REPO/scripts/chroot/audacious-tray/audacious-tray.so" \
-   "$REPO/scripts/chroot/electron-empty-write/electron-empty-write.so" "$REPO/scripts/chroot/inkscape-scale/inkscape-scale.so" "$FILES/chroot/" || exit 1
+   "$REPO/scripts/chroot/electron-empty-write/electron-empty-write.so" "$REPO/scripts/chroot/inkscape-scale/inkscape-scale.so" "$REPO/scripts/chroot/xfwm4-icons/xfwm4-icons.so" "$FILES/chroot/" || exit 1
 bash -n "$FILES/chroot/tab-apps" 2>/dev/null || { echo "ERROR: syntax error in tab-apps"; exit 1; }
 cp "$REPO"/config/xfce/*.xml "$REPO"/config/xfce/*.rc "$FILES/xfce/"
 cp "$REPO"/config/xfce/autostart/* "$FILES/xfce/autostart/"
