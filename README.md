@@ -109,7 +109,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 
 | Part | Content | Guides |
 |---|---|---|
-| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast/PdfCraft | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
 | **2** | Modified Soda (Wine) → Office 365 (ARM64 hybrid, version 2108) → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
@@ -130,7 +130,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
 | [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | Which GPUs are accelerated, **why a modified Mesa** (KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
-| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude and ZapFast (WhatsApp) in the chroot |
+| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude, ZapFast (WhatsApp) and PdfCraft in the chroot |
 | [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring): how it is set up, with or without a password |
 | [`docs/09-soda.md`](docs/09-soda.md) | The modified Soda (Wine + FEX): what was fixed, download, how to build |
 | [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
@@ -147,7 +147,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog, log out) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `gpu-info.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 

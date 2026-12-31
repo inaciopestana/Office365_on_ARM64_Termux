@@ -1,4 +1,4 @@
-# 07 — Chrome, Claude and ZapFast in the chroot
+# 07 — Chrome, Claude, ZapFast and PdfCraft in the chroot
 
 > **Status.** Chrome 159.0.8154.112 and Claude Desktop 19.39161.4 run on the author's tablet from the same sources that the apps menu
 > uses, with the launchers shown below. The **menu itself** (`ubuntu-chroot.sh apps`) ran on the tablet in the installation from scratch of 2026-12-24.
@@ -102,3 +102,15 @@ default since 24 December 2026; to leave it out, choose the programs in [`setup.
 - The messages stay on the tablet in an encrypted file whose key is in the keyring ([08](08-keyring.md)). If you delete the keyring, you have to link again.
 - Closing the window leaves it running in the tray. To close it for good: `zapfast quit`, or *Quit* in the tray menu.
 - To remove it: `sudo apt remove zapfast && sudo rm /etc/apt/sources.list.d/plenty.sources /etc/apt/keyrings/plenty.gpg`.
+
+## PdfCraft
+
+[PdfCraft](https://github.com/storytold/pdfcraft) is an open-source program (Rust, MIT or Apache-2.0) to read, comment, fill in, sign, edit, join and split PDFs, with official arm64 packages. It is
+installed by default since 31 December 2026 (about 160 MB); its makers still call it an alpha, so keep a copy of an important file before you edit it.
+
+- The apps menu (`pdfcraft`) adds the apt repository of its makers, `https://getartcraft.com/apt`, with their key (`2B76741B414AAD6CD33E631213A005C0B9D7C3ED`), which is written in `tab-apps`:
+  `/etc/apt/keyrings/artcraft.gpg` and `/etc/apt/sources.list.d/artcraft.sources`. From then on it is updated together with Ubuntu (`sudo apt update && sudo apt upgrade`).
+- **If you installed the `.deb` by hand:** version 0.23.2 does not add the repository, so it would never be updated. The installation command, run again, adds it and keeps your PdfCraft and its settings.
+- PDF files open in it with a double click, unless you had already chosen another program for them (*right click → Open With → Set Default Application*).
+- If that repository does not answer, the installation goes on without PdfCraft, and the repository is not left behind to disturb Ubuntu's updates.
+- To remove it: `sudo apt remove pdfcraft && sudo rm /etc/apt/sources.list.d/artcraft.sources /etc/apt/keyrings/artcraft.gpg`.

@@ -22,10 +22,7 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 
 ## `start-desktop` defaults
 
-- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours). Programs that "follow the
-  system", such as Claude, do not look at the theme of XFCE but at the setting `org.gnome.desktop.interface color-scheme`: `start` sets it to `prefer-dark`, also once. If you change to a light
-  theme, change it too: `gsettings set org.gnome.desktop.interface color-scheme default`. Some themes, Adwaita among them, have a light and a dark version under one name and stay dark while
-  `~/.config/gtk-3.0/settings.ini` says `gtk-application-prefer-dark-theme=1`: change it to `0`. Office follows the theme of XFCE by itself ([10](10-install-office.md#good-to-know)). Programs without this function, such as VLC (Qt 5), stay as they are.
+- UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours; see [light or dark](#light-or-dark)).
 - **xfwm4 compositor OFF** (with Zink/Turnip on Termux:X11 it tends to give a white screen; apps still use the GPU). To turn it on: `touch ~/.comp`.
 - Who draws is chosen by itself ([05](05-gpu-mesa-kgsl.md#which-gpus)), and the line `graphics:` that `start` shows in Termux says who it is. `touch ~/.nogpu` → always the processor (llvmpipe), no KGSL.
 - With an Adreno GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
@@ -36,6 +33,19 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 - XFCE does not ask what to do with a new display: Termux:X11 puts it at the right of the main one ([02b](02b-termux-x11-no-pinch.md#second-monitor)). A choice made in *Settings → Display → Advanced* is kept.
 - Desktop output goes to `~/.desktop.log` **without** the harmless `glXGetMscRateOML` and `XFree86-VidModeExtension` warnings
   (Chrome/Electron dumped them endlessly into the Termux terminal).
+
+## Light or dark
+
+Choose the theme in *Settings → Appearance*: **Adwaita-dark** (the default) or **Adwaita**, which is light. Everything goes along:
+
+- Thunar and the other GTK programs change at once, also the ones already open. The panel stays dark, because it has a switch of its own: *right click → Panel → Panel Preferences → Appearance → Dark mode*;
+- programs that "follow the system", such as Claude, look at `org.gnome.desktop.interface color-scheme`, which XFCE does not change. `tab-theme`, a small script that runs in the session, changes it
+  when you choose a light or a dark theme. If you change it by hand, your value stays until you choose another theme;
+- Office looks at the theme each time you open an app ([10](10-install-office.md#good-to-know)).
+
+`gtk-application-prefer-dark-theme` in `~/.config/gtk-3.0/settings.ini` is `0` also with the dark theme, and that is on purpose: programs read it only when they open, and with `1` a light Adwaita
+is drawn dark. Adwaita-dark is dark by itself and looks the same with both. Installations from before 31 December 2026, which had `1`, are changed once.
+Programs without this function, such as VLC (Qt 5), stay as they are.
 
 ## Keyboard layout (default pt_BR ABNT2)
 
@@ -76,6 +86,8 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `xclip` | copies what a command prints to the clipboard | `xclip` |
 | `zapfast` | [ZapFast](https://zapfast.rocks), an unofficial native WhatsApp client | its signed apt repository ([07](07-chrome-and-claude.md#zapfast-whatsapp)) |
 | `audacious` | Audacious, a music player, with a [play/pause button in the tray](#audacious-in-the-tray) | `audacious` |
+| `7zip` | 7-Zip, with RAR: `7z` in the terminal, and File Roller uses it for 7z and zip files. File Roller opens common RAR files by itself; one with a password, or an old "solid" one, only with `7z x file.rar` | `7zip 7zip-rar` |
+| `pdfcraft` | [PdfCraft](https://github.com/storytold/pdfcraft): reads, comments, edits, signs and joins PDFs | its signed apt repository ([07](07-chrome-and-claude.md#pdfcraft)) |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect

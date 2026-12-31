@@ -651,14 +651,21 @@ if [ ! -f "$HOME/.config/.dark-applied" ]; then
 [Settings]
 gtk-theme-name=Adwaita-dark
 gtk-icon-theme-name=Adwaita
-gtk-application-prefer-dark-theme=1
+gtk-application-prefer-dark-theme=0
 GTK_EOF
   if dbus-run-session -- sh -c 'xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s Adwaita-dark && xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s Adwaita' >/dev/null 2>&1; then
     touch "$HOME/.config/.dark-applied"
   fi
 fi
+# The theme alone decides whether GTK programs are light or dark. Until 31 December 2026 this preference was written as 1: Adwaita, which has both versions, then stayed
+# dark after you chose the light one. Turned off once; Adwaita-dark is dark by itself
+M="$HOME/.config/tab-chroot/theme-decides"
+if [ ! -f "$M" ]; then
+  [ ! -f "$HOME/.config/gtk-3.0/settings.ini" ] || sed -i 's/^gtk-application-prefer-dark-theme=1$/gtk-application-prefer-dark-theme=0/' "$HOME/.config/gtk-3.0/settings.ini"
+  mkdir -p "${M%/*}" && : > "$M"
+fi
 # Claude Desktop and other programs that "follow the system" do not look at the theme of XFCE: they ask the desktop portal, which answers with
-# this setting. Applied once, and only if the theme is a dark one; what you choose later stays. To apply it again: rm ~/.config/tab-chroot/color-scheme-applied
+# this setting. Applied once, and only if the theme is a dark one; after that tab-theme changes it when you choose another theme. To apply it again: rm ~/.config/tab-chroot/color-scheme-applied
 M="$HOME/.config/tab-chroot/color-scheme-applied"
 if [ ! -f "$M" ] && command -v gsettings >/dev/null 2>&1 \
    && { [ ! -f "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml" ] || grep -qi 'name="ThemeName".*dark' "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"; } \
@@ -764,7 +771,7 @@ cmd_desktop_install() {
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so; do
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so; do
     [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
   [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
@@ -781,7 +788,11 @@ install_helpers() {
   mkdir -p "$R/usr/local/share/tab-chroot/audacious"
   for f in config plugin-registry; do [ ! -f "$FILES/audacious/$f" ] || tr -d '\r' < "$FILES/audacious/$f" > "$R/usr/local/share/tab-chroot/audacious/$f"; done
   tr -d '\r' < "$FILES/chroot/wine-soda" > "$R/usr/local/share/tab-chroot/wine-soda"
+  tr -d '\r' < "$FILES/chroot/tab-theme" > "$R/usr/local/share/tab-chroot/tab-theme"
   # already installed: gets the new version
+  if [ -f "$R/usr/local/bin/tab-theme" ]; then
+    cp "$R/usr/local/share/tab-chroot/tab-theme" "$R/usr/local/bin/tab-theme.new" && chmod 755 "$R/usr/local/bin/tab-theme.new" && mv -f "$R/usr/local/bin/tab-theme.new" "$R/usr/local/bin/tab-theme"
+  fi
   if [ -f "$R/usr/local/bin/wine" ] && [ ! -L "$R/usr/local/bin/wine" ] && grep -q tab-chroot "$R/usr/local/bin/wine"; then
     cp "$R/usr/local/share/tab-chroot/wine-soda" "$R/usr/local/bin/wine.new" && chmod 755 "$R/usr/local/bin/wine.new" && mv -f "$R/usr/local/bin/wine.new" "$R/usr/local/bin/wine"
   fi
