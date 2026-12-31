@@ -72,7 +72,7 @@ N=$(as_root "cat /data/local/ubuntu/user")
 
 stage "4/7 XFCE desktop and the other programs" "about 4 minutes, plus the download (about 1.4 GB with everything)"
 V="ASSUME_YES=1 APPS=$APPS KB='$KB' CHROME_LANG=$OFFICE_LANG XFCE_DPI=$XFCE_DPI"
-if exists /usr/bin/startxfce4; then echo "XFCE is already installed"
+if exists /usr/bin/startxfce4; then echo "XFCE is already installed"; as_root "sh $S refresh" </dev/null || echo "warning: the commands of the desktop were not updated"
 else as_root "$V sh $S desktop-install" </dev/null || stop "XFCE installation"; exists /usr/bin/startxfce4 || stop "XFCE installation"; fi
 # added to the default list later: an update brings it to an older installation too
 case ",$APPS," in *,all,*|*,xclip,*) exists /usr/bin/xclip || as_root "$V APPS=xclip sh $S apps" </dev/null || echo "warning: xclip was not installed" ;; esac
