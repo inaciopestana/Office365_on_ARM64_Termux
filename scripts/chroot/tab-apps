@@ -34,8 +34,8 @@ CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 # ZapFast: the signed repository, file names and key fingerprint of its own installer (https://zapfast.rocks/install)
 PLENTY_URL=https://pkgs.plenty.is/apt
 PLENTY_KEY_FPR=B0B95BF2B3E883399AD408210F7B5D50F63E25E8
-# PdfCraft: the ArtCraft Linux Release Signing Key, 2B76741B414AAD6CD33E631213A005C0B9D7C3ED, as it comes in PdfCraft's own package
-# (packaging/linux/postinst.sh in github.com/storytold/pdfcraft), which also writes the same two files when it is installed by hand
+# PdfCraft: the ArtCraft Linux Release Signing Key, 2B76741B414AAD6CD33E631213A005C0B9D7C3ED, from packaging/linux/postinst.sh in
+# github.com/storytold/pdfcraft. The packages after 0.23.2 will write these same two files by themselves; 0.23.2, installed by hand, does not
 ARTCRAFT_KEY="xjMEaulK1xYJKwYBBAHaRw8BAQdAqHJeDCjY6Hx5FTn/hW+aqu6V394ubLk0Zj3CbftDwFnNIkFydENyYWZ0IExpbnV4IFJlbGVhc2UgU2lnbmluZyBLZXnC\
 kwQTFgoAOxYhBCt2dBtBSq1s0z5jEhOgBcC518PtBQJq6UrXAhsBBQsJCAcCAiICBhUKCQgLAgQWAgMBAh4HAheAAAoJEBOgBcC518PtGeUA/RjvULBTLlcc\
 c+2wtJkfjSnCV+cfPUMEGmW7XkZWkk51AP9w2A/WLv+79nREWEpZzI8LGK5EjrNazP+sY0l7j5rFCM4zBGrpStcWCSsGAQQB2kcPAQEHQPl7XkQ1gWsvSPf/\
@@ -350,18 +350,24 @@ item_zapfast() {
 # From the makers' apt repository, so that it is updated together with Ubuntu
 item_pdfcraft() {
   local k=/etc/apt/keyrings/artcraft.gpg l=/etc/apt/sources.list.d/artcraft.sources ours=0
-  # its own package adds the repository too, and whoever turned it off there wants it off
+  # already there, even turned off (Enabled: no): left as it is
   if ! grep -qs 'getartcraft\.com/apt' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; then
     install -d -m 755 /etc/apt/keyrings
     printf %s "$ARTCRAFT_KEY" | base64 -d > "$k" && chmod 644 "$k" || return 1
     printf 'Types: deb\nURIs: https://getartcraft.com/apt\nSuites: stable\nComponents: main\nArchitectures: amd64 arm64 riscv64\nSigned-By: %s\n' "$k" > "$l"
     ours=1; apt_updated=0
   fi
-  if installed pdfcraft; then info "PdfCraft already installed: $(dpkg-query -W -f='${Version}' pdfcraft)"; return 0; fi
-  apt_up
   # the libraries that it loads by itself; its other recommendations bring a Mesa, and here there is one already
-  # a repository that does not answer must not disturb the next updates of Ubuntu
-  apt_i pdfcraft libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2 || { [ "$ours" = 0 ] || rm -f "$l" "$k"; apt_updated=0; return 1; }
+  local libs="libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2"
+  if installed pdfcraft; then
+    info "PdfCraft already installed: $(dpkg-query -W -f='${Version}' pdfcraft)"
+    # shellcheck disable=SC2086
+    apt_missing $libs; return
+  fi
+  apt_up
+  # if it fails, the repository goes too: one that does not answer would disturb the next updates of Ubuntu
+  # shellcheck disable=SC2086
+  apt_i pdfcraft $libs || { [ "$ours" = 0 ] || rm -f "$l" "$k"; apt_updated=0; return 1; }
 }
 
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.
