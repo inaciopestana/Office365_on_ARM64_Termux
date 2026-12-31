@@ -4,7 +4,7 @@
  * own settings enlarge the ones of the toolbars, but not the ones of the menus, panels, tabs and status bar. Here:
  *  - the toolbars get their size multiplied, so that Inkscape's settings still work, on top of this;
  *  - every other image or list icon that asks for one of GTK's sizes (menu, button...) gets the same size, enlarged;
- *  - the marks that the theme draws (arrows, check boxes, sliders) are enlarged by a style sheet of a few lines.
+ *  - the marks that the theme draws (arrows, check boxes, and the space that the menus keep for them) are enlarged by a style sheet of a few lines.
  * Build: build.sh (inkscape-scale.so) */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -90,22 +90,22 @@ static void cell_width(GtkCellRenderer *c, GtkWidget *w, gint *min, gint *natura
 static void cell_height(GtkCellRenderer *c, GtkWidget *w, gint *min, gint *natural) { cell_size(c); cell.get_preferred_height(c, w, min, natural); }
 static void cell_render(GtkCellRenderer *c, cairo_t *cr, GtkWidget *w, const GdkRectangle *a, const GdkRectangle *b, GtkCellRendererState s) { cell_size(c); cell.render(c, cr, w, a, b, s); }
 
+/* above the theme, which Inkscape loads again with the priority of its own style, and below the person's user.css */
 static gboolean theme_marks(gpointer unused)
 {
     GdkScreen *screen = gdk_screen_get_default();
     GtkCssProvider *css;
     char *text;
-    int a = scaled(16), b = scaled(14), c = scaled(20);
+    int a = scaled(16), b = scaled(14);
     (void)unused;
     if (!screen)
         return G_SOURCE_REMOVE;
     text = g_strdup_printf("arrow, expander, treeview.view.expander { min-width: %dpx; min-height: %dpx; -gtk-icon-style: symbolic; }\n"
                            "check, radio { min-width: %dpx; min-height: %dpx; }\n"
-                           "menuitem check, menuitem radio { min-width: %dpx; min-height: %dpx; }\n"
-                           "scale slider { min-width: %dpx; min-height: %dpx; }\n", a, a, b, b, a, a, c, c);
+                           "menuitem check, menuitem radio { min-width: %dpx; min-height: %dpx; }\n", a, a, b, b, a, a);
     css = gtk_css_provider_new();
     gtk_css_provider_load_from_data(css, text, -1, NULL);
-    gtk_style_context_add_provider_for_screen(screen, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_THEME + 1);
+    gtk_style_context_add_provider_for_screen(screen, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     g_object_unref(css);
     g_free(text);
     return G_SOURCE_REMOVE;
