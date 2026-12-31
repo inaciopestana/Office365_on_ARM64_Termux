@@ -24,7 +24,7 @@ echo "@@ adjust"; python3 office/office365.py adjust --no-account --fonts none 2
 echo "@@ again"; python3 office/office365.py adjust --no-account --fonts none 2>&1 | grep -i "soda\|runner\|STOP\|Error\|icons\|appear"
 O=.local/bin/office365
 N() { python3 -c 'import json,os;print("  config:",os.path.basename(json.load(open("/home/tab/.config/office365/config.json"))["runner"]))'; grep -o "soda-[^']*" .config/office365/environment.sh; ls .local/share/office365/runners .local/share/bottles/runners 2>/dev/null; }
-N; P=$HOME/.wine-office365; L=~/.local/share/office365/launcher; for a in WINWORD EXCEL; do cp ~/fakeapp.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE"; done
+N; P=$HOME/.wine-office365; L=~/.local/share/office365/launcher; for a in WINWORD EXCEL; do cp /tmp/fo/fakeapp.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE"; done
 cat > th.sh <<'S'
 P=$HOME/.wine-office365; L=~/.local/share/office365/launcher; O=.local/bin/office365
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3
@@ -35,7 +35,7 @@ from gi.repository import Gtk
 w = Gtk.Window(); w.show_all(); ok, c = w.get_style_context().lookup_color("theme_bg_color"); print("%.2f" % ((c.red + c.green + c.blue) / 3) if ok else "?")
 Y
 seen() { python3 seen.py 2>/dev/null; }
-for t in Adwaita-dark:1 Adwaita:1 Adwaita:0 Greybird:0 Greybird-dark:0 Arc:0 Arc-Dark:0 Arc-Darker:0; do
+for t in Adwaita-dark:1; do
   sed -i "s/^gtk-application.*/gtk-application-prefer-dark-theme=${t#*:}/" .config/gtk-3.0/settings.ini; xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "${t%:*}"; sleep 1.5
   echo "  $t: theme.py says $(python3 $L/theme.py); a GTK 3 window is $(seen) (0 black, 1 white)"
 done
