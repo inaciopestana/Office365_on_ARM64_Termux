@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         script: [rs]
-    timeout-minutes: 40
+    timeout-minutes: 15
     container:
       image: ubuntu:26.04
       options: --shm-size=2g --privileged
