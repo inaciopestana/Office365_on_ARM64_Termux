@@ -90,7 +90,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `pdfcraft` | [PdfCraft](https://github.com/storytold/pdfcraft): reads, comments, edits, signs and joins PDFs | its signed apt repository ([07](07-chrome-and-claude.md#pdfcraft)) |
 | `r` | R, set to install its packages already compiled | the signed apt repository of CRAN ([07](07-chrome-and-claude.md#r-and-rstudio)) |
 | `rstudio` | RStudio, the newest stable version for ARM64; brings R | the makers' `.deb`, SHA-256 checked ([07](07-chrome-and-claude.md#r-and-rstudio)) |
-| `inkscape` | Inkscape, for drawings and SVG files, with [text and icons at 125%](#the-scale-of-inkscape) | `inkscape` and the Python packages that its extensions use |
+| `inkscape` | Inkscape, for drawings and SVG files, with [text and icons at the scale of the desktop, 150%](#the-scale-of-inkscape) | `inkscape` and the Python packages that its extensions use |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
@@ -117,15 +117,16 @@ It is a small library that is loaded only into Audacious ([`scripts/chroot/audac
 ## The scale of Inkscape
 
 The 150% of the desktop is only the size of the text: GTK 3 enlarges the rest of a program only by whole numbers. So Inkscape came with text at 150% and icons at 100%, and its own settings
-(*Edit → Preferences → Interface → Toolbars*) enlarge only the ones of the toolbars. Here all of it follows one number: text, tools, menus, panels, tabs, status bar and check boxes. It is **125%**
-by default. To change it, in a terminal of the desktop, and then open Inkscape again:
+(*Edit → Preferences → Interface → Toolbars*) enlarge only the ones of the toolbars. Here all of it follows one number: text, tools, menus, panels, tabs, status bar and check boxes. By default
+it is the scale of the desktop, **150%**. To give Inkscape another one, in a terminal of the desktop, and then open Inkscape again:
 
 ```sh
-inkscape-scale 150     # 50 to 300; without a number it shows the current one
+inkscape-scale 125     # 50 to 300; without a number it shows the current one
+inkscape-scale auto    # the one of the desktop again
 inkscape-scale off     # as Inkscape comes
 ```
 
-100% is the size without any scale (96 DPI), as in XFCE's settings, so with `inkscape-scale 150` the text is as large as the one of the other programs here. Inkscape's settings still work, on top of this.
+100% is the size without any scale (96 DPI), as in XFCE's settings. Inkscape's settings still work, on top of this.
 
 `/usr/local/bin/inkscape` ([`inkscape-launch`](../scripts/chroot/inkscape-launch)) sets the size of the text and loads a small library only into Inkscape
 ([`scripts/chroot/inkscape-scale/`](../scripts/chroot/inkscape-scale/inkscape-scale.c), with its source), which enlarges the icons. No file of Inkscape is changed.

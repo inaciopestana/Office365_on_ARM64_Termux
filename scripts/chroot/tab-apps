@@ -190,7 +190,7 @@ audacious|Audacious (music player), with a play/pause button in the tray
 pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, key checked)
 r|R, set to install its packages already compiled (signed apt repository of CRAN, key checked)
 rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
-inkscape|Inkscape (drawings and SVG), with text and icons at 125%
+inkscape|Inkscape (drawings and SVG), with text and icons at the scale of the desktop
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {

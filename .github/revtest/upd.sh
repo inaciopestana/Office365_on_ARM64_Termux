@@ -8,7 +8,7 @@ ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln
 f() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
 f $P/usr/bin/su '[ "$1" = -c ] && shift; exec sudo -n env -u TAB_NAME PATH=/system/bin:/usr/sbin:/usr/bin:/sbin:/bin /system/bin/sh -c "$1"'
 f $P/usr/bin/pulseaudio 'exit 0'; f /system/bin/getprop 'NAME="SM-X710"; ZONE=America/Sao_Paulo; [ -e /dev/kgsl-3d0 ] || { NAME="Pixel 9 Pro"; ZONE=Europe/Lisbon; }; case $1 in ro.product.model) echo "$NAME" ;; persist.sys.timezone) echo "$ZONE" ;; esac'
-f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'exit 0'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
+f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'echo "$*" >> /tmp/am.log; echo "Broadcast completed: result=2, data=Done"'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
 f /system/bin/app_process 'mkdir -p /tmp/.X11-unix; mount --bind "$TMPDIR/.X11-unix" /tmp/.X11-unix; exec Xvfb :0 -ac -screen 0 1600x1000x24'
 git config --global --add safe.directory "$W"
 put() { rm -rf "${P:?}/home/repo"; mkdir -p $P/home/repo; if [ "$1" = old ]; then git fetch -q --depth 1 origin main; git archive FETCH_HEAD | tar -x -C $P/home/repo; echo "main is $(git rev-parse --short FETCH_HEAD)"; else for d in office scripts docs config README.md setup.sh mesa apk patches; do [ ! -e "$W/$d" ] || cp -r "$W/$d" $P/home/repo/; done; fi; chown -R termux $P; }
@@ -38,3 +38,4 @@ session
 echo "@@ once more, with nothing new"; inst
 for f in inkscape; do [ ! -f $R/home/maria/$f.png ] || { convert $R/home/maria/$f.png -resize 900x -quality 75 /tmp/$f.jpg; echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done
 true
+echo "-- told to the app"; grep -a externalScale /tmp/am.log; cat /data/local/ubuntu/external.scale 2>/dev/null; true

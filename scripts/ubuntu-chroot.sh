@@ -975,6 +975,21 @@ start_x() {
   return 0
 }
 
+# An external display shows the desktop smaller, so that things there have the size of 100% (docs/02b). For that the app has to know the scale of the
+# desktop: its default is 150%, the one of this installation. It is told only when the scale is another one than the last time, so what you
+# choose in the app stays. The official app does not have this.
+external_scale() { # external_scale <user>
+  local f="$R/home/$1/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml" d w s
+  d=$(sed -n 's/.*name="DPI" type="int" value="\([0-9]*\)".*/\1/p' "$f" 2>/dev/null | head -n 1); [ -n "$d" ] || d=96
+  w=$(sed -n 's/.*name="WindowScalingFactor" type="int" value="\([1-4]\)".*/\1/p' "$f" 2>/dev/null | head -n 1)
+  s=$((d * ${w:-1} * 100 / 96)); [ "$s" -ge 100 ] || s=100; [ "$s" -le 300 ] || s=300
+  [ "$s" != "$(cat "$ROOT_DIR/external.scale" 2>/dev/null || echo 150)" ] || return 0
+  case $(am broadcast -a com.termux.x11.CHANGE_PREFERENCE -p com.termux.x11 --es externalScale "$s" 2>/dev/null) in
+    *result=2*) echo "$s" > "$ROOT_DIR/external.scale" ;;
+  esac
+  return 0
+}
+
 # ---- sudo bridge (only while 'desktop' is active)
 # The real sudo is killed by DEFEX. So: the rootbridge-sudo client (inside the chroot) notifies,
 # through a FIFO only the desktop user can write to, a daemon that runs OUTSIDE the chroot; the daemon calls
@@ -1240,6 +1255,7 @@ VK_EOF
 
   am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 \
     || info "warning: could not open the Termux:X11 app; open it by hand"
+  external_scale "$u"
 
   info "XFCE as '$u'. To leave: log out in XFCE, or press Ctrl+C here. Ubuntu is unmounted by itself afterwards"
   trap 'leave_desktop; exit 130' INT TERM HUP
