@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,onedrive
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,r,rstudio,onedrive
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -42,6 +42,12 @@ c+2wtJkfjSnCV+cfPUMEGmW7XkZWkk51AP9w2A/WLv+79nREWEpZzI8LGK5EjrNazP+sY0l7j5rFCM4z
 T9b4m/UHcjJjBpSOtpYlWR56er5RwsAvBBgWCgAgFiEEK3Z0G0FKrWzTPmMSE6AFwLnXw+0FAmrpStcCGwIAgQkQE6AFwLnXw+12IAQZFgoAHRYhBFaNwfaP\
 j67MeX88ewBtr2uw7zNOBQJq6UrXAAoJEABtr2uw7zNO7WkBAOHdlRZCkSD9IPU6xPOiqZ7lz2qfiyqntLXyMaXX/WMSAP9FqPR/4hvJx/vp8QtPO6dxxNEv\
 tFKL8apIVyS0q/AeCQzqAP4i0aak3WJpOn1VzMjyaEpDlbsGSBkulYAXUkD9Htj9mAD+NS+TqEr8HUCBt/7jazPonqqWHjOfe/4QixbOQIGv6gg="
+# R: the repository of CRAN for Ubuntu (https://cloud.r-project.org/bin/linux/ubuntu/), newer than the one of Ubuntu
+CRAN_URL=https://cloud.r-project.org/bin/linux/ubuntu
+CRAN_KEY_FPR=E298A3A825C0D65DFD57CBB651716619E084DAB9
+# RStudio has no apt repository. Its list of releases says the newest stable one, with its SHA-256; this one is used if the list does not answer
+RSTUDIO_LIST=https://dailies.rstudio.com/api/v1/release/index.json
+RSTUDIO_KNOWN="2026.12.1+304 https://dl.dailies.rstudio.com/electron/jammy/arm64/rstudio-2026.12.1-304-arm64.deb aeb0d60d9a95fbb3a8a5bec11de02022f1a15c8edb589b22d5d9254427809bbf"
 # rclone from its own releases: Ubuntu's is too old for personal OneDrive accounts (it needs 1.75.1)
 RCLONE_VERSION=1.76.1
 RCLONE_SHA256=9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163
@@ -182,6 +188,8 @@ zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key 
 audacious|Audacious (music player), with a play/pause button in the tray
 7zip|7-Zip, with RAR (7z in the terminal; File Roller uses it for 7z and zip)
 pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, key checked)
+r|R, with what compiles its packages (signed apt repository of CRAN, key checked)
+rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -370,6 +378,97 @@ item_pdfcraft() {
   apt_i pdfcraft $libs || { [ "$ours" = 0 ] || rm -f "$l" "$k"; apt_updated=0; return 1; }
 }
 
+# R from CRAN, updated together with Ubuntu. r-base-dev has the compilers: on ARM64 the packages of R are compiled when you install them
+item_r() {
+  local k=/etc/apt/keyrings/cran.asc l=/etc/apt/sources.list.d/cran.sources ours=0 t fpr c
+  c=$(. /etc/os-release && echo "$VERSION_CODENAME")
+  # already added, by hand or by this script: left as it is
+  if ! grep -qsE "/bin/linux/ubuntu/?[[:space:]]+$c-cran|^Suites:.*$c-cran" /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; then
+    apt_up
+    apt_missing curl gnupg ca-certificates
+    t=$(mktemp /var/tmp/cran-key.XXXXXX) || return 1
+    if curl -fsSL --retry 3 -o "$t" "$CRAN_URL/marutter_pubkey.asc"; then
+      # exactly one key, and the expected one
+      fpr=$(gpg --show-keys --with-colons "$t" 2>/dev/null | awk -F: '$1=="pub"{p=1} $1=="fpr" && p {print $10; p=0}')
+      if [ "$fpr" = "$CRAN_KEY_FPR" ]; then
+        install -d -m 755 /etc/apt/keyrings
+        install -m 644 "$t" "$k"; ours=1
+        printf 'Types: deb\nURIs: %s\nSuites: %s-cran40/\nSigned-By: %s\n' "$CRAN_URL" "$c" "$k" > "$l"
+        apt_updated=0; apt_up
+      else warn "the fingerprint of the key of CRAN does NOT match (got '$fpr'); not used"; fi
+    fi
+    rm -f "${t:?}"
+    if ! apt-cache policy r-base-core | grep -q 'cloud\.r-project\.org'; then
+      [ "$ours" = 0 ] || { rm -f "$l" "$k"; apt_updated=0; apt_up; }
+      warn "the repository of CRAN did not answer: R comes from Ubuntu, which has an older version"
+    fi
+  fi
+  apt_missing r-base r-base-dev
+}
+
+# prints: version link sha256
+rstudio_newest() {
+  python3 -I - "$RSTUDIO_LIST" "$(. /etc/os-release && echo "$VERSION_CODENAME")" <<'EOF' || echo "$RSTUDIO_KNOWN"
+import json, re, subprocess, sys
+def get(url):
+    assert url.startswith("https://dailies.rstudio.com/")
+    return json.loads(subprocess.run(["curl", "-fsSL", "--retry", "2", "-m", "40", url], check=True, capture_output=True).stdout)
+try:
+    for release in get(sys.argv[1])["released"][:3]:
+        builds = get(release["published"][0]["builds_url"])["products"]["electron"]["platforms"]
+        for ubuntu in (sys.argv[2], "resolute", "noble", "jammy"):
+            b = builds.get(ubuntu + "-arm64")
+            if b and b["channel"] == "Release" and re.fullmatch(r"[0-9][0-9.+~-]*", b["version"]) and re.fullmatch(r"[0-9a-f]{64}", b["sha256"]) \
+                    and re.fullmatch(r"https://[a-z0-9.]+\.rstudio\.(com|org)/[A-Za-z0-9._/+-]+\.deb", b["link"]):
+                print(b["version"], b["link"], b["sha256"])
+                sys.exit(0)
+except Exception as e:
+    print("the list of RStudio's releases did not answer:", e, file=sys.stderr)
+sys.exit(1)
+EOF
+}
+
+# The newest stable RStudio. A newer one that is already there (a daily build, for example) stays.
+item_rstudio() {
+  local v new url sum d share=/usr/local/share/tab-chroot w=/usr/local/bin/rstudio a=$UH/.local/share/applications
+  installed r-base-core || item_r || warn "R was not installed: RStudio will ask for it when it opens"
+  apt_missing curl ca-certificates python3
+  read -r new url sum < <(rstudio_newest)
+  v=$(dpkg-query -W -f='${Version}' rstudio 2>/dev/null)
+  if installed rstudio && dpkg --compare-versions "$v" ge "$new"; then
+    info "RStudio already installed: $v"
+  else
+    d=$(mktemp -d /var/tmp/rstudio.XXXXXX) || return 1
+    info "downloading RStudio $new (290 MB)"
+    if curl -fL --retry 3 -o "$d/rstudio.deb" "$url" && echo "$sum  $d/rstudio.deb" | sha256sum -c --quiet && [ "$(dpkg-deb -f "$d/rstudio.deb" Package)" = rstudio ]; then
+      apt_up
+      apt-get -y install --no-install-recommends "$d/rstudio.deb" || { rm -rf "${d:?}"; return 1; }
+      rm -rf "${d:?}"
+    else
+      rm -rf "${d:?}"; warn "RStudio was not downloaded, or is not the expected file"
+      installed rstudio || return 1
+    fi
+  fi
+  # libraries that it loads and its package does not ask for
+  apt_missing libnspr4 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 libdbus-1-3 libgtk-3-0t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 \
+    || warn "RStudio may need more libraries to open"
+  own_command rstudio || { warn "$w is not from here; left as it is"; return 0; }
+  cat > "$w" <<'EOF'
+#!/bin/bash
+# written by tab-chroot: RStudio without Chromium's sandbox, which does not work in a chroot, and with the library that works around a defect of
+# Electron on Android's kernels ("A JavaScript error occurred in the main process ... write EFAULT"; docs/07). Harmless messages are left out
+L=/usr/local/share/tab-chroot/electron-empty-write.so
+[ -r "$L" ] && L="LD_PRELOAD=$L${LD_PRELOAD:+:$LD_PRELOAD}" || L=
+exec env ${L:+"$L"} /usr/lib/rstudio/rstudio --no-sandbox "$@" 2> >(grep --line-buffered -v -e glXGetMscRateOML -e XFree86-VidModeExtension -e /run/dbus/system_bus_socket -e 'Glycin running without sandbox' >&2)
+EOF
+  chmod 755 "$w"
+  # the menu, and the files opened with it
+  if [ -f /usr/share/applications/rstudio.desktop ]; then
+    user_dir "$a"
+    sed "s|^Exec=[^ ]*|Exec=$w|" /usr/share/applications/rstudio.desktop > "$a/rstudio.desktop"; own "$a/rstudio.desktop"
+  fi
+}
+
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.
 item_onedrive() {
   local v d
@@ -444,6 +543,8 @@ cmd_apps() {
       zapfast) item_zapfast || failed="$failed $x" ;;
       audacious) item_audacious || failed="$failed $x" ;;
       pdfcraft) item_pdfcraft || failed="$failed $x" ;;
+      r) item_r || failed="$failed $x" ;;
+      rstudio) item_rstudio || failed="$failed $x" ;;
       onedrive) item_onedrive || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;

@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [rs]
+        script: [rinst new, rinst hand]
     timeout-minutes: 15
     container:
       image: ubuntu:26.04
