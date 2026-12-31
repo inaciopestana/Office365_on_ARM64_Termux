@@ -3,7 +3,7 @@
 **[➜ Installation](#installation)** · **[Daily use](#daily-use)** · [Which devices](#which-devices) · [Root](#step-0--root) · [Update, options](docs/12-stage-by-stage.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What was tested](#verification-status)
 
 **Office 365 (ARM64 hybrid, version 2108)**: Word, Excel and PowerPoint on **Ubuntu 26.04 ARM64**, inside a chroot on an **Android tablet or phone with root**: XFCE desktop on Termux:X11, a personal
-Microsoft account, OneDrive folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with PowerPoint's presenter view.
+Microsoft account, OneDrive folders and saving to OneDrive, OneDrive as a folder of the desktop, on demand, and an external display as a second monitor, with its own scale and PowerPoint's presenter view.
 On **Adreno 6xx, 7xx and 8xx** GPUs (Snapdragon) the drawing is **accelerated** by the driver that comes here; with any other GPU it is done in **software**. No virtual machine: a modified Soda (Wine 11 + FEX, ARM64EC) runs the Windows programs.
 
 **About the 2108:** it is the number of the version, from August 2021 (build 14326.20348), not an edition such as Office 2021. It is one of the first with official ARM64 code. *Hybrid* because Word, Excel and
@@ -148,7 +148,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog, log out) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `electron-empty-write` (lets RStudio open on Android's kernels), `inkscape-launch` and `inkscape-scale` (one scale for all of Inkscape), `gpu-info.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `tab-second-screen` (wallpaper and panel on the second monitor), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `electron-empty-write` (lets RStudio open on Android's kernels), `inkscape-launch` and `inkscape-scale` (one scale for all of Inkscape), `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 
@@ -156,7 +156,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-31, the last day with Soda `soda-office365-r8`): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, and everything there at 100% while the tablet stays at 150%.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
@@ -165,6 +165,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - the published Soda package: Soda's own tests plus the Office fixes, before
   [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8);
 - the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
+- the wallpaper, the panel and the icons with two monitors, in the XFCE of Ubuntu 26.04 (on a PC, with two simulated monitors): plugging, unplugging, a full-screen window over the panel, and changes made by hand;
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
@@ -188,7 +189,7 @@ leaving the desktop, but only on a later try. That led to the cause: [a server o
 does. Word on the tablet then used the address chosen by the launcher in three openings out of three, and the list arrived in 7 s; the bad server did not come up in those minutes.
 
 **Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, the keyboard and language choices,
-and the second monitor filling the whole external display.
+the wallpaper and the panel on the second monitor, and that monitor filling the whole external display.
 
 **Never done yet:**
 

@@ -405,7 +405,15 @@ item_r() {
     fi
   fi
   apt_missing r-base r-base-dev || return 1
+  r_menu
   r_packages || warn "the packages of R will be compiled on the tablet (docs/07)"
+}
+
+# The package of R puts "R" in the menu, which is only its console in a terminal: RStudio is what one opens. Typing R in a terminal works as before
+r_menu() {
+  local f=/usr/share/applications/R.desktop o=/usr/local/share/applications/R.desktop
+  [ -f "$f" ] && { [ ! -e "$o" ] || grep -q tab-chroot "$o"; } || return 0
+  mkdir -p "${o%/*}" && sed -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\].*/&\n# written by tab-chroot: not in the menu (delete this file to have it back)\nNoDisplay=true/' "$f" > "$o"
 }
 
 # CRAN has no compiled packages for Linux, and compiling them takes long here. Posit's mirror of CRAN has them for this Ubuntu, ARM64 included.
@@ -624,7 +632,7 @@ EOF
 }
 
 # ------------------------------------------------------------------ what every program finds in the system, also the ones installed later
-INTEGRATION=/usr/local/share/tab-chroot/integration-3      # end mark, used by install-all.sh (1: 26 December 2026, without the wine command; 2: without tab-theme)
+INTEGRATION=/usr/local/share/tab-chroot/integration-4      # end mark, used by install-all.sh (1: 26 December 2026, without the wine command; 2: without tab-theme; 3: without tab-second-screen)
 
 # our program of the same name in /usr/local/bin comes before the one of the package; something that was put there by the person is left alone
 own_command() { [ ! -e "/usr/local/bin/$1" ] || grep -q 'tab-chroot' "/usr/local/bin/$1" 2>/dev/null; }
@@ -664,6 +672,13 @@ cmd_integration() {
     install -m 755 "$share/tab-theme" /usr/local/bin/tab-theme && mkdir -p /etc/xdg/autostart
     printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Light or dark, like the theme' 'Exec=/usr/local/bin/tab-theme' 'OnlyShowIn=XFCE;' 'NoDisplay=true' > /etc/xdg/autostart/tab-theme.desktop
   fi
+  # the second monitor of Termux:X11: wallpaper and panel there too, and the icons only on the tablet; docs/02b
+  if [ -f "$share/tab-second-screen" ]; then
+    apt_missing python3 wmctrl x11-utils x11-xserver-utils || return 1
+    install -m 755 "$share/tab-second-screen" /usr/local/bin/tab-second-screen && mkdir -p /etc/xdg/autostart
+    printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Wallpaper and panel of the second screen' 'Exec=/usr/local/bin/tab-second-screen watch' 'OnlyShowIn=XFCE;' 'NoDisplay=true' > /etc/xdg/autostart/tab-second-screen.desktop
+  fi
+  r_menu
   # Sound. Programs that use ALSA (ZapFast, for example) reach Termux's PulseAudio through ALSA's own plugin; docs/06
   apt_missing libasound2-plugins libpulse0 || return 1
   if [ ! -e /etc/asound.conf ] || grep -q tab-chroot /etc/asound.conf; then
@@ -683,14 +698,14 @@ cmd_integration() {
     preload_command thunar thunar-hidden.so && ln -sfn thunar /usr/local/bin/Thunar
     # it only works with "Show Hidden Files" off, which used to be on in the settings of this repository: turned off once
     x=$UH/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
-    if [ ! -e "$share/integration-1" ] && [ ! -e "$share/integration-2" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
+    if [ ! -e "$share/integration-1" ] && [ ! -e "$share/integration-2" ] && [ ! -e "$share/integration-3" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
     mkdir -p /usr/local/share/dbus-1/services
     for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
       ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"
     done
   fi
   apt-get clean
-  rm -f "$share/integration-1" "$share/integration-2"; : > "$INTEGRATION"
+  rm -f "$share/integration-1" "$share/integration-2" "$share/integration-3"; : > "$INTEGRATION"
   info "dark preference, sound for every program, Thunar's hidden files and the wine command: ready (they take effect when the desktop opens again)"
 }
 
@@ -736,6 +751,8 @@ cmd_xfce_config() {
   user_dir "$UH/.config/gtk-3.0" "$CFG"
   printf '[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus\ngtk-application-prefer-dark-theme=0\n' > "$UH/.config/gtk-3.0/settings.ini"
   touch "$UH/.config/.dark-applied" "$CFG/look-applied"
+  # the panel has changed: tab-second-screen makes its copy again
+  case $(cat "$CFG/second-panel" 2>/dev/null) in [0-9]*) rm -f "$CFG/second-panel" ;; off-*) echo off > "$CFG/second-panel" ;; esac
   own "$UH/.config/xfce4" "$UH/.config/autostart" "$UH/.config/gtk-3.0" "$UH/.config/.dark-applied" "$CFG"
   info "XFCE settings applied (DPI $dpi, cursor $cur_sz). Backups: *.bak-<date> beside the files. Open the desktop to see them."
 }

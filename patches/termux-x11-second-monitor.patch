@@ -1,6 +1,6 @@
-From a35c9edca059266f06110643ed13442384d4624d Mon Sep 17 00:00:00 2001
+From f287ec3b172b2e299baedbc0e5ea34cee02c8f9a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Sat, 26 Dec 2026 08:17:13 -0300
+Date: Thu, 31 Dec 2026 17:03:54 -0300
 Subject: [PATCH] Second monitor of the X screen at the external display
 
 The X server gets a second RandR output, "external", at the right of the main one
@@ -15,20 +15,27 @@ window is opened again. In Samsung DeX it asks for the full screen. Displays abo
 3440x1600 get half of the resolution.
 
 New preference in Output: "Use external display as a second monitor", on by default.
+
+External displays show the desktop smaller: they get more pixels (1.5 times by
+default) and the renderer reduces the picture, so that a desktop at 150% has the
+size of 100% there. New preference in Output: "Scale of the desktop, %".
+
+The main output is called "builtin" at any display: desktops keep the wallpaper,
+the panels and the places of icons by the name of the output.
 ---
  lorie/src/main/AndroidManifest.xml            |  15 +
- lorie/src/main/cpp/lorie/InitOutput.c         | 206 +++++-
+ lorie/src/main/cpp/lorie/InitOutput.c         | 208 +++++-
  lorie/src/main/cpp/lorie/activity.cpp         |  20 +
  lorie/src/main/cpp/lorie/cmdentrypoint.cpp    |  11 +-
  lorie/src/main/cpp/lorie/lorie.h              |  29 +
  lorie/src/main/cpp/lorie/renderer.cpp         | 246 ++++++-
- .../main/java/com/termux/x11/LorieView.java   |  13 +
+ .../main/java/com/termux/x11/LorieView.java   |  47 +-
  .../java/com/termux/x11/MainActivity.java     |  22 +
- .../java/com/termux/x11/SecondMonitor.java    | 664 ++++++++++++++++++
+ .../java/com/termux/x11/SecondMonitor.java    | 672 ++++++++++++++++++
  .../termux/x11/input/TouchInputHandler.java   |  21 +-
- lorie/src/main/res/values/strings.xml         |   3 +
- lorie/src/main/res/xml/preferences.xml        |   1 +
- 12 files changed, 1186 insertions(+), 65 deletions(-)
+ lorie/src/main/res/values/strings.xml         |   5 +
+ lorie/src/main/res/xml/preferences.xml        |   2 +
+ 12 files changed, 1222 insertions(+), 76 deletions(-)
  create mode 100644 lorie/src/main/java/com/termux/x11/SecondMonitor.java
 
 diff --git a/lorie/src/main/AndroidManifest.xml b/lorie/src/main/AndroidManifest.xml
@@ -58,7 +65,7 @@ index 0ad222a..7a02dff 100644
              android:theme="@style/Theme.AppCompat.DayNight"
              android:excludeFromRecents="true"
 diff --git a/lorie/src/main/cpp/lorie/InitOutput.c b/lorie/src/main/cpp/lorie/InitOutput.c
-index 2b0edd0..78f5553 100644
+index 2b0edd0..d999091 100644
 --- a/lorie/src/main/cpp/lorie/InitOutput.c
 +++ b/lorie/src/main/cpp/lorie/InitOutput.c
 @@ -78,7 +78,18 @@ typedef struct {
@@ -81,10 +88,12 @@ index 2b0edd0..78f5553 100644
  
      Bool dri3;
      int rendererRelock;
-@@ -97,6 +108,8 @@ static lorieScreenInfo lorieScreen = {
+@@ -96,7 +107,9 @@ static lorieScreenInfo lorieScreen = {
+         .root.width = 1280,
          .root.height = 1024,
          .root.framerate = 30,
-         .root.name = "screen",
+-        .root.name = "screen",
++        .root.name = "builtin",
 +        .second.name = "external",
 +        .second.framerate = 60,
          .dri3 = TRUE,
@@ -886,10 +895,74 @@ index 333ad48..0017d69 100644
          eglDestroySurface(egl_display, sfc);
      eglDestroySurface(egl_display, defaultSfc);
 diff --git a/lorie/src/main/java/com/termux/x11/LorieView.java b/lorie/src/main/java/com/termux/x11/LorieView.java
-index e1de3b5..dc19aad 100644
+index e1de3b5..a2c9fc5 100644
 --- a/lorie/src/main/java/com/termux/x11/LorieView.java
 +++ b/lorie/src/main/java/com/termux/x11/LorieView.java
-@@ -469,6 +469,19 @@ public class LorieView extends SurfaceView implements InputStub {
+@@ -40,7 +40,6 @@ import androidx.annotation.NonNull;
+ import androidx.core.math.MathUtils;
+ 
+ import com.termux.x11.input.InputStub;
+-import com.termux.x11.utils.SamsungDexUtils;
+ 
+ import java.util.Set;
+ import java.util.regex.PatternSyntaxException;
+@@ -367,6 +366,19 @@ public class LorieView extends SurfaceView implements InputStub {
+         }
+     }
+ 
++    /** The biggest screen that is made of an external display which is given more pixels than it has. */
++    private static final int MAX_EXTERNAL_PIXELS = 3840 * 2160;
++
++    /**
++     * X11 has one scale (DPI) for all the monitors, and it is chosen for the small and dense built-in display. Things of that size are too big
++     * at external ones. So an external display is given more pixels, and the picture is drawn smaller by GPU: with a scale of 150% and
++     * 1.5 times the pixels everything there looks like 100%, while the built-in display is not changed and no X client has to know.
++     */
++    static float externalFactor(Prefs prefs, int width, int height) {
++        double limit = Math.sqrt(MAX_EXTERNAL_PIXELS / Math.max(1., (double) width * height));
++        return (float) Math.max(1, Math.min(prefs.externalScale.get() / 100., limit));
++    }
++
+     void getDimensionsFromSettings(int width, int height) {
+         Prefs prefs = activity.prefs;
+         int w = width;
+@@ -399,6 +411,14 @@ public class LorieView extends SurfaceView implements InputStub {
+             }
+         }
+ 
++        // "exact" and "custom" are sizes the user wants to have
++        String mode = prefs.displayResolutionMode.get();
++        if (getDisplay() != null && getDisplay().getDisplayId() != Display.DEFAULT_DISPLAY && ("native".equals(mode) || "scaled".equals(mode))) {
++            float factor = externalFactor(prefs, w, h);
++            w = Math.round(w * factor);
++            h = Math.round(h * factor);
++        }
++
+         if (prefs.adjustResolution.get() && ((width < height && w > h) || (width > height && w < h)))
+             setCvtDimensions(h, w);
+         else
+@@ -427,17 +447,11 @@ public class LorieView extends SurfaceView implements InputStub {
+     }
+ 
+     private void sendWindowChange() {
+-        String name;
+         int framerate = (int) (getDisplay() != null ? getDisplay().getRefreshRate() : 30);
+ 
+-        if (getDisplay() == null || getDisplay().getDisplayId() == Display.DEFAULT_DISPLAY)
+-            name = "builtin";
+-        else if (SamsungDexUtils.checkDeXEnabled(activity))
+-            name = "dex";
+-        else
+-            name = "external";
+-
+-        sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
++        // Always the same name, at any display: desktops keep the wallpaper, the panels and the places of the icons by the name of the output.
++        // With other names for external displays ("dex", "external") all of that was lost there, and "external" is the name of the second monitor.
++        sendWindowChange(mNativeContext, p.x, p.y, framerate, "builtin");
+     }
+ 
+     @Keep
+@@ -469,6 +483,19 @@ public class LorieView extends SurfaceView implements InputStub {
          return p.x == 0 || p.y == 0 ? null : new Rational(p.x, p.y);
      }
  
@@ -1001,10 +1074,10 @@ index 9bba771..da55dd1 100644
          System.loadLibrary("Xlorie");
 diff --git a/lorie/src/main/java/com/termux/x11/SecondMonitor.java b/lorie/src/main/java/com/termux/x11/SecondMonitor.java
 new file mode 100644
-index 0000000..e6370bc
+index 0000000..b129766
 --- /dev/null
 +++ b/lorie/src/main/java/com/termux/x11/SecondMonitor.java
-@@ -0,0 +1,664 @@
+@@ -0,0 +1,672 @@
 +package com.termux.x11;
 +
 +import android.annotation.SuppressLint;
@@ -1139,6 +1212,9 @@ index 0000000..e6370bc
 +
 +        if (target == null)
 +            failures = 0;
++
++        if (target != null && id == targetDisplayId && view != null && sentWidth != 0)
++            applySize(); // the scale could be changed in the preferences
 +
 +        if (target == null || id == targetDisplayId || id == dismissedDisplayId)
 +            return;
@@ -1374,6 +1450,11 @@ index 0000000..e6370bc
 +        if (width * height > MAX_PIXELS) {
 +            width /= 2;
 +            height /= 2;
++        }
++        if (shown) {
++            float factor = LorieView.externalFactor(activity.prefs, width, height);
++            width = Math.round(width * factor);
++            height = Math.round(height * factor);
 +        }
 +        if (width != 1366 || height != 768)
 +            width -= width % 8; // Horizontal granularity of X server modes
@@ -1738,28 +1819,31 @@ index c3306ae..0b2edb1 100644
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
              if (mInjector.pointerCapture && enabled)
 diff --git a/lorie/src/main/res/values/strings.xml b/lorie/src/main/res/values/strings.xml
-index 07954e0..c45330f 100644
+index 07954e0..cf8c708 100644
 --- a/lorie/src/main/res/values/strings.xml
 +++ b/lorie/src/main/res/values/strings.xml
-@@ -49,6 +49,9 @@ E.g. <b>META</b> for <i>META key</i>, \n
+@@ -49,6 +49,11 @@ E.g. <b>META</b> for <i>META key</i>, \n
      <string name="lorie_pref_displayFilteringMode">Display filtering mode</string>
      <string name="lorie_pref_adjustResolution">Adjust the set resolution to fit screen orientation</string>
      <string name="lorie_pref_displayStretch">Stretch to fit display</string>
 +    <string name="lorie_second_monitor">Termux:X11 second monitor</string>
 +    <string name="lorie_pref_secondMonitor">Use external display as a second monitor</string>
 +    <string name="lorie_pref_secondMonitor_summary">The X screen is extended to the external display while this window stays at the built-in one. Turn it off and on again to bring closed window back.</string>
++    <string name="lorie_pref_externalScale">Scale of the desktop, %</string>
++    <string name="lorie_pref_externalScale_summary">External displays show the desktop smaller by this, so that everything there has the size of 100%. The built-in display does not change. 100 turns it off.</string>
      <string name="lorie_pref_Reseed">Reseed screen while soft keyboard is open</string>
      <string name="lorie_pref_Reseed_summary">The screen size will be adjusted while Soft Keyboard is open.</string>
      <string name="lorie_pref_PIP">PIP mode</string>
 diff --git a/lorie/src/main/res/xml/preferences.xml b/lorie/src/main/res/xml/preferences.xml
-index bef655d..ff33837 100644
+index bef655d..37d9c5b 100644
 --- a/lorie/src/main/res/xml/preferences.xml
 +++ b/lorie/src/main/res/xml/preferences.xml
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,8 @@
          <ListPreference app:key="displayFilteringMode" app:defaultValue="bilinear" app:entries="@array/displayFilteringVariants" app:entryValues="@array/displayFilteringVariants"  />
          <SwitchPreferenceCompat app:key="adjustResolution" app:defaultValue="false" />
          <SwitchPreferenceCompat app:key="displayStretch" app:defaultValue="false" />
 +        <SwitchPreferenceCompat app:key="secondMonitor" app:defaultValue="true" />
++        <SeekBarPreference app:key="externalScale" app:defaultValue="150" app:min="100" android:max="300" app:seekBarIncrement="5" app:showSeekBarValue="true" />
          <SwitchPreferenceCompat app:key="Reseed" app:defaultValue="false" />
          <SwitchPreferenceCompat app:key="PIP" app:defaultValue="false" />
          <SwitchPreferenceCompat app:key="fullscreen" app:defaultValue="true" />
