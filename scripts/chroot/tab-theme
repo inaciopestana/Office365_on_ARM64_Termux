@@ -1,0 +1,39 @@
+#!/bin/bash
+# tab-theme (tab-chroot) -- runs in the XFCE session. When you choose another theme in Settings > Appearance, the programs that "follow the system"
+# (Claude, Electron and GTK 4 programs) become light or dark with it: they look at org.gnome.desktop.interface color-scheme, which XFCE does not change.
+# It only acts when the theme changes, so a value that you set by hand stays until then.
+set -u
+STATE=$HOME/.config/tab-chroot
+mkdir -p "$STATE"
+exec 9> "$STATE/theme.lock"; flock -n 9 || exit 0      # only one
+
+is_dark() { # by the background colour in the theme's file or, if it is not there, by its name ("Darker" ones are light, with a dark title bar)
+  local d c n
+  for d in "$HOME/.themes" "$HOME/.local/share/themes" /usr/local/share/themes /usr/share/themes; do
+    [ -f "$d/$1/gtk-3.0/gtk.css" ] || continue
+    c=$(sed -nE 's/.*@define-color[[:space:]]+(theme_bg_color|bg_color)[[:space:]]+#([0-9a-fA-F]{6}).*/\2/p' "$d/$1"/gtk-3.0/gtk.css | head -n 1)
+    [ -z "$c" ] || { [ $(((299 * 0x${c:0:2} + 587 * 0x${c:2:2} + 114 * 0x${c:4:2}) / 1000)) -lt 128 ]; return; }
+    break
+  done
+  n=${1,,}
+  case $n in *darker*) return 1 ;; *dark*|*black*|*night*|*noir*) return 0 ;; esac
+  return 1
+}
+follow() {
+  local t f=$HOME/.config/gtk-3.0/settings.ini
+  t=$(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null) || return 0
+  case $t in ''|*/*) return 0 ;; esac
+  [ "$t" != "$(cat "$STATE/theme" 2>/dev/null)" ] || return 0
+  if is_dark "$t"; then
+    # the first time there is nothing to do: start-desktop has already said that it is dark
+    [ ! -f "$STATE/theme" ] || gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+  else
+    gsettings set org.gnome.desktop.interface color-scheme default
+    # with this on, a theme that has two versions under one name (Adwaita) stays dark
+    [ ! -f "$f" ] || sed -i -E 's/^([[:space:]]*gtk-application-prefer-dark-theme[[:space:]]*=[[:space:]]*)(1|true)[[:space:]]*$/\10/' "$f"
+  fi
+  echo "$t" > "$STATE/theme"
+}
+follow
+[ "${1:-}" != once ] || exit 0
+xfconf-query -c xsettings -p /Net/ThemeName -m 2>/dev/null | while read -r _; do sleep 0.3; follow; done

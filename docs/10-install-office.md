@@ -100,6 +100,8 @@ If the slides open on the tablet, *Monitor* is set to the main monitor.
 - **Do not update Office.** Updates are turned off on purpose: this version is the one that works here. An older Office also stops
   receiving security fixes, so be careful with documents from strangers.
 - **Save something unimportant first** and check it on onedrive.com before trusting it with real work.
+- **Light or dark:** with *File → Account → Office Theme → Use system setting*, Office follows the theme of the desktop: black if it is dark, white if it is light. It looks
+  at the theme each time you open an app. With the black theme the page of Word is dark too; *View → Dark Mode → Switch Modes* makes only the page white. Any other theme that you choose there stays, whatever the desktop is.
 - The first opening after a reboot is slower: the launcher reads the program's files beforehand.
 - If an app crashes while opening, the launcher records it and opens it again by itself (up to 3 times).
 - Fonts: the ones downloaded by `office365 fonts` are for use inside Office. Do not copy Windows' own font files here unless your licence allows it.

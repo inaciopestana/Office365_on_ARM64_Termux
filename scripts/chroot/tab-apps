@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,onedrive
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,onedrive
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -34,6 +34,14 @@ CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 # ZapFast: the signed repository, file names and key fingerprint of its own installer (https://zapfast.rocks/install)
 PLENTY_URL=https://pkgs.plenty.is/apt
 PLENTY_KEY_FPR=B0B95BF2B3E883399AD408210F7B5D50F63E25E8
+# PdfCraft: the ArtCraft Linux Release Signing Key, 2B76741B414AAD6CD33E631213A005C0B9D7C3ED, as it comes in PdfCraft's own package
+# (packaging/linux/postinst.sh in github.com/storytold/pdfcraft), which also writes the same two files when it is installed by hand
+ARTCRAFT_KEY="xjMEaulK1xYJKwYBBAHaRw8BAQdAqHJeDCjY6Hx5FTn/hW+aqu6V394ubLk0Zj3CbftDwFnNIkFydENyYWZ0IExpbnV4IFJlbGVhc2UgU2lnbmluZyBLZXnC\
+kwQTFgoAOxYhBCt2dBtBSq1s0z5jEhOgBcC518PtBQJq6UrXAhsBBQsJCAcCAiICBhUKCQgLAgQWAgMBAh4HAheAAAoJEBOgBcC518PtGeUA/RjvULBTLlcc\
+c+2wtJkfjSnCV+cfPUMEGmW7XkZWkk51AP9w2A/WLv+79nREWEpZzI8LGK5EjrNazP+sY0l7j5rFCM4zBGrpStcWCSsGAQQB2kcPAQEHQPl7XkQ1gWsvSPf/\
+T9b4m/UHcjJjBpSOtpYlWR56er5RwsAvBBgWCgAgFiEEK3Z0G0FKrWzTPmMSE6AFwLnXw+0FAmrpStcCGwIAgQkQE6AFwLnXw+12IAQZFgoAHRYhBFaNwfaP\
+j67MeX88ewBtr2uw7zNOBQJq6UrXAAoJEABtr2uw7zNO7WkBAOHdlRZCkSD9IPU6xPOiqZ7lz2qfiyqntLXyMaXX/WMSAP9FqPR/4hvJx/vp8QtPO6dxxNEv\
+tFKL8apIVyS0q/AeCQzqAP4i0aak3WJpOn1VzMjyaEpDlbsGSBkulYAXUkD9Htj9mAD+NS+TqEr8HUCBt/7jazPonqqWHjOfe/4QixbOQIGv6gg="
 # rclone from its own releases: Ubuntu's is too old for personal OneDrive accounts (it needs 1.75.1)
 RCLONE_VERSION=1.76.1
 RCLONE_SHA256=9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163
@@ -172,6 +180,8 @@ claude|Claude Desktop for Linux (beta; official apt repository, key checked)
 xclip|xclip (copies what a command prints to the clipboard)
 zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key checked)
 audacious|Audacious (music player), with a play/pause button in the tray
+7zip|7-Zip, with RAR (7z in the terminal; File Roller and Thunar use it too)
+pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, key checked)
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -184,6 +194,7 @@ packages_of() {
     fileroller)    echo file-roller ;;
     papirus)       echo papirus-icon-theme ;;
     xclip)         echo xclip ;;
+    7zip)          echo "7zip 7zip-rar" ;;
   esac
 }
 
@@ -336,6 +347,23 @@ item_zapfast() {
   links_in_chrome
 }
 
+# From the makers' apt repository, so that it is updated together with Ubuntu
+item_pdfcraft() {
+  local k=/etc/apt/keyrings/artcraft.gpg l=/etc/apt/sources.list.d/artcraft.sources ours=0
+  # its own package adds the repository too, and whoever turned it off there wants it off
+  if ! grep -qs 'getartcraft\.com/apt' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; then
+    install -d -m 755 /etc/apt/keyrings
+    printf %s "$ARTCRAFT_KEY" | base64 -d > "$k" && chmod 644 "$k" || return 1
+    printf 'Types: deb\nURIs: https://getartcraft.com/apt\nSuites: stable\nComponents: main\nArchitectures: amd64 arm64 riscv64\nSigned-By: %s\n' "$k" > "$l"
+    ours=1; apt_updated=0
+  fi
+  if installed pdfcraft; then info "PdfCraft already installed: $(dpkg-query -W -f='${Version}' pdfcraft)"; return 0; fi
+  apt_up
+  # the libraries that it loads by itself; its other recommendations bring a Mesa, and here there is one already
+  # a repository that does not answer must not disturb the next updates of Ubuntu
+  apt_i pdfcraft libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2 || { [ "$ours" = 0 ] || rm -f "$l" "$k"; apt_updated=0; return 1; }
+}
+
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.
 item_onedrive() {
   local v d
@@ -409,6 +437,7 @@ cmd_apps() {
       claude)  item_claude  || failed="$failed $x" ;;
       zapfast) item_zapfast || failed="$failed $x" ;;
       audacious) item_audacious || failed="$failed $x" ;;
+      pdfcraft) item_pdfcraft || failed="$failed $x" ;;
       onedrive) item_onedrive || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;
@@ -441,7 +470,7 @@ EOF
 }
 
 # ------------------------------------------------------------------ what every program finds in the system, also the ones installed later
-INTEGRATION=/usr/local/share/tab-chroot/integration-2      # end mark, used by install-all.sh (integration-1: 26 December 2026, without the wine command)
+INTEGRATION=/usr/local/share/tab-chroot/integration-3      # end mark, used by install-all.sh (1: 26 December 2026, without the wine command; 2: without tab-theme)
 
 # our program of the same name in /usr/local/bin comes before the one of the package; something that was put there by the person is left alone
 own_command() { [ ! -e "/usr/local/bin/$1" ] || grep -q 'tab-chroot' "/usr/local/bin/$1" 2>/dev/null; }
@@ -476,6 +505,11 @@ cmd_integration() {
   apt_up || return 1
   # What tells the programs that follow the system that it is dark: the desktop portal, and gsettings for start-desktop
   apt_missing xdg-desktop-portal xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend dconf-service libglib2.0-bin || return 1
+  # ... and what changes the answer when you choose a light or a dark theme in XFCE
+  if [ -f "$share/tab-theme" ]; then
+    install -m 755 "$share/tab-theme" /usr/local/bin/tab-theme && mkdir -p /etc/xdg/autostart
+    printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Light or dark, like the theme' 'Exec=/usr/local/bin/tab-theme' 'OnlyShowIn=XFCE;' 'NoDisplay=true' > /etc/xdg/autostart/tab-theme.desktop
+  fi
   # Sound. Programs that use ALSA (ZapFast, for example) reach Termux's PulseAudio through ALSA's own plugin; docs/06
   apt_missing libasound2-plugins libpulse0 || return 1
   if [ ! -e /etc/asound.conf ] || grep -q tab-chroot /etc/asound.conf; then
@@ -495,14 +529,14 @@ cmd_integration() {
     preload_command thunar thunar-hidden.so && ln -sfn thunar /usr/local/bin/Thunar
     # it only works with "Show Hidden Files" off, which used to be on in the settings of this repository: turned off once
     x=$UH/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
-    if [ ! -e "$share/integration-1" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
+    if [ ! -e "$share/integration-1" ] && [ ! -e "$share/integration-2" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
     mkdir -p /usr/local/share/dbus-1/services
     for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
       ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"
     done
   fi
   apt-get clean
-  rm -f "$share/integration-1"; : > "$INTEGRATION"
+  rm -f "$share/integration-1" "$share/integration-2"; : > "$INTEGRATION"
   info "dark preference, sound for every program, Thunar's hidden files and the wine command: ready (they take effect when the desktop opens again)"
 }
 
@@ -544,9 +578,9 @@ cmd_xfce_config() {
   fi
   # centred windows (xfconf sometimes reverts the placement at startup; this autostart applies it again)
   cp "$src/autostart/center-windows.desktop" "$UH/.config/autostart/center-windows.desktop"
-  # GTK programs: same dark theme and icons. The mark keeps start-desktop from putting its own first-time theme on top of this one
+  # GTK programs: same dark theme and icons (dark by its name; the preference stays off, or a light Adwaita would stay dark: see start-desktop). The mark keeps start-desktop from putting its own first-time theme on top of this one
   user_dir "$UH/.config/gtk-3.0" "$CFG"
-  printf '[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus\ngtk-application-prefer-dark-theme=1\n' > "$UH/.config/gtk-3.0/settings.ini"
+  printf '[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus\ngtk-application-prefer-dark-theme=0\n' > "$UH/.config/gtk-3.0/settings.ini"
   touch "$UH/.config/.dark-applied" "$CFG/look-applied"
   own "$UH/.config/xfce4" "$UH/.config/autostart" "$UH/.config/gtk-3.0" "$UH/.config/.dark-applied" "$CFG"
   info "XFCE settings applied (DPI $dpi, cursor $cur_sz). Backups: *.bak-<date> beside the files. Open the desktop to see them."
