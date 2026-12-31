@@ -1,4 +1,4 @@
-# 07 — Chrome, Claude, ZapFast and PdfCraft in the chroot
+# 07 — Chrome, Claude, ZapFast, PdfCraft, R and RStudio in the chroot
 
 > **Status.** Chrome 159.0.8154.112 and Claude Desktop 19.39161.4 run on the author's tablet from the same sources that the apps menu
 > uses, with the launchers shown below. The **menu itself** (`ubuntu-chroot.sh apps`) ran on the tablet in the installation from scratch of 2026-12-24.
@@ -114,3 +114,30 @@ installed by default since 31 December 2026 (about 160 MB); its makers still cal
 - PDF files open in it with a double click, unless you had already chosen another program for them (*right click → Open With → Set Default Application*).
 - If that repository does not answer, the installation goes on without PdfCraft, and the repository is not left behind to disturb Ubuntu's updates.
 - To remove it: `sudo apt remove pdfcraft && sudo rm /etc/apt/sources.list.d/artcraft.sources /etc/apt/keyrings/artcraft.gpg`.
+
+## R and RStudio
+
+Installed by default since 31 December 2026: about 500 MB to download and 2 GB in use. To leave them out, choose the programs in [`setup.sh`](../setup.sh) or use `APPS=`
+([04](04-desktop-xfce-termux-x11.md)).
+
+- **R** (`r`) comes from [the repository of CRAN for Ubuntu](https://cloud.r-project.org/bin/linux/ubuntu/), which is newer than the one of Ubuntu. Its key is only accepted with the fingerprint
+  `E298A3A825C0D65DFD57CBB651716619E084DAB9`; it goes to `/etc/apt/keyrings/cran.asc`, and the repository to `/etc/apt/sources.list.d/cran.sources`. R is updated together with Ubuntu. If you had already
+  added this repository by hand, yours stays. If it does not answer, R comes from Ubuntu.
+- **RStudio** (`rstudio`) has no apt repository. The apps menu asks [the list of releases](https://dailies.rstudio.com/json-api) for the newest **stable** version for ARM64, and checks the SHA-256 of
+  the file. The installation command, when you run it again to update, also brings a newer RStudio. A newer version that you installed by hand, such as a daily build, stays.
+- Open it from the menu or with `rstudio` in a terminal. `/usr/local/bin/rstudio` adds `--no-sandbox` (as in Chrome) and the correction below.
+
+**The error `A JavaScript error occurred in the main process ... write EFAULT`** is [a defect of Electron](https://github.com/electron/electron/issues/54742), which RStudio is built with, and it shows only on
+ARM64 kernels with 39-bit addresses, the usual ones of Android. Electron gives every empty buffer an address outside of what such a kernel accepts, and the kernel refuses to write there, even with
+nothing to write. RStudio does that when it opens. [`electron-empty-write.so`](../scripts/chroot/electron-empty-write/electron-empty-write.c), a small library loaded only into RStudio, gives the kernel an
+address that it accepts. No file of RStudio is changed, so its updates do not undo it. R and the programs that you start from it do not receive it.
+
+**Packages of R** are compiled on the tablet, because CRAN has none compiled for ARM64 Linux; the large ones take several minutes. Posit has a mirror with most of them already compiled for this Ubuntu.
+To use it, put this in `~/.Rprofile`:
+
+```r
+options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/resolute/latest"),
+        HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))
+```
+
+To remove them: `sudo apt remove rstudio r-base-core && sudo rm /usr/local/bin/rstudio ~/.local/share/applications/rstudio.desktop /etc/apt/sources.list.d/cran.sources /etc/apt/keyrings/cran.asc`.

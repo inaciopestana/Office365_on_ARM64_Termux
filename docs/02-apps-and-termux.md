@@ -48,4 +48,4 @@ su -c "sh $HOME/ubuntu-chroot.sh check"     # uid, kernel, SELinux, /data, graph
 ```
 
 `check` must show `uid: 0`. The line `graphics:` says who will draw: `adreno` (the GPU) or `software` (the processor), see [05](05-gpu-mesa-kgsl.md#which-gpus). `install` requires at least **3 GB free** in `/data`, and
-`office` another **10 GB**; plan for about 15 GB in all (about 10 GB stay in use).
+`office` another **10 GB**; plan for about 17 GB in all (about 12 GB stay in use).

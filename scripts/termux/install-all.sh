@@ -29,8 +29,8 @@ stage() { # stage <title> [what to expect]
 }
 exists() { [ "$(as_root "[ -e $R$1 ] && echo yes")" = yes ]; }
 echo
-echo "Installing. On the author's tablet everything takes about 8 minutes, plus the downloads (about 4 GB: 3 of them are Office)."
-echo "At the end it uses about 10 GB. You can leave the device alone until the desktop opens."
+echo "Installing. On the author's tablet everything takes about 8 minutes, plus the downloads (about 5 GB: 3 of them are Office)."
+echo "At the end it uses about 12 GB. You can leave the device alone until the desktop opens."
 
 stage "1/7 Termux packages" "less than 1 minute"
 if command -v curl >/dev/null && command -v tar >/dev/null && command -v busybox >/dev/null && command -v pulseaudio >/dev/null && command -v unzip >/dev/null; then echo "already installed"
@@ -70,7 +70,7 @@ rmdir "$HOME/ubuntu-dl" 2>/dev/null
 PW=
 N=$(as_root "cat /data/local/ubuntu/user")
 
-stage "4/7 XFCE desktop and the other programs" "about 3 minutes, plus the download (about 800 MB with everything)"
+stage "4/7 XFCE desktop and the other programs" "about 4 minutes, plus the download (about 1.3 GB with everything)"
 V="ASSUME_YES=1 APPS=$APPS KB='$KB' CHROME_LANG=$OFFICE_LANG XFCE_DPI=$XFCE_DPI"
 if exists /usr/bin/startxfce4; then echo "XFCE is already installed"
 else as_root "$V sh $S desktop-install" </dev/null || stop "XFCE installation"; exists /usr/bin/startxfce4 || stop "XFCE installation"; fi

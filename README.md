@@ -23,7 +23,7 @@ devices should work, but nobody has confirmed one yet. If you try, [tell how it 
 - **Your device** is ARM64 ([which ones](#which-devices)) and has **root** ([step 0](#step-0--root)), with Termux authorized in the root manager (KernelSU, for example).
 - **Termux**, from [its releases page on GitHub](https://github.com/termux/termux-app/releases): in the release marked *Latest*, open *Assets* and install the file that ends in
   `arm64-v8a.apk`. Do not use the Play Store version.
-- About **15 GB free** and a **Microsoft 365 subscription of your own**.
+- About **17 GB free** and a **Microsoft 365 subscription of your own**.
 
 ### 2. Open Termux and paste this command
 
@@ -46,7 +46,7 @@ device alone: the desktop opens by itself and Office is installed there.
 
 From now on, you open and close the desktop as in [Daily use](#daily-use).
 
-**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 4 GB (Office alone took 22 minutes there). It uses about 10 GB in the end,
+**How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 5 GB (Office alone took 22 minutes there). It uses about 12 GB in the end,
 1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
 
 Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
@@ -91,7 +91,7 @@ Then go back to Termux. After a few seconds it should show this:
 | **Processor** | 64-bit ARM (ARM64), with the usual 4 KB memory pages |
 | **Root** | any that gives Termux the command `su` ([step 0](#step-0--root)) |
 | **GPU** | **Adreno 6xx, 7xx or 8xx** (Snapdragon): accelerated, with the driver that comes in this repository ([docs/05](docs/05-gpu-mesa-kgsl.md#which-gpus)). **Any other** (Mali, Immortalis, Xclipse, PowerVR, older Adreno): drawn by the processor (software), which works but is slower |
-| **Space** | about 15 GB free |
+| **Space** | about 17 GB free |
 
 You do not have to choose: the installation looks at the GPU and sets up one or the other by itself.
 
@@ -109,7 +109,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 
 | Part | Content | Guides |
 |---|---|---|
-| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast/PdfCraft | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast/PdfCraft/RStudio | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
 | **2** | Modified Soda (Wine) → Office 365 (ARM64 hybrid, version 2108) → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
@@ -130,7 +130,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the sudo "bridge", tweaks |
 | [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | Which GPUs are accelerated, **why a modified Mesa** (KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
-| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude, ZapFast (WhatsApp) and PdfCraft in the chroot |
+| [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude, ZapFast (WhatsApp), PdfCraft, R and RStudio in the chroot |
 | [`docs/08-keyring.md`](docs/08-keyring.md) | Keyring (gnome-keyring): how it is set up, with or without a password |
 | [`docs/09-soda.md`](docs/09-soda.md) | The modified Soda (Wine + FEX): what was fixed, download, how to build |
 | [`docs/10-install-office.md`](docs/10-install-office.md) | Installing and using Word, Excel and PowerPoint |
@@ -147,7 +147,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog, log out) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
 | [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used) |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `gpu-info.sh` |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `electron-empty-write` (lets RStudio open on Android's kernels), `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 

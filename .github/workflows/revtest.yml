@@ -10,8 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [rinst new, rinst hand]
-    timeout-minutes: 15
+        script: [upd old, upd new, p3m]
+    timeout-minutes: 25
     container:
       image: ubuntu:26.04
       options: --shm-size=2g --privileged

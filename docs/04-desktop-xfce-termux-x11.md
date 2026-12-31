@@ -88,6 +88,8 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `audacious` | Audacious, a music player, with a [play/pause button in the tray](#audacious-in-the-tray) | `audacious` |
 | `7zip` | 7-Zip, with RAR: `7z` in the terminal, and File Roller uses it for 7z and zip files. File Roller opens common RAR files by itself; one with a password, or an old "solid" one, only with `7z x file.rar` | `7zip 7zip-rar` |
 | `pdfcraft` | [PdfCraft](https://github.com/storytold/pdfcraft): reads, comments, edits, signs and joins PDFs | its signed apt repository ([07](07-chrome-and-claude.md#pdfcraft)) |
+| `r` | R, with the compilers for its packages | the signed apt repository of CRAN ([07](07-chrome-and-claude.md#r-and-rstudio)) |
+| `rstudio` | RStudio, the newest stable version for ARM64; brings R | the makers' `.deb`, SHA-256 checked ([07](07-chrome-and-claude.md#r-and-rstudio)) |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
