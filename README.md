@@ -156,7 +156,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-31, the last day with Soda `soda-office365-r8`): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
@@ -168,6 +168,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
+- R and RStudio (stable and daily): new, updated and installed by hand before, under the refusal of an Android kernel, with plots and with compiled and ready-made packages;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
 - the update from the Soda of before (`soda-office365-r7`) to the newest one, going back and returning, with a stand-in for Office;

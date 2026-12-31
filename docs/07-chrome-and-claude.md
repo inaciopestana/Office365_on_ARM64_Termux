@@ -133,8 +133,8 @@ nothing to write. RStudio does that when it opens. [`electron-empty-write.so`](.
 address that it accepts. No file of RStudio is changed, so its updates do not undo it. R and the programs that you start from it do not receive it.
 
 **Packages of R** come already compiled. CRAN itself has none compiled for Linux, and compiling them one by one takes long on a tablet, so R and RStudio are set to use
-[Posit's mirror of CRAN](https://packagemanager.posit.co), which has them for this Ubuntu, ARM64 included: in a test at GitHub, 25 large ones (tidyverse, shiny, arrow, rstan...) and all that they need, 227 in all,
-took 18 seconds. A package that the mirror does not have compiled is compiled on the tablet, as before.
+[Posit's mirror of CRAN](https://packagemanager.posit.co), which has them for this Ubuntu, ARM64 included: in a test at GitHub, tidyverse and
+devtools with all that they need, 148 packages, took 35 seconds in RStudio. A package that the mirror does not have compiled is compiled on the tablet, as before.
 
 - It is set in `/usr/lib/R/etc/Rprofile.site`, which also reads yours in `/etc/R/Rprofile.site`. The choice of mirror in RStudio (*Tools → Global Options → Packages*) has no effect while this one is set.
 - To use CRAN and compile, or any other mirror, write in `~/.Rprofile`: `options(repos = c(CRAN = "https://cloud.r-project.org"))`.
