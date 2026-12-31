@@ -17,21 +17,21 @@ inst() { date +%T; sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr PATH=$P/u
   grep -aE "^####|^==> (installing|done|installed|---|apps|Pdf|dark|selected)|STOPPED|ERROR|WARN|warning:|^E:|^W:" /tmp/inst.log | grep -v "update-alternatives\|internal storage" | cut -c1-170; }
 session() { # session <script run as the user inside the open desktop>
   timeout -k 5 200 $P/usr/bin/su -c "sh $S desktop" < /dev/null > /tmp/d.log 2>&1 & sleep 40; cp /tmp/look.sh $R/tmp/look.sh
-  chroot $R timeout -k 5 120 su - maria -c "bash /tmp/look.sh" > /tmp/look.txt 2>&1; cat /tmp/look.txt; chroot $R su - maria -c 'set -a; . /tmp/e; set +a; timeout 20 xfce4-session-logout --logout' >/dev/null 2>&1; sleep 14; tail -2 /tmp/d.log; }
+  chroot $R timeout -k 5 120 su - maria -c "bash /tmp/look.sh" > /tmp/look.txt 2>&1; cat /tmp/look.txt; chroot $R su - maria -c 'set -a; . /tmp/e; set +a; timeout 20 xfce4-session-logout --logout' >/dev/null 2>&1; sleep 14; tail -2 /tmp/d.log; pkill -x Xvfb; sleep 1; find / -xdev -name '.X0-lock' -o -xdev -name X0 -type s 2>/dev/null | while read -r x; do echo "(harness) left: $x"; unlink "$x"; done; grep -c /data/local/ubuntu /proc/mounts; }
 cat > /tmp/look.sh <<'L'
 p=$(pgrep -u maria -x xfce4-panel | head -1); tr '\0' '\n' < /proc/$p/environ | grep -E "^(LIBGL|DISPLAY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]*|LANG)=" | sed 's/=\(.*\)/="\1"/' > /tmp/e; set -a; . /tmp/e; set +a
 now() { echo "  $1: theme $(xfconf-query -c xsettings -p /Net/ThemeName), color-scheme $(gsettings get org.gnome.desktop.interface color-scheme), $(grep -o 'gtk-app.*' ~/.config/gtk-3.0/settings.ini)"; }
 now "open"; echo "  tab-theme: $(pgrep -af 'local/bin/tab-theme' | head -1)"
 if [ -x /usr/local/bin/tab-theme ]; then xfconf-query -c xsettings -p /Net/ThemeName -s Adwaita; sleep 2; now "light chosen"; thunar >/dev/null 2>&1 & sleep 6; import -window root ~/light.png; xfconf-query -c xsettings -p /Net/ThemeName -s Adwaita-dark; sleep 2; now "dark chosen"; import -window root ~/dark.png; thunar -q
   echo "  PDF opens with: $(gio mime application/pdf | head -1)"
-  cd /tmp; file-roller --extract-to=/tmp/rarout /tmp/t.rar & sleep 5; ls -R /tmp/rarout | head; 7z l /tmp/t.rar | tail -4
+  cd /tmp; for t in t t3 tn; do mkdir -p "/tmp/out-$t"; echo "  File Roller, $t.rar:"; timeout 25 file-roller --extract-to="/tmp/out-$t" "/tmp/$t.rar" > "/tmp/fr-$t.log" 2>&1; echo "  exit $?: $(cd "/tmp/out-$t" && find . -type f | sort | tr '\n' ' ')"; grep -v "Vulkan\|^$" "/tmp/fr-$t.log" | tail -2; done; 7z l /tmp/t.rar | tail -2
 fi
 L
 curl -fsSL https://codeload.github.com/markokr/rarfile/tar.gz/refs/heads/master | tar -xz -C /tmp; ls /tmp/rarfile-master/test/files | grep rar5 | head -30 | tr '\n' ' '
 apt-get -y -qq install --no-install-recommends imagemagick x11-apps >/dev/null 2>&1
 if [ $CASE = old ]; then echo "@@ the published version"; put old; inst; session; : ; fi
 echo "@@ this version"; put new; inst
-cp /tmp/rarfile-master/test/files/rar5-solid.rar $R/tmp/t.rar; chmod 644 $R/tmp/t.rar; chroot $R apt-get -y -qq install --no-install-recommends imagemagick >/dev/null 2>&1
+F=/tmp/rarfile-master/test/files; cp $F/rar5-solid.rar $R/tmp/t.rar; cp $F/rar3-solid.rar $R/tmp/t3.rar; cp $F/rar5-crc.rar $R/tmp/tn.rar; chmod 644 $R/tmp/t*.rar; chroot $R apt-get -y -qq install --no-install-recommends imagemagick >/dev/null 2>&1
 echo "-- what is there"; chroot $R dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft google-chrome-stable claude-desktop zapfast audacious; ls $R/etc/apt/sources.list.d $R/usr/local/share/tab-chroot | tr '\n' ' '; echo; chroot $R apt-mark showhold | tr '\n' ' '; echo
 session
 echo "@@ once more, with nothing new"; inst
