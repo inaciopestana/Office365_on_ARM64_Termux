@@ -3,7 +3,8 @@
 The author does **not** use the stock Termux:X11 app. He uses a build of his fork that
 
 - stops the tablet's **hardware touchpad** (the keyboard cover's trackpad) from zooming the X11 screen when you pinch on it;
-- turns an external display (HDMI, DisplayPort or wireless) into a [**second monitor** of the desktop](#second-monitor);
+- turns an external display (HDMI, DisplayPort or wireless) into a [**second monitor** of the desktop](#second-monitor), and shows things there [**at 100%**](#the-size-of-things-there), while the tablet
+  keeps its scale;
 - comes with [his settings](#termuxx11-settings-that-this-setup-expects) as defaults.
 
 ## The problem
@@ -17,7 +18,7 @@ desktop session driven by a keyboard cover. Pinch-zoom on the *on-screen* touch 
 |---|---|
 | Repository | [inaciopestana/termux-x11-no_pinch](https://github.com/inaciopestana/termux-x11-no_pinch) |
 | Branch | **`no-touchpad-pinch-defaults`** (everything; the one installed here). `no-touchpad-pinch` has only the touchpad change, and `master` is plain upstream |
-| Commit built | `a82e41c` (`30a54bd` for the older build) |
+| Commit built | `afb65a0` (`30a54bd` for the older build) |
 | Based on | upstream [termux/termux-x11](https://github.com/termux/termux-x11) `master` at `dc56088` (2026-11-10) |
 | Android package id | still `com.termux.x11`, so `ubuntu-chroot.sh` needs no change |
 | Patches in this repo, in this order | [`termux-x11-no-touchpad-pinch.patch`](../patches/termux-x11-no-touchpad-pinch.patch) (2 commits), [`termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch), [`termux-x11-second-monitor.patch`](../patches/termux-x11-second-monitor.patch); all `git am`-ready |
@@ -44,18 +45,46 @@ cover only the monitor they are on. In PowerPoint, the slides go to the external
 - Mouse, touch and keyboard work on both displays.
 - Connect the display before or after you type `start`. After it, the window can take some seconds to appear: DeX probably puts its own desktop above windows that open while it is starting, so the app
   opens the window again when it is covered or closed in the first minute, unless you have already used it. Builds before `93f9fd7` only worked when the display was connected first.
-- The monitor has the size of that window. On a wireless TV through Samsung DeX it opened as a small one (864x545 on a display of 1600x900) instead of filling the TV. This build asks
+- The monitor has the size of that window. On a wireless TV through Samsung DeX it opened as a small one (864x545 on a display of 1600x900) instead of filling the TV. Builds since `93f9fd7` ask
   Android and DeX for the full screen; whether DeX grants it was not confirmed yet. Making the window bigger by hand makes the monitor bigger.
-- Displays above 3440x1600 are drawn at half the resolution, to spare the GPU.
+- Displays above 3440x1600 are drawn at half the resolution, to spare the GPU, before the scale below is applied.
 - The order is fixed: the display settings of XFCE cannot move or resize the monitors. XFCE would ask what to do with each new display; `start` turns that question off, unless you have
   chosen something in *Settings → Display → Advanced*. On a desktop that is already open: `xfconf-query -c displays -p /Notify -n -t int -s 0`.
 
-**How it works.** Android gives an app one window per display, and Termux:X11 has one X screen. The X server now has a second RandR output: the X screen grows to the right, and the app draws that part in another
+### The size of things there
+
+The desktop of this installation is at 150%, for the small and dense screen of the tablet. On a TV or a monitor, which usually has fewer pixels, everything would be too large. So external displays show things
+**at 100%**: with the desktop extended to them, and also when the whole desktop is only there. The tablet stays as it is.
+
+- It applies to everything at once: XFCE, Office and other Windows programs, Inkscape. Programs that are already open change too, and nothing has to be restarted.
+- The setting is *Preferences → Output → Scale of the desktop, %*: the scale to undo. The default is 150; **100 turns this off**. If you chose another scale for the desktop, `start` tells it to the app.
+- How: X has only one scale for all monitors, and Office reads it only when it opens. So the external display gets 1.5 times more pixels (1600x900 becomes 2400x1350, at most 3840x2160), and the GPU draws them
+  smaller. That is a bit more work for the GPU, and letters are slightly softer than a real 100%.
+- When Android only mirrors the tablet, nothing changes: it is the same picture.
+
+### Wallpaper, panel and icons there
+
+- The second monitor has **the wallpaper of the tablet** and **a copy of its panel**: menu, pinned and open programs, clock. The notification area stays on the tablet, since a desktop can have only one.
+- **The icons of the desktop stay on the tablet.** You can drag one to the second monitor.
+- With the whole desktop only on the external display, wallpaper, panel and icons are the ones of the tablet.
+- Slide shows and other full-screen programs cover that panel, also while you use the presenter view on the tablet. For that it stays below the windows, so a window that you drag over it covers it.
+- The copy of the panel is made again each time the desktop opens, so what you change in the panel of the tablet arrives there then; a program pinned in one of the two goes to the other one. If you edit or remove
+  the second panel yourself (right click, *Panel → Panel Preferences*), it is left alone from then on. A new wallpaper goes there at once, unless you chose another one for that monitor.
+- `tab-second-screen off`, in a terminal of the desktop, removes the panel from the next time the desktop opens; `tab-second-screen on` brings it back.
+
+XFCE keeps all this by the name of the monitor. In the app of this repository the main one is always called `builtin`, wherever it is shown, and the second one `external`. Up to commit `ff8a9a9`, and in the official
+app, the main one gets another name on an external display: there it had no wallpaper, and icons could end up on the wrong screen. [`tab-second-screen`](../scripts/chroot/tab-second-screen) does the rest: before XFCE
+starts it writes the second panel and wallpaper in XFCE's settings, and during the session it follows the wallpaper.
+
+### How it works
+
+Android gives an app one window per display, and Termux:X11 has one X screen. The X server now has a second RandR output: the X screen grows to the right, and the app draws that part in another
 window, on the external display. Programs see an ordinary extended desktop. Two desktops side by side (`-tag`, which upstream has) would not do: a program cannot move from one X server to another.
 
 **Tested:** on the author's tablet, with a Samsung TV through wireless DeX (connected before and after `start`, dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
 displays ([`.github/second-monitor`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/no-touchpad-pinch-defaults/.github/second-monitor)): plugging and unplugging,
-other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, and Wine seeing one monitor, then two. Not tested: displays connected by cable, and other brands.
+other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, Wine seeing one monitor, then two, and the smaller drawing on both kinds of external display.
+The size of 100% was confirmed on the tablet too. The wallpaper, the panel and the icons were tested with the XFCE of Ubuntu 26.04 and two simulated monitors, **not on the tablet yet**. Not tested: displays connected by cable, and other brands.
 
 ## The older build
 
@@ -74,8 +103,8 @@ The two APKs from that run are stored in this repository: [`apk/`](../apk/) (wit
 
 ## The build used (recommended)
 
-[Run 51941182976](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/51941182976)
-(branch `no-touchpad-pinch-defaults`, commit `a82e41c`, 2026-12-26) also has the second monitor and other **default values**
+[Run 53029600455](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/53029600455)
+(branch `no-touchpad-pinch-defaults`, commit `afb65a0`, 2026-12-31) also has the second monitor and other **default values**
 for 12 preferences (the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
 
 - `termux-x11-universal-debug-defaults.apk`
@@ -176,6 +205,7 @@ install; with any other APK (or an existing install) set it by hand or run `su -
 | Pointer | Pan to follow cursor while zoomed in | **off** |
 | Output | Fullscreen | **on** |
 | Output | Use external display as a second monitor | **on** (only in this build) |
+| Output | Scale of the desktop, % | **150** (only in this build): [external displays at 100%](#the-size-of-things-there) |
 | Output | Resolution mode | native; filtering bilinear; orientation auto; PIP off; hide cutout off; idle timeout *System* |
 | Other | Clipboard sharing | on (so `xclip` and copy/paste work between Android and the desktop) |
 | Other | Store prefs for secondary displays separately | off |

@@ -123,6 +123,7 @@ Installed by default since 31 December 2026: about 500 MB to download and 2 GB i
 - **R** (`r`) comes from [the repository of CRAN for Ubuntu](https://cloud.r-project.org/bin/linux/ubuntu/), which is newer than the one of Ubuntu. Its key is only accepted with the fingerprint
   `E298A3A825C0D65DFD57CBB651716619E084DAB9`; it goes to `/etc/apt/keyrings/cran.asc`, and the repository to `/etc/apt/sources.list.d/cran.sources`. R is updated together with Ubuntu. If you had already
   added this repository by hand, yours stays. If it does not answer, R comes from Ubuntu.
+- The menu shows only RStudio. The package of R adds an *R* to it, its console in a terminal, which is hidden here; typing `R` in a terminal still opens it. To have it in the menu: `sudo rm /usr/local/share/applications/R.desktop`.
 - **RStudio** (`rstudio`) has no apt repository. The apps menu asks [the list of releases](https://dailies.rstudio.com/json-api) for the newest **stable** version for ARM64, and checks the SHA-256 of
   the file. The installation command, when you run it again to update, also brings a newer RStudio. A newer version that you installed by hand, such as a daily build, stays.
 - Open it from the menu or with `rstudio` in a terminal. `/usr/local/bin/rstudio` adds `--no-sandbox` (as in Chrome) and the correction below.

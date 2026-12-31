@@ -95,6 +95,8 @@ You need the [Termux:X11 with a second monitor](02b-termux-x11-no-pinch.md#secon
 
 If the slides open on the tablet, *Monitor* is set to the main monitor.
 
+Things on the external display have the size of 100%, while the tablet keeps its 150%, and there is a panel there too, which the slides cover ([02b](02b-termux-x11-no-pinch.md#the-size-of-things-there)).
+
 ## Good to know
 
 - **Do not update Office.** Updates are turned off on purpose: this version is the one that works here. An older Office also stops

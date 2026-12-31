@@ -13,7 +13,7 @@ f /system/bin/app_process 'mkdir -p /tmp/.X11-unix; mount --bind "$TMPDIR/.X11-u
 git config --global --add safe.directory "$W"
 put() { rm -rf "${P:?}/home/repo"; mkdir -p $P/home/repo; if [ "$1" = old ]; then git fetch -q --depth 1 origin main; git archive FETCH_HEAD | tar -x -C $P/home/repo; echo "main is $(git rev-parse --short FETCH_HEAD)"; else for d in office scripts docs config README.md setup.sh mesa apk patches; do [ ! -e "$W/$d" ] || cp -r "$W/$d" $P/home/repo/; done; fi; chown -R termux $P; }
 R=/data/local/ubuntu/rootfs; S=$P/home/ubuntu-chroot.sh
-inst() { date +%T; sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm UBUNTU_USER=maria UBUNTU_PASS=segredo OFFICE_APPS=none APPS=all OFFICE_LANG=en-US KB=us NO_START=1 sh $P/home/repo/scripts/termux/install-all.sh < /dev/null > /tmp/inst.log 2>&1; echo "install-all exit $? $(date +%T)"
+inst() { date +%T; sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm UBUNTU_USER=maria UBUNTU_PASS=segredo OFFICE_APPS=none APPS=all OFFICE_LANG=en-US KB=us NO_START=1 ${X11C:+X11_CHOICE=$X11C} sh $P/home/repo/scripts/termux/install-all.sh < /dev/null > /tmp/inst.log 2>&1; echo "install-all exit $? $(date +%T)"
   grep -aE "^####|^==> (installing|done|installed|---|apps|Pdf|dark|selected)|STOPPED|ERROR|WARN|warning:|^E:|^W:" /tmp/inst.log | grep -v "update-alternatives\|internal storage" | cut -c1-170; }
 twoscreens() { printf '#!/bin/sh\n/usr/bin/xrandr "$@" | sed "s/^screen connected/builtin connected/"; [ $# != 0 ] || echo "external disconnected (normal left)"\n' > $R/usr/local/bin/xrandr; chmod 755 $R/usr/local/bin/xrandr; }
 session() { # session <script run as the user inside the open desktop>
@@ -29,12 +29,7 @@ if [ -x /usr/local/bin/tab-theme ]; then xfconf-query -c xsettings -p /Net/Theme
   (inkscape >/tmp/ik.log 2>&1 &) ; sleep 25; import -window root ~/inkscape.png; p=$(pgrep -n -x inkscape); echo "  Inkscape: windows $(xdotool search --onlyvisible --class inkscape | wc -l), library $(grep -c inkscape-scale.so /proc/$p/maps), $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(GDK_DPI|ICON_SC)' | tr '\\n' ' ')"; pkill -x inkscape
 fi
 if [ -x /usr/local/bin/tab-second-screen ]; then echo "  second screen: $(pgrep -af 'tab-second-screen watch' | head -1); $(tab-second-screen); state $(cat ~/.config/tab-chroot/second-panel)"; grep -c '"external"' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml; xfconf-query -c xfce4-desktop -lv | grep last-image; pgrep -c -x xprop; fi
-python3 - <<'PY'
-import gi; gi.require_version("Gio","2.0"); from gi.repository import Gio
-for n in ("R.desktop","rstudio.desktop"):
-    try: a=Gio.DesktopAppInfo.new(n); print("  menu:",n,a.get_filename(),a.should_show())
-    except Exception as e: print("  menu:",n,"not there")
-PY
+echo "  R: $(grep -h NoDisplay /usr/local/share/applications/R.desktop), $(command -v R)"
 L
 curl -fsSL https://codeload.github.com/markokr/rarfile/tar.gz/refs/heads/master | tar -xz -C /tmp; ls /tmp/rarfile-master/test/files | grep rar5 | head -30 | tr '\n' ' '
 apt-get -y -qq install --no-install-recommends imagemagick x11-apps >/dev/null 2>&1
@@ -43,7 +38,7 @@ echo "@@ this version"; put new; inst
 F=/tmp/rarfile-master/test/files; cp $F/rar5-solid.rar $R/tmp/t.rar; cp $F/rar3-solid.rar $R/tmp/t3.rar; cp $F/rar5-crc.rar $R/tmp/tn.rar; chmod 644 $R/tmp/t*.rar; chroot $R apt-get -y -qq install --no-install-recommends imagemagick xdotool >/dev/null 2>&1; df -m $R | tail -1; du -xsm $R | cut -f1
 chroot $R su - maria -c "Rscript -e 'cat(getOption(\"repos\"), \"\\n\")'"; echo "-- what is there"; chroot $R dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft inkscape r-base r-base-dev rstudio python3 wmctrl google-chrome-stable claude-desktop zapfast audacious; ls $R/etc/apt/sources.list.d $R/usr/local/share/tab-chroot | tr '\n' ' '; echo; chroot $R apt-mark showhold | tr '\n' ' '; echo
 session
-echo "@@ once more, with nothing new"; inst
+echo "@@ once more, with the app"; export X11C=nopinch; inst; grep -aiE "Termux:X11|sha|apk" /tmp/inst.log | head; ls -la /data/local/ubuntu/rootfs/home/maria/.config/xfce4/xfconf/xfce-perchannel-xml | grep panel
 for f in inkscape; do [ ! -f $R/home/maria/$f.png ] || { convert $R/home/maria/$f.png -resize 900x -quality 75 /tmp/$f.jpg; echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done
 true
 ls -l /data/local/ubuntu/rootfs/etc/xdg/autostart | grep tab-; ls /data/local/ubuntu/rootfs/usr/local/share/tab-chroot | grep integration; echo "-- told to the app"; grep -a externalScale /tmp/am.log; cat /data/local/ubuntu/external.scale 2>/dev/null; true
