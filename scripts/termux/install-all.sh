@@ -81,7 +81,7 @@ case ",$APPS," in *,all,*|*,onedrive,*) exists /usr/local/bin/onedrive-folder ||
 case ",$APPS," in *,all,*|*,audacious,*) exists /usr/bin/audacious || as_root "$V APPS=audacious sh $S apps" </dev/null || echo "warning: Audacious was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,7zip,*) exists /usr/lib/7zip/Codecs/Rar.so || as_root "$V APPS=7zip sh $S apps" </dev/null || echo "warning: 7-Zip was not installed; everything else works without it" ;; esac
 # also when PdfCraft was installed by hand and its apt repository is not there
-case ",$APPS," in *,all,*|*,pdfcraft,*) { exists /usr/bin/pdfcraft && exists /etc/apt/keyrings/artcraft.gpg; } || as_root "$V APPS=pdfcraft sh $S apps" </dev/null || echo "warning: PdfCraft was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,pdfcraft,*) { exists /usr/bin/pdfcraft && exists /etc/apt/sources.list.d/artcraft.sources; } || as_root "$V APPS=pdfcraft sh $S apps" </dev/null || echo "warning: PdfCraft was not installed; everything else works without it" ;; esac
 # sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme: on the 31st
 exists /usr/local/share/tab-chroot/integration-3 || as_root "$V sh $S integration" </dev/null || echo "warning: ZapFast and other ALSA programs may have no sound; see docs/06"
 # until 26 December 2026 the launcher of Claude (with --no-sandbox) was not made, because its name in the package was not recognized

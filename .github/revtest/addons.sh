@@ -9,7 +9,7 @@ echo "@@ the repository of PdfCraft does not answer"; cp /etc/hosts /tmp/hosts; 
 echo "@@ both"; apps 7zip,pdfcraft; dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft; ls /etc/apt/sources.list.d /etc/apt/keyrings; cat /etc/apt/sources.list.d/artcraft.sources
 echo "@@ again"; apps 7zip,pdfcraft; apt-get update 2>&1 | grep -iE "^(W|E):|artcraft"
 echo "@@ 7z"; cd /tmp; echo oi > a.txt; 7z a t.7z a.txt >/dev/null; rm a.txt; 7z x t.7z >/dev/null; cat a.txt; 7z i | grep -c "Rar"; cd $W
-echo "@@ installed by hand before, from the file"; dpkg --purge pdfcraft >/dev/null 2>&1; rm /etc/apt/sources.list.d/artcraft.sources /etc/apt/keyrings/artcraft.gpg; curl -fsSL -o /tmp/p.deb https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-0.23.2-linux-aarch64.deb; echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/01android; apt-get -y -qq install /tmp/p.deb >/dev/null 2>&1; ls /etc/apt/sources.list.d /etc/apt/keyrings; apps pdfcraft; ls /etc/apt/sources.list.d; apt-get update 2>&1 | grep -iE "^(W|E):|artcraft"; apt-cache policy pdfcraft | sed -n 2,6p
+echo "@@ installed by hand before, from the file"; dpkg --purge pdfcraft 2>&1 | tail -2; dpkg -s pdfcraft 2>&1 | head -2; rm /etc/apt/sources.list.d/artcraft.sources /etc/apt/keyrings/artcraft.gpg; curl -fsSL -o /tmp/p.deb https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-0.23.2-linux-aarch64.deb; echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/01android; ls -l /tmp/p.deb; apt-get -y install /tmp/p.deb 2>&1 | tail -4; ls -la /etc/apt/sources.list.d /etc/apt/keyrings; apps pdfcraft; ls /etc/apt/sources.list.d; apt-get update 2>&1 | grep -iE "^(W|E):|artcraft"; apt-cache policy pdfcraft | sed -n 2,6p
 echo "@@ integration"; T bash scripts/chroot/tab-apps xfce-config; T bash scripts/chroot/tab-apps integration; ls -l /usr/local/bin/tab-theme /etc/xdg/autostart/tab-theme.desktop $S/integration*; cat /home/tab/.config/gtk-3.0/settings.ini
 # an installation from before: the preference was 1
 sed -i 's/prefer-dark-theme=0/prefer-dark-theme=1/' /home/tab/.config/gtk-3.0/settings.ini
@@ -25,7 +25,7 @@ def p():
 GLib.timeout_add(300, p); Gtk.main()
 Y
 cat > /tmp/s.sh <<'S'
-python3 /tmp/live.py 2>/dev/null & sleep 2
+python3 /tmp/live.py >/dev/null 2>&1 & sleep 2
 now() { echo "  $1: program already open: $(cat /tmp/live.txt) (0 black, 1 white); color-scheme $(gsettings get org.gnome.desktop.interface color-scheme); portal says $(gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.Settings.Read org.freedesktop.appearance color-scheme 2>&1 | cut -c1-40); settings.ini $(grep -o 'prefer.*' ~/.config/gtk-3.0/settings.ini); Office would be $(XDG_CURRENT_DESKTOP=XFCE python3 ~/theme.py); tab-theme running: $(pgrep -fc 'bash /usr/local/bin/tab-theme')"; }
 th() { xfconf-query -c xsettings -p /Net/ThemeName -s "$1"; sleep 2; }
 now "at the start"; import -window root -resize 40% d1.png; th Adwaita; now "Adwaita"; import -window root -resize 40% d2.png; th Adwaita-dark; now "Adwaita-dark"
@@ -39,4 +39,4 @@ bash /tmp/start-part.sh; echo "after start: $(grep -o 'prefer.*' ~/.config/gtk-3
 timeout 240 dbus-run-session -- bash -c "startxfce4 >/dev/null 2>&1 & sleep 14; bash /tmp/s.sh" 2>&1 | grep -vE "dbus-daemon|WARNING|pw.conf|fuse|fallback|control socket|^$" | head -60
 U
 cp office/launcher/theme.py /home/tab/theme.py; chown tab: /home/tab/theme.py; chmod 755 /tmp/*.sh /tmp/live.py /tmp/start-part.sh; mkdir -p /tmp/.X11-unix /tmp/.ICE-unix; chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix
-echo "@@ session"; sudo -u tab -H bash /tmp/u.sh; cd /home/tab; for f in d1 d2 d3; do convert $f.png -quality 70 /tmp/$f.jpg && { echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done; true
+echo "@@ session"; sudo -u tab -H timeout -k 5 280 bash /tmp/u.sh > /tmp/session.txt 2>&1; cat /tmp/session.txt; pkill -u tab; cd /home/tab; for f in d1 d2 d3; do convert $f.png -quality 70 /tmp/$f.jpg && { echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done; true
