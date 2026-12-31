@@ -47,7 +47,8 @@ device alone: the desktop opens by itself and Office is installed there.
 From now on, you open and close the desktop as in [Daily use](#daily-use).
 
 **How long it takes:** about 8 minutes of work on the author's tablet, plus downloading about 5 GB (Office alone took 22 minutes there). It uses about 12 GB in the end,
-1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app.
+1.5 of them the cloud fonts of Office, downloaded in the background after you close the first app. The largest of the other programs are R and RStudio (2 GB);
+to leave them out, type **5** in that list.
 
 Doing it by hand, other options, updating and adding apps later: [12 – stage by stage](docs/12-stage-by-stage.md). Messages and solutions:
 [Troubleshooting](docs/TROUBLESHOOTING.md).
