@@ -632,7 +632,7 @@ EOF
 }
 
 # ------------------------------------------------------------------ what every program finds in the system, also the ones installed later
-INTEGRATION=/usr/local/share/tab-chroot/integration-4      # end mark, used by install-all.sh (1: 26 December 2026, without the wine command; 2: without tab-theme; 3: without tab-second-screen)
+INTEGRATION=/usr/local/share/tab-chroot/integration-5      # end mark, used by install-all.sh (1: 26 December 2026, without the wine command; 2: without tab-theme; 3: without tab-second-screen; 4: without xfwm4-icons)
 
 # our program of the same name in /usr/local/bin comes before the one of the package; something that was put there by the person is left alone
 own_command() { [ ! -e "/usr/local/bin/$1" ] || grep -q 'tab-chroot' "/usr/local/bin/$1" 2>/dev/null; }
@@ -679,6 +679,8 @@ cmd_integration() {
     printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Wallpaper and panel of the second screen' 'Exec=/usr/local/bin/tab-second-screen watch' 'OnlyShowIn=XFCE;' 'NoDisplay=true' > /etc/xdg/autostart/tab-second-screen.desktop
   fi
   r_menu
+  # whole icons in the title bars of programs that do not bring one, such as RStudio and Inkscape (scripts/chroot/xfwm4-icons); docs/04
+  if [ -x /usr/bin/xfwm4 ] && [ -f "$share/xfwm4-icons.so" ]; then preload_command xfwm4 xfwm4-icons.so; fi
   # Sound. Programs that use ALSA (ZapFast, for example) reach Termux's PulseAudio through ALSA's own plugin; docs/06
   apt_missing libasound2-plugins libpulse0 || return 1
   if [ ! -e /etc/asound.conf ] || grep -q tab-chroot /etc/asound.conf; then
@@ -698,14 +700,14 @@ cmd_integration() {
     preload_command thunar thunar-hidden.so && ln -sfn thunar /usr/local/bin/Thunar
     # it only works with "Show Hidden Files" off, which used to be on in the settings of this repository: turned off once
     x=$UH/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml
-    if [ ! -e "$share/integration-1" ] && [ ! -e "$share/integration-2" ] && [ ! -e "$share/integration-3" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
+    if [ ! -e "$share/integration-1" ] && [ ! -e "$share/integration-2" ] && [ ! -e "$share/integration-3" ] && [ ! -e "$share/integration-4" ] && [ ! -e "$INTEGRATION" ] && [ -f "$x" ] && ! ps -u "$U" -o stat=,comm= 2>/dev/null | grep -v '^Z' | grep -q ' xfconfd$'; then sed -i 's|\(name="last-show-hidden" type="bool" value="\)true|\1false|' "$x"; own "$x"; fi
     mkdir -p /usr/local/share/dbus-1/services
     for x in /usr/share/dbus-1/services/*.service; do      # the folders that other programs and the desktop open
       ! grep -q '^Exec=/usr/bin/[Tt]hunar ' "$x" || sed -e "s|^Exec=/usr/bin/[Tt]hunar |Exec=$b |" -e '/^SystemdService=/d' "$x" > "/usr/local/share/dbus-1/services/${x##*/}"
     done
   fi
   apt-get clean
-  rm -f "$share/integration-1" "$share/integration-2" "$share/integration-3"; : > "$INTEGRATION"
+  rm -f "$share/integration-1" "$share/integration-2" "$share/integration-3" "$share/integration-4"; : > "$INTEGRATION"
   info "dark preference, sound for every program, Thunar's hidden files and the wine command: ready (they take effect when the desktop opens again)"
 }
 
