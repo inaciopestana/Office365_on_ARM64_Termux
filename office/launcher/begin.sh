@@ -28,6 +28,9 @@ for pid in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.
     R="$(mktemp --suffix=.reg)"
     [ "$open_now" = 1 ] || python3 "$HERE/experiments.py" "$O365_PREFIX/user.reg" "$APP" > "$R"
     [ ! -s "$R" ] || timeout 15 "$O365_RUNNER/bin/wine" reg import "Z:${R//\//\\}" >/dev/null 2>&1 || true
+    # light or dark, like the desktop (see below), only if it changed since the other app opened
+    python3 "$HERE/theme.py" "$O365_PREFIX/user.reg" running > "$R"
+    [ ! -s "$R" ] || timeout 15 "$O365_RUNNER/bin/wine" reg import "Z:${R//\//\\}" >/dev/null 2>&1 || true
     rm -f "$R"
     exec "$O365_RUNNER/bin/wine" "C:\\Program Files\\Microsoft Office\\root\\Office16\\$APP.EXE" "${FILES[@]}"
   fi
@@ -36,4 +39,6 @@ bash "$HERE/launch.sh" --stop >/dev/null
 # animations: Office downloads a list of experiments that turns them off the next time it opens; here the list is forgotten
 bash "$HERE/stop.sh" >/dev/null 2>&1
 python3 "$HERE/experiments.py" "$O365_PREFIX/user.reg"
+# Office with the theme "Use system setting" asks Windows whether it is dark: the answer is the theme of the desktop now
+python3 "$HERE/theme.py" "$O365_PREFIX/user.reg"
 exec python3 "$HERE/watchdog.py" "$APP"

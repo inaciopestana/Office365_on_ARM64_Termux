@@ -63,6 +63,7 @@ signing in again.**
 | Segoe UI copied from Office's cloud fonts to `Windows/Fonts` | menus only know the fonts of Windows. With another one, the letters go down and their lower part is cut. It is copied by itself, inside this prefix, when the cloud fonts are ready |
 | `version.dll` for the three apps | guard against a rare crash while opening, below |
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
+| `AppsUseLightTheme`, `SystemUsesLightTheme`, written before each opening (`launcher/theme.py`) | Office asks Windows whether it is dark, and Wine does not know the theme of the desktop: without them it answers light. The theme is the one chosen in XFCE, judged by the background colour in its file or, if it is not there, by its name; in other desktops, the setting `color-scheme` comes first |
 | `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening; when another app is already open, only the lists of the app being opened | Office downloads a list of experiments that turned menu animations off from the second opening on. Word, Excel and PowerPoint each have their own list |
 
 ### The first opening

@@ -24,7 +24,8 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 
 - UI in **English** (`en_US.UTF-8`), keyboard **pt_BR ABNT2** by default (see below; reapplied by autostart), **Adwaita-dark** theme (applied once, then it is yours). Programs that "follow the
   system", such as Claude, do not look at the theme of XFCE but at the setting `org.gnome.desktop.interface color-scheme`: `start` sets it to `prefer-dark`, also once. If you change to a light
-  theme, change it too: `gsettings set org.gnome.desktop.interface color-scheme default`. Programs without this function, such as VLC (Qt 5), stay as they are.
+  theme, change it too: `gsettings set org.gnome.desktop.interface color-scheme default`. Some themes, Adwaita among them, have a light and a dark version under one name and stay dark while
+  `~/.config/gtk-3.0/settings.ini` says `gtk-application-prefer-dark-theme=1`: change it to `0`. Office follows the theme of XFCE by itself ([10](10-install-office.md#good-to-know)). Programs without this function, such as VLC (Qt 5), stay as they are.
 - **xfwm4 compositor OFF** (with Zink/Turnip on Termux:X11 it tends to give a white screen; apps still use the GPU). To turn it on: `touch ~/.comp`.
 - Who draws is chosen by itself ([05](05-gpu-mesa-kgsl.md#which-gpus)), and the line `graphics:` that `start` shows in Termux says who it is. `touch ~/.nogpu` → always the processor (llvmpipe), no KGSL.
 - With an Adreno GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
