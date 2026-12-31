@@ -76,12 +76,19 @@ EOF
 say "  without the correction: $(python3 -I "$T/w.py")"
 say "  with the correction:    $(LD_PRELOAD=$L python3 -I "$T/w.py")"
 echo "[2/3] opening RStudio with the correction"
-LD_PRELOAD=$L setsid /usr/lib/rstudio/rstudio --no-sandbox > "$T/rstudio.log" 2>&1 < /dev/null &
+# env right before RStudio: the correction leaves any other program, setsid too
+setsid env LD_PRELOAD="$L" /usr/lib/rstudio/rstudio --no-sandbox > "$T/rstudio.log" 2>&1 < /dev/null &
+P=$!
 for i in $(seq 0 5 100); do printf '\r  %3d%%' "$i"; sleep 2; done; echo
 echo "[3/3] result"
-say "  RStudio running: $(pgrep -u "$(id -u)" -x rstudio >/dev/null && echo yes || echo NO)   R session: $(pgrep -u "$(id -u)" -x rsession >/dev/null && echo yes || echo NO)"
-if command -v xwininfo >/dev/null; then say "  error windows: $(xwininfo -root -tree 2>/dev/null | grep -icE '"Error".*rstudio')"; fi
+RUN=NO FIX=NO SES=NO ERR=0
+kill -0 "$P" 2>/dev/null && RUN=yes
+grep -q electron-empty-write "/proc/$P/maps" 2>/dev/null && FIX=yes
+pgrep -u "$(id -u)" -x rsession >/dev/null && SES=yes
+command -v xwininfo >/dev/null && ERR=$(xwininfo -root -tree 2>/dev/null | grep -icE '"Error".*rstudio')
+say "  RStudio running: $RUN   correction loaded: $FIX   R session: $SES   error windows: $ERR"
+if [ "$RUN$FIX$SES$ERR" = yesyesyes0 ]; then say "  RESULT: OK"; else say "  RESULT: NOT OK"; fi
 say "  messages, without the harmless ones:"
 grep -v -e glXGetMscRateOML -e XFree86-VidModeExtension -e /run/dbus/system_bus_socket -e 'Glycin running without sandbox' "$T/rstudio.log" | sort | uniq -c | sort -rn | head -n 15 | cut -c1-220 | tee -a "$OUT"
-echo; echo "RStudio stays open: use it a little (type 1+1 in the console, make a plot, open a file)."
+[ "$RUN" = NO ] || echo; [ "$RUN" = NO ] || echo "RStudio stays open: use it a little (type 1+1 in the console, make a plot, open a file)."
 echo "The report is in $OUT"
