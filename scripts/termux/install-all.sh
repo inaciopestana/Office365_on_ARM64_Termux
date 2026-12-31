@@ -82,7 +82,7 @@ case ",$APPS," in *,all,*|*,audacious,*) exists /usr/bin/audacious || as_root "$
 case ",$APPS," in *,all,*|*,7zip,*) exists /usr/lib/7zip/Codecs/Rar.so || as_root "$V APPS=7zip sh $S apps" </dev/null || echo "warning: 7-Zip was not installed; everything else works without it" ;; esac
 # also when PdfCraft was installed by hand and its apt repository is not there
 case ",$APPS," in *,all,*|*,pdfcraft,*) { exists /usr/bin/pdfcraft && exists /etc/apt/sources.list.d/artcraft.sources; } || as_root "$V APPS=pdfcraft sh $S apps" </dev/null || echo "warning: PdfCraft was not installed; everything else works without it" ;; esac
-case ",$APPS," in *,all,*|*,r,*) exists /usr/bin/R || as_root "$V APPS=r sh $S apps" </dev/null || echo "warning: R was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,r,*) { exists /usr/bin/R && exists /usr/local/share/tab-chroot/r-mirror-1; } || as_root "$V APPS=r sh $S apps" </dev/null || echo "warning: R was not installed; everything else works without it" ;; esac
 # RStudio has no apt repository: an update looks for a newer stable version. Not again if it has just been installed or looked at (last hour)
 case ",$APPS," in *,all,*|*,rstudio,*) [ -n "$(as_root "find $R/usr/local/bin/rstudio -mmin -60 2>/dev/null")" ] || as_root "$V APPS=rstudio sh $S apps" </dev/null || echo "warning: RStudio was not installed or updated; everything else works without it" ;; esac
 # sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme: on the 31st

@@ -33,7 +33,7 @@ apt-get -y -qq install --no-install-recommends imagemagick x11-apps >/dev/null 2
 if [ $CASE = old ]; then echo "@@ the published version"; put old; inst; session; : ; fi
 echo "@@ this version"; put new; inst
 F=/tmp/rarfile-master/test/files; cp $F/rar5-solid.rar $R/tmp/t.rar; cp $F/rar3-solid.rar $R/tmp/t3.rar; cp $F/rar5-crc.rar $R/tmp/tn.rar; chmod 644 $R/tmp/t*.rar; chroot $R apt-get -y -qq install --no-install-recommends imagemagick xdotool >/dev/null 2>&1; df -m $R | tail -1; du -xsm $R | cut -f1
-echo "-- what is there"; chroot $R dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft r-base r-base-dev rstudio google-chrome-stable claude-desktop zapfast audacious; ls $R/etc/apt/sources.list.d $R/usr/local/share/tab-chroot | tr '\n' ' '; echo; chroot $R apt-mark showhold | tr '\n' ' '; echo
+chroot $R su - maria -c "Rscript -e 'cat(getOption(\"repos\"), \"\\n\")'"; echo "-- what is there"; chroot $R dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft r-base r-base-dev rstudio google-chrome-stable claude-desktop zapfast audacious; ls $R/etc/apt/sources.list.d $R/usr/local/share/tab-chroot | tr '\n' ' '; echo; chroot $R apt-mark showhold | tr '\n' ' '; echo
 session
 echo "@@ once more, with nothing new"; inst
 for f in rstudio; do [ ! -f $R/home/maria/$f.png ] || { convert $R/home/maria/$f.png -resize 900x -quality 75 /tmp/$f.jpg; echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done

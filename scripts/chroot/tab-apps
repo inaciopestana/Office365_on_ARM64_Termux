@@ -188,7 +188,7 @@ zapfast|ZapFast (unofficial, native WhatsApp client; signed apt repository, key 
 audacious|Audacious (music player), with a play/pause button in the tray
 7zip|7-Zip, with RAR (7z in the terminal; File Roller uses it for 7z and zip)
 pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, key checked)
-r|R, with what compiles its packages (signed apt repository of CRAN, key checked)
+r|R, set to install its packages already compiled (signed apt repository of CRAN, key checked)
 rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
@@ -378,7 +378,7 @@ item_pdfcraft() {
   apt_i pdfcraft $libs || { [ "$ours" = 0 ] || rm -f "$l" "$k"; apt_updated=0; return 1; }
 }
 
-# R from CRAN, updated together with Ubuntu. r-base-dev has the compilers: on ARM64 the packages of R are compiled when you install them
+# R from CRAN, updated together with Ubuntu. r-base-dev has the compilers, for the packages of R that are not found already compiled
 item_r() {
   local k=/etc/apt/keyrings/cran.asc l=/etc/apt/sources.list.d/cran.sources ours=0 t fpr c
   c=$(. /etc/os-release && echo "$VERSION_CODENAME")
@@ -403,7 +403,42 @@ item_r() {
       warn "the repository of CRAN did not answer: R comes from Ubuntu, which has an older version"
     fi
   fi
-  apt_missing r-base r-base-dev
+  apt_missing r-base r-base-dev || return 1
+  r_packages || warn "the packages of R will be compiled on the tablet (docs/07)"
+}
+
+# CRAN has no compiled packages for Linux, and compiling them takes long here. Posit's mirror of CRAN has them for this Ubuntu, ARM64 included.
+# R reads /usr/lib/R/etc/Rprofile.site, which in Ubuntu is a link to /etc/R/Rprofile.site: ours takes the place of the link, reads that file first
+# and only changes the mirror if it is still the one of Ubuntu's package. The file in /etc is not touched, so that updating R does not ask about it
+R_MIRROR=/usr/local/share/tab-chroot/r-mirror-1      # end mark, used by install-all.sh
+r_packages() {
+  local f=/usr/lib/R/etc/Rprofile.site
+  if [ -z "$(dpkg-divert --list "$f")" ]; then
+    [ -L "$f" ] || { warn "$f is not the one of Ubuntu's package; left as it is"; return 1; }
+    dpkg-divert --quiet --local --rename --divert "$f.ubuntu" --add "$f" || return 1
+  fi
+  if [ ! -e "$f" ] || grep -q tab-chroot "$f"; then
+    cat > "$f" <<'EOF'
+# written by tab-chroot (docs/07): packages of R already compiled, from Posit's mirror of CRAN. Your own ~/.Rprofile is read after this and wins.
+# To compile them from CRAN instead, write there: options(repos = c(CRAN = "https://cloud.r-project.org"))
+if (file.exists("/etc/R/Rprofile.site")) source("/etc/R/Rprofile.site", local = TRUE)
+local({
+  repos <- getOption("repos")
+  ubuntu <- sub("^VERSION_CODENAME=", "", grep("^VERSION_CODENAME=[a-z]+$", readLines("/etc/os-release", warn = FALSE), value = TRUE))
+  if (length(ubuntu) == 1 && isTRUE(sub("/$", "", repos["CRAN"]) %in% c("https://cloud.r-project.org", "@CRAN@"))) {
+    repos["CRAN"] <- paste0("https://packagemanager.posit.co/cran/__linux__/", ubuntu, "/latest")
+    options(repos = repos)
+    # the mirror sends the compiled ones to who says which R it is
+    if (is.null(getOption("HTTPUserAgent")))
+      options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))
+  }
+})
+EOF
+    chmod 644 "$f"
+  fi
+  # libraries of Ubuntu that the common ones use (fs, ragg and gert: tidyverse, ggplot2, devtools)
+  apt_missing libuv1t64 libwebpmux3 libgit2-1.9 || return 1
+  : > "$R_MIRROR"
 }
 
 # prints: version link sha256

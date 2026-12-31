@@ -132,12 +132,14 @@ ARM64 kernels with 39-bit addresses, the usual ones of Android. Electron gives e
 nothing to write. RStudio does that when it opens. [`electron-empty-write.so`](../scripts/chroot/electron-empty-write/electron-empty-write.c), a small library loaded only into RStudio, gives the kernel an
 address that it accepts. No file of RStudio is changed, so its updates do not undo it. R and the programs that you start from it do not receive it.
 
-**Packages of R** are compiled on the tablet, because CRAN has none compiled for ARM64 Linux; the large ones take several minutes. Posit has a mirror with most of them already compiled for this Ubuntu.
-To use it, put this in `~/.Rprofile`:
+**Packages of R** come already compiled. CRAN itself has none compiled for Linux, and compiling them one by one takes long on a tablet, so R and RStudio are set to use
+[Posit's mirror of CRAN](https://packagemanager.posit.co), which has them for this Ubuntu, ARM64 included: in a test at GitHub, 25 large ones (tidyverse, shiny, arrow, rstan...) and all that they need, 227 in all,
+took 18 seconds. A package that the mirror does not have compiled is compiled on the tablet, as before.
 
-```r
-options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/resolute/latest"),
-        HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))
-```
+- It is set in `/usr/lib/R/etc/Rprofile.site`, which also reads yours in `/etc/R/Rprofile.site`. The choice of mirror in RStudio (*Tools → Global Options → Packages*) has no effect while this one is set.
+- To use CRAN and compile, or any other mirror, write in `~/.Rprofile`: `options(repos = c(CRAN = "https://cloud.r-project.org"))`.
+- Some packages need a library of Ubuntu too, and say so when you load them (`cannot open shared object file`). For maps (`sf`, `terra`, `units`): `sudo apt install libgdal38 libudunits2-0`.
+  For `magick`: `sudo apt install libmagick++-7.q16-5`. For `pdftools`: `sudo apt install libpoppler-cpp3`.
 
-To remove them: `sudo apt remove rstudio r-base-core && sudo rm /usr/local/bin/rstudio ~/.local/share/applications/rstudio.desktop /etc/apt/sources.list.d/cran.sources /etc/apt/keyrings/cran.asc`.
+To remove them: `sudo apt remove rstudio r-base-core && sudo rm /usr/local/bin/rstudio ~/.local/share/applications/rstudio.desktop /etc/apt/sources.list.d/cran.sources /etc/apt/keyrings/cran.asc /usr/lib/R/etc/Rprofile.site /usr/local/share/tab-chroot/r-mirror-1`
+and then `sudo dpkg-divert --rename --remove /usr/lib/R/etc/Rprofile.site`.
