@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [upd old, upd new]
+        script: [ink]
     timeout-minutes: 25
     container:
       image: ubuntu:26.04
