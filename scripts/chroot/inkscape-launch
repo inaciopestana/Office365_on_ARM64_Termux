@@ -1,0 +1,37 @@
+#!/bin/bash
+# Inkscape (tab-chroot), installed as /usr/local/bin/inkscape and /usr/local/bin/inkscape-scale; docs/04
+#
+#   inkscape-scale          shows the scale of Inkscape
+#   inkscape-scale 150      changes it, from the next time it opens: text and icons at 150% (50 to 300; "off" = as Inkscape comes)
+#
+# The desktop only enlarges the text of programs (150% here); Inkscape's icons stayed at 100%. This opens it with both at the same scale: the text through
+# GDK_DPI_SCALE, the icons through inkscape-scale.so (scripts/chroot/inkscape-scale).
+S=$HOME/.config/tab-chroot/inkscape-scale D=125
+L=/usr/local/share/tab-chroot/inkscape-scale.so
+P=; [ ! -r "$S" ] || read -r P < "$S"
+case $P in off) ;; ''|*[!0-9]*|????*) P=$D ;; *) { [ "$P" -ge 50 ] && [ "$P" -le 300 ]; } || P=$D ;; esac
+
+if [ "${0##*/}" = inkscape-scale ]; then
+  N=${1:-}; N=${N%\%}
+  [ -n "$N" ] || { [ "$P" = off ] && echo "Inkscape opens as it comes" || echo "Inkscape opens at $P%"; exit 0; }
+  case $N in off) ;; *[!0-9]*|????*) N= ;; *) { [ "$N" -ge 50 ] && [ "$N" -le 300 ]; } || N= ;; esac
+  [ -n "$N" ] || { echo "Usage: inkscape-scale [50 to 300, or off]" >&2; exit 1; }
+  mkdir -p "${S%/*}" && echo "$N" > "$S" || exit 1
+  [ "$N" = off ] && echo "Inkscape will open as it comes, the next time" || echo "Inkscape will open at $N%, the next time"
+  exit 0
+fi
+
+if [ "$P" = off ] || [ -z "${DISPLAY:-}" ] || [ ! -r "$L" ]; then exec /usr/bin/inkscape "$@"; fi
+# what the desktop already does: the size of the text (96 = 100%) and the whole number that GTK multiplies everything by
+DPI=$(xfconf-query -c xsettings -p /Xft/DPI 2>/dev/null); case $DPI in ''|*[!0-9]*|0) DPI=96 ;; esac
+W=$(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor 2>/dev/null); case $W in [1-4]) ;; *) W=1 ;; esac
+T=$((P * 9600 / (DPI * W)))          # ten thousandths
+# Papirus has some drawings of 22, 24 and 32 pixels that are the one of 16 with an empty margin: they would not grow. This copy of its list leaves them out
+C=${XDG_CACHE_HOME:-$HOME/.cache}/tab-chroot/inkscape
+for i in /usr/share/icons/Papirus*/index.theme; do
+  [ -f "$i" ] || continue
+  n=${i%/index.theme}; o=$C/icons/${n##*/}/index.theme
+  [ "$o" -nt "$i" ] || { mkdir -p "${o%/*}" && sed -E '/^(Scaled)?Directories=/s,(22x22|24x24|32x32)(@2x)?/symbolic[^,]*(\,|$),,g' "$i" > "$o"; }
+done 2>/dev/null
+export XDG_DATA_DIRS="$C:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec env GDK_DPI_SCALE="$((T / 10000)).$(printf %04d $((T % 10000)))" ICON_SCALE=$((P / W)) LD_PRELOAD="$L${LD_PRELOAD:+:$LD_PRELOAD}" /usr/bin/inkscape "$@"
