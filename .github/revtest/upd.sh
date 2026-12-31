@@ -16,7 +16,7 @@ R=/data/local/ubuntu/rootfs; S=$P/home/ubuntu-chroot.sh
 inst() { date +%T; sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm UBUNTU_USER=maria UBUNTU_PASS=segredo OFFICE_APPS=none APPS=all OFFICE_LANG=en-US KB=us NO_START=1 sh $P/home/repo/scripts/termux/install-all.sh < /dev/null > /tmp/inst.log 2>&1; echo "install-all exit $? $(date +%T)"
   grep -aE "^####|^==> (installing|done|installed|---|apps|Pdf|dark|selected)|STOPPED|ERROR|WARN|warning:|^E:|^W:" /tmp/inst.log | grep -v "update-alternatives\|internal storage" | cut -c1-170; }
 session() { # session <script run as the user inside the open desktop>
-  timeout -k 5 260 $P/usr/bin/su -c "sh $S desktop" < /dev/null > /tmp/d.log 2>&1 & for i in $(seq 60); do p=$(pgrep -n -u maria -x xfce4-panel) && [ -n "$(tr -d '\\0' < /proc/$p/environ 2>/dev/null | head -c 1)" ] && break; sleep 2; done; echo "desktop open after about $((i * 2)) s"; sleep 12; cp /tmp/look.sh $R/tmp/look.sh
+  timeout -k 5 260 $P/usr/bin/su -c "sh $S desktop" < /dev/null > /tmp/d.log 2>&1 & sleep 32; sleep 12; cp /tmp/look.sh $R/tmp/look.sh
   chroot $R timeout -k 5 170 su - maria -c "bash /tmp/look.sh" > /tmp/look.txt 2>&1; cat /tmp/look.txt; chroot $R su - maria -c 'set -a; . /tmp/e; set +a; timeout 20 xfce4-session-logout --logout' >/dev/null 2>&1; sleep 14; tail -2 /tmp/d.log; pkill -x Xvfb; sleep 1; find / -xdev -name '.X0-lock' -o -xdev -name X0 -type s 2>/dev/null | while read -r x; do echo "(harness) left: $x"; unlink "$x"; done; grep -c /data/local/ubuntu /proc/mounts; }
 cat > /tmp/look.sh <<'L'
 p=$(pgrep -n -u maria -x xfce4-panel); tr '\0' '\n' < /proc/$p/environ | grep -E "^(LIBGL|DISPLAY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]*|LANG)=" | sed 's/=\(.*\)/="\1"/' > /tmp/e; set -a; . /tmp/e; set +a
@@ -24,8 +24,8 @@ now() { echo "  $1: theme $(xfconf-query -c xsettings -p /Net/ThemeName), color-
 now "open"; echo "  tab-theme: $(pgrep -af 'local/bin/tab-theme' | head -1)"
 if [ -x /usr/local/bin/tab-theme ]; then xfconf-query -c xsettings -p /Net/ThemeName -s Adwaita; sleep 2; now "light chosen"; thunar >/dev/null 2>&1 & sleep 6; import -window root ~/light.png; xfconf-query -c xsettings -p /Net/ThemeName -s Adwaita-dark; sleep 2; now "dark chosen"; import -window root ~/dark.png; thunar -q
   echo "  PDF opens with: $(gio mime application/pdf | head -1)"
-  (rstudio >/tmp/rs.log 2>&1 &) ; sleep 30; import -window root ~/rstudio.png; echo "  RStudio: windows $(xdotool search --onlyvisible --name RStudio | wc -l), processes with the fix $(cat /proc/[0-9]*/maps 2>/dev/null | grep -c 'electron-empty-write.so'), terminal: $(wc -l < /tmp/rs.log) lines"; head -3 /tmp/rs.log
-  xdotool key ctrl+q; sleep 6; echo "  after Ctrl+Q: $(pgrep -u maria -x rstudio | wc -l) left"
+  echo "  SVG opens with: $(gio mime image/svg+xml | head -1)"; inkscape-scale
+  (inkscape >/tmp/ik.log 2>&1 &) ; sleep 25; import -window root ~/inkscape.png; p=$(pgrep -n -x inkscape); echo "  Inkscape: windows $(xdotool search --onlyvisible --class inkscape | wc -l), library $(grep -c inkscape-scale.so /proc/$p/maps), $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(GDK_DPI|ICON_SC)' | tr '\\n' ' ')"; pkill -x inkscape
 fi
 L
 curl -fsSL https://codeload.github.com/markokr/rarfile/tar.gz/refs/heads/master | tar -xz -C /tmp; ls /tmp/rarfile-master/test/files | grep rar5 | head -30 | tr '\n' ' '
@@ -33,8 +33,8 @@ apt-get -y -qq install --no-install-recommends imagemagick x11-apps >/dev/null 2
 if [ $CASE = old ]; then echo "@@ the published version"; put old; inst; session; : ; fi
 echo "@@ this version"; put new; inst
 F=/tmp/rarfile-master/test/files; cp $F/rar5-solid.rar $R/tmp/t.rar; cp $F/rar3-solid.rar $R/tmp/t3.rar; cp $F/rar5-crc.rar $R/tmp/tn.rar; chmod 644 $R/tmp/t*.rar; chroot $R apt-get -y -qq install --no-install-recommends imagemagick xdotool >/dev/null 2>&1; df -m $R | tail -1; du -xsm $R | cut -f1
-chroot $R su - maria -c "Rscript -e 'cat(getOption(\"repos\"), \"\\n\")'"; echo "-- what is there"; chroot $R dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft r-base r-base-dev rstudio google-chrome-stable claude-desktop zapfast audacious; ls $R/etc/apt/sources.list.d $R/usr/local/share/tab-chroot | tr '\n' ' '; echo; chroot $R apt-mark showhold | tr '\n' ' '; echo
+chroot $R su - maria -c "Rscript -e 'cat(getOption(\"repos\"), \"\\n\")'"; echo "-- what is there"; chroot $R dpkg-query -W -f='${Package} ${Version}\n' 7zip 7zip-rar pdfcraft inkscape r-base r-base-dev rstudio google-chrome-stable claude-desktop zapfast audacious; ls $R/etc/apt/sources.list.d $R/usr/local/share/tab-chroot | tr '\n' ' '; echo; chroot $R apt-mark showhold | tr '\n' ' '; echo
 session
 echo "@@ once more, with nothing new"; inst
-for f in rstudio; do [ ! -f $R/home/maria/$f.png ] || { convert $R/home/maria/$f.png -resize 900x -quality 75 /tmp/$f.jpg; echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done
+for f in inkscape; do [ ! -f $R/home/maria/$f.png ] || { convert $R/home/maria/$f.png -resize 900x -quality 75 /tmp/$f.jpg; echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done
 true
