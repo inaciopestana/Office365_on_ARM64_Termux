@@ -7,7 +7,8 @@
 # start-desktop calls "prepare" before XFCE starts, and XFCE starts "watch" (autostart):
 #   prepare   makes a copy of the first panel that only shows on the output "external" (without the notification area, of which there can be only one), gives
 #             that output the wallpaper of the tablet, and brings back to the tablet the icons that an older version of the app had left on the other display
-#   watch     a new wallpaper on the tablet goes to the second screen too, and that panel stays below the windows: a slide show must cover it
+#   watch     a new wallpaper on the tablet goes to the second screen too, that panel stays below the windows (a slide show must cover it), and Office and
+#             other Windows programs learn the area of each monitor that the panels leave free
 # What you change by hand stays: a panel of the second screen that you edited or removed, or another wallpaper for it, is left alone.
 set -u
 STATE=$HOME/.config/tab-chroot
@@ -312,19 +313,53 @@ panel_below() {
   wmctrl -lxG 2>/dev/null | awk -v x="$x" -v e=$((x + w)) 'tolower($7) ~ /^xfce4-panel\./ && $3 >= x && $3 < e {print $1}' \
     | while read -r id; do wmctrl -i -r "$id" -b add,below; done
 }
+# XFCE tells programs one single free area for all the monitors, with the height of the one of the tablet. On a taller second monitor Office cut the lower part of a
+# maximized window at that height. Wine knows a property with the area of each monitor, which other desktops have (_GTK_WORKAREAS_D0): here it is, while there are two
+AREAS=
+work_areas() {
+  local all id areas=
+  all=$(xrandr 2>/dev/null)
+  if [ "$(grep -cE '^[^ ]+ connected (primary )?[0-9]+x' <<< "$all")" -gt 1 ]; then
+    areas=$({ sed -nE 's/^Screen 0:.* current ([0-9]+) x ([0-9]+),.*/root \1 \2/p; s/^[^ ]+ connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+).*/monitor \2 \3 \4 \5/p' <<< "$all"
+      wmctrl -lx 2>/dev/null | awk 'tolower($3) ~ /^xfce4-panel\./ {print $1}' | while read -r id; do
+        xprop -id "$id" -notype _NET_WM_STRUT_PARTIAL 2>/dev/null | sed -n 's/^_NET_WM_STRUT_PARTIAL = /panel /p' | tr -d ,
+      done; } | awk '
+      $1 == "root" { W = $2; H = $3 }
+      $1 == "monitor" { n++; l[n] = $4; t[n] = $5; r[n] = $4 + $2; b[n] = $5 + $3; L[n] = l[n]; T[n] = t[n]; R[n] = r[n]; B[n] = b[n] }
+      $1 == "panel" { for (i = 1; i <= n; i++) {    # left right top bottom, and where each one begins and ends
+        if ($2 > l[i] && $2 < r[i] && $6 < b[i] && $7 >= t[i] && $2 > L[i]) L[i] = $2
+        e = W - $3; if ($3 && e > l[i] && e < r[i] && $8 < b[i] && $9 >= t[i] && e < R[i]) R[i] = e
+        if ($4 > t[i] && $4 < b[i] && $10 < r[i] && $11 >= l[i] && $4 > T[i]) T[i] = $4
+        e = H - $5; if ($5 && e > t[i] && e < b[i] && $12 < r[i] && $13 >= l[i] && e < B[i]) B[i] = e } }
+      END { for (i = 1; i <= n; i++) printf "%s%d, %d, %d, %d", (i > 1 ? ", " : ""), L[i], T[i], R[i] - L[i], B[i] - T[i] }')
+  fi
+  [ "$areas" != "$AREAS" ] || return 0
+  AREAS=$areas
+  if [ -n "$areas" ]; then xprop -root -f _GTK_WORKAREAS_D0 32c -set _GTK_WORKAREAS_D0 "$areas"; else xprop -root -remove _GTK_WORKAREAS_D0; fi
+  # programs that are open only look again when a display changes: a mode that nobody uses comes and goes
+  { xrandr --newmode tab-chroot 1 8 8 8 8 8 8 8 8; xrandr --addmode external tab-chroot; xrandr --delmode external tab-chroot; xrandr --rmmode tab-chroot; } >/dev/null 2>&1
+}
 watch() {
   local known=" " list id new
   mkdir -p "$STATE"
   exec 9> "$STATE/second-screen.lock"; flock -n 9 || exit 0      # only one
   if command -v wmctrl >/dev/null 2>&1; then
-    # a line for each window that opens or closes; only the windows of the panel matter, and they come back when the display is connected
-    xprop -root -spy _NET_CLIENT_LIST 2>/dev/null | while read -r list; do
-      list=" ${list##*#}"; list=" ${list//,/} "; new=
-      for id in $list; do
-        case $known in *" $id "*) ;; *) case $(xprop -id "$id" WM_CLASS 2>/dev/null) in *xfce4-panel*) new=1 ;; esac ;; esac
+    # a line for each window that opens or closes; only the windows of the panel matter, and they come back when the display is connected. Also when the monitors change
+    xprop -root -spy _NET_CLIENT_LIST _NET_DESKTOP_GEOMETRY _NET_WORKAREA 2>/dev/null | while read -r list; do
+      new=
+      while :; do
+        case $list in
+          _NET_CLIENT_LIST*)
+            list=" ${list##*#}"; list=" ${list//,/} "
+            for id in $list; do
+              case $known in *" $id "*) ;; *) case $(xprop -id "$id" WM_CLASS 2>/dev/null) in *xfce4-panel*) new=1 ;; esac ;; esac
+            done
+            known=$list ;;
+          *) new=1 ;;
+        esac
+        read -r -t 0.3 list || break      # several at once: one time is enough
       done
-      known=$list
-      [ -z "$new" ] || { sleep 1; panel_below; }
+      [ -z "$new" ] || { sleep 1; panel_below; work_areas; }
     done &
   fi
   follow_wallpaper

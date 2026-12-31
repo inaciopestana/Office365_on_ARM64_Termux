@@ -5,15 +5,15 @@ What the fork changes and how to install: [../docs/02b-termux-x11-no-pinch.md](.
 
 ### The recommended build
 
-Branch `no-touchpad-pinch-defaults`, commit `afb65a0`,
-[Actions run 53029600455](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/53029600455) (2026-12-31).
+Branch `no-touchpad-pinch-defaults`, commit `cee45fc`,
+[Actions run 53043788449](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/53043788449) (2026-12-31).
 No pinch-zoom on the touchpad, a [second monitor](../docs/02b-termux-x11-no-pinch.md#second-monitor) on an external display, with things there at 100%, and 12 preference **defaults** of the author, which only apply on a
 fresh install.
 
 | File | Used by the author? | APK SHA-256 |
 |---|---|---|
-| `termux-x11-universal-debug-defaults.apk` | **yes** | `0a4a33634a370c1f8979e84026bbdc2bcccc0550aa657e05bf5dca12b6cf6313` |
-| `termux-x11-universal-sharedUid-debug-defaults.apk` | no (alternative) | `d29baf14a5627cd59ca83736b6f3461b5a2836f30986b14129ed379ce24b868d` |
+| `termux-x11-universal-debug-defaults.apk` | **yes** | `0d4be3ac9c5739f77a5466fe47c34686c001d44e827916db921b2a8719ea255c` |
+| `termux-x11-universal-sharedUid-debug-defaults.apk` | no (alternative) | `406c0179fa41a484526d857dd831f4894695cd2c89e6eddd38b1e4a03b2f9f51` |
 
 The workflow of that branch also pushes the built APKs to the fork's branch
 [`built-apks-no-touchpad-pinch-defaults`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/built-apks-no-touchpad-pinch-defaults) with a `SHA256SUMS`;
