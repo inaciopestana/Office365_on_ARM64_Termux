@@ -14,7 +14,7 @@ old libraries fails with `CANNOT LINK EXECUTABLE`), downloads this repository to
 | 1. Termux packages | 24 s | small |
 | 2. Termux:X11 and the commands | a few seconds | none (the APK is in the repository) |
 | 3. Ubuntu 26.04 and Mesa | about 30 s | about 150 MB |
-| 4. XFCE and the other programs | 2 min (Papirus icons: 38 s, XFCE: 23 s) | about 480 MB with everything, plus, since 31 December, 160 MB of PdfCraft and 500 MB of R and RStudio |
+| 4. XFCE and the other programs | 2 min (Papirus icons: 38 s, XFCE: 23 s) | about 480 MB with everything, plus, since 31 December, 160 MB of PdfCraft, 500 MB of R and RStudio and 100 MB of Inkscape |
 | 5. Look of the desktop | not measured yet | 60 MB (Ubuntu's wallpapers) |
 | 6. What Office needs from Ubuntu | 5 s | small |
 | 7. Office, inside the desktop | about 5 min: Soda 23 s, Windows prefix 23 s, Windows components 1 min 25 s, Office 2 min 5 s, browser and settings 10 s, first opening less than 1 min | 230 MB (Soda) + about 3 GB (Office: 22 min on the author's connection) + 55 MB |
@@ -76,7 +76,7 @@ cd ~/Office365_on_ARM64_Termux && git pull && ASK=1 sh scripts/termux/install-al
 ```
 
 Finished stages are skipped and Office is not downloaded again. A newer Soda (232 MB), when there is one, is installed beside the old one (1.4 GB). At the end it asks about
-the old ones; one is kept to [go back to](09-soda.md#going-back) unless you say otherwise. Programs that joined the default list later (xclip, ZapFast, Audacious, 7-Zip, PdfCraft, R, RStudio, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
+the old ones; one is kept to [go back to](09-soda.md#going-back) unless you say otherwise. Programs that joined the default list later (xclip, ZapFast, Audacious, 7-Zip, PdfCraft, R, RStudio, Inkscape, the OneDrive folder) are installed too, unless you chose the programs one by one. If you add an Office app to the list, Microsoft's installer runs again only for it (not tested yet).
 Nothing is ever removed by unticking it. Until 24 December 2026 the scripts were in Portuguese: an installation made with them is converted by itself.
 
 An installed Termux:X11 is kept. To replace it with the newest build of this repository, see [02b](02b-termux-x11-no-pinch.md#install-automatic-the-install-script-asks), or choose it in item 6.

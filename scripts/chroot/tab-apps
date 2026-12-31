@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,r,rstudio,onedrive
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,r,rstudio,inkscape,onedrive
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -190,6 +190,7 @@ audacious|Audacious (music player), with a play/pause button in the tray
 pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, key checked)
 r|R, set to install its packages already compiled (signed apt repository of CRAN, key checked)
 rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
+inkscape|Inkscape (drawings and SVG), with text and icons at 125%
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -505,6 +506,15 @@ EOF
   fi
 }
 
+# With what its extensions need, and opened through our command, which gives text and icons the same scale (scripts/chroot/inkscape-launch)
+item_inkscape() {
+  local share=/usr/local/share/tab-chroot
+  apt_missing inkscape python3-lxml python3-cssselect python3-tinycss2 python3-numpy python3-platformdirs python3-pyparsing python3-scour || return 1
+  own_command inkscape || { warn "/usr/local/bin/inkscape is not from here; left as it is"; return 0; }
+  [ -f "$share/inkscape-launch" ] || return 0
+  install -m 755 "$share/inkscape-launch" /usr/local/bin/inkscape && ln -sfn inkscape /usr/local/bin/inkscape-scale
+}
+
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.
 item_onedrive() {
   local v d
@@ -581,6 +591,7 @@ cmd_apps() {
       pdfcraft) item_pdfcraft || failed="$failed $x" ;;
       r) item_r || failed="$failed $x" ;;
       rstudio) item_rstudio || failed="$failed $x" ;;
+      inkscape) item_inkscape || failed="$failed $x" ;;
       onedrive) item_onedrive || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;
