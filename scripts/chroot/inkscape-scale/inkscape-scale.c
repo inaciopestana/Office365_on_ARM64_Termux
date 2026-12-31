@@ -15,6 +15,7 @@
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations" /* gtk_icon_size_register: GTK 3 has nothing newer for this */
 #define EXPORT __attribute__((visibility("default")))
 #define LAST GTK_ICON_SIZE_DIALOG
+#define DONE "tab-chroot-scaled"
 
 static int percent = 100;
 static GtkIconSize ours[LAST + 1]; /* our enlarged twin of each of GTK's sizes */
@@ -56,16 +57,20 @@ EXPORT void gtk_image_set_pixel_size(GtkImage *image, gint size)
 {
     if (!real_pixel_size)
         real_pixel_size = (void (*)(GtkImage *, gint))dlsym(RTLD_NEXT, "gtk_image_set_pixel_size");
+    g_object_set_data(G_OBJECT(image), DONE, GINT_TO_POINTER(1));
     real_pixel_size(image, scaled(size));
 }
 
 /* what GTK draws: before an image or a list icon is measured or drawn, its size becomes the enlarged one */
-static void enlarge(gpointer object, const char *property)
+static void enlarge(GtkWidget *w)
 {
-    gint size = 0;
-    g_object_get(object, property, &size, NULL);
+    gint size = 0, pixels = -1;
+    g_object_get(w, "icon-size", &size, "pixel-size", &pixels, NULL);
     if (size > 0 && size <= LAST && ours[size])
-        g_object_set(object, property, (gint)ours[size], NULL);
+        g_object_set(w, "icon-size", (gint)ours[size], NULL);
+    /* a size in pixels that did not come through the function above: GTK's own menus (16) and the panels that come from files */
+    if (pixels > 0 && !g_object_get_data(G_OBJECT(w), DONE))
+        gtk_image_set_pixel_size(GTK_IMAGE(w), pixels);
 }
 static void cell_size(gpointer cell)
 {
@@ -76,9 +81,9 @@ static void cell_size(gpointer cell)
 }
 
 static GtkWidgetClass image;
-static void image_style(GtkWidget *w) { enlarge(w, "icon-size"); image.style_updated(w); }
-static void image_width(GtkWidget *w, gint *min, gint *natural) { enlarge(w, "icon-size"); image.get_preferred_width(w, min, natural); }
-static void image_height(GtkWidget *w, gint *min, gint *natural) { enlarge(w, "icon-size"); image.get_preferred_height(w, min, natural); }
+static void image_style(GtkWidget *w) { enlarge(w); image.style_updated(w); }
+static void image_width(GtkWidget *w, gint *min, gint *natural) { enlarge(w); image.get_preferred_width(w, min, natural); }
+static void image_height(GtkWidget *w, gint *min, gint *natural) { enlarge(w); image.get_preferred_height(w, min, natural); }
 
 static GtkCellRendererClass cell;
 static void cell_width(GtkCellRenderer *c, GtkWidget *w, gint *min, gint *natural) { cell_size(c); cell.get_preferred_width(c, w, min, natural); }
@@ -96,7 +101,8 @@ static gboolean theme_marks(gpointer unused)
         return G_SOURCE_REMOVE;
     text = g_strdup_printf("arrow, expander, treeview.view.expander { min-width: %dpx; min-height: %dpx; -gtk-icon-style: symbolic; }\n"
                            "check, radio { min-width: %dpx; min-height: %dpx; }\n"
-                           "scale slider { min-width: %dpx; min-height: %dpx; }\n", a, a, b, b, c, c);
+                           "menuitem check, menuitem radio { min-width: %dpx; min-height: %dpx; }\n"
+                           "scale slider { min-width: %dpx; min-height: %dpx; }\n", a, a, b, b, a, a, c, c);
     css = gtk_css_provider_new();
     gtk_css_provider_load_from_data(css, text, -1, NULL);
     gtk_style_context_add_provider_for_screen(screen, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_THEME + 1);

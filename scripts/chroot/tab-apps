@@ -509,7 +509,7 @@ EOF
 # With what its extensions need, and opened through our command, which gives text and icons the same scale (scripts/chroot/inkscape-launch)
 item_inkscape() {
   local share=/usr/local/share/tab-chroot
-  apt_missing inkscape python3-lxml python3-cssselect python3-tinycss2 python3-numpy python3-platformdirs python3-scour || return 1
+  apt_missing inkscape python3-lxml python3-cssselect python3-tinycss2 python3-numpy python3-platformdirs python3-pyparsing python3-scour || return 1
   own_command inkscape || { warn "/usr/local/bin/inkscape is not from here; left as it is"; return 0; }
   [ -f "$share/inkscape-launch" ] || return 0
   install -m 755 "$share/inkscape-launch" /usr/local/bin/inkscape && ln -sfn inkscape /usr/local/bin/inkscape-scale
