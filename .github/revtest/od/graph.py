@@ -1,9 +1,9 @@
 """A stand-in for Microsoft Graph with one personal OneDrive in memory, for tests. usage: graph.py CERT KEY CONTROL_PORT"""
 import http.server, json, ssl, sys, threading, time, urllib.parse as up, datetime, re, os
-LIFE=int(os.environ.get("LIFE",3600)); PAGE=int(os.environ.get("PAGE",3)); L=threading.RLock(); items={}; log=[]; reqs=[]; n=[0]; parts={}; down=[0]
+KIDS={}; LIFE=int(os.environ.get("LIFE",3600)); PAGE=int(os.environ.get("PAGE",3)); L=threading.RLock(); items={}; log=[]; reqs=[]; n=[0]; parts={}; down=[0]; LAT=float(os.environ.get('LAT',0)); PLAT=float(os.environ.get('PLAT',0))
 def now(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 def new(name,parent,data=None,mt=None):
-    n[0]+=1; i="0123456789ABCDEF!%d"%(100+n[0]); items[i]=dict(id=i,name=name,parent=parent,data=data,mt=mt or now(),v=1); log.append(i); return i
+    n[0]+=1; i="0123456789ABCDEF!%d"%(100+n[0]); items[i]=dict(id=i,name=name,parent=parent,data=data,mt=mt or now(),v=1); KIDS.setdefault(parent,[]).append(i); log.append(i); return i
 root=new("root",None)
 def js(i):
     x=items[i]; r={"id":i,"name":x["name"],"size":len(x["data"] or b""),"eTag":"%s.%d"%(i,x["v"]),"cTag":"c%s.%d"%(i,x["v"]),"createdDateTime":x["mt"],"lastModifiedDateTime":x["mt"],"fileSystemInfo":{"createdDateTime":x["mt"],"lastModifiedDateTime":x["mt"]},
@@ -26,13 +26,17 @@ def qxh(d):
     r=bytearray(h.to_bytes(20,"little"))
     for k,b in enumerate(len(d).to_bytes(8,"little")): r[12+k]^=b
     return base64.b64encode(bytes(r)).decode()
-def kids(i): return [k for k,x in items.items() if x["parent"]==i and not x.get("gone")]
+def kids(i): return [k for k in KIDS.get(i,()) if items[k]["parent"]==i and not items[k].get("gone")]
 def path(i): return "" if items[i]["parent"] is None else path(items[i]["parent"])+"/"+items[i]["name"]
 def child(i,name): return next((k for k in kids(i) if items[k]["name"].lower()==name.lower()),None)
 def walk(i,p):
     for c in [c for c in p.split("/") if c]:
         i=child(i,c) if i else None
     return i
+def gone(i):
+    items[i]["gone"]=True; log.append(i)
+    for k in list(KIDS.get(i,())):
+        if items[k]["parent"]==i and not items[k].get("gone"): gone(k)
 def touch(i): items[i]["v"]+=1; log.append(i)
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version="HTTP/1.1"
@@ -46,6 +50,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def go(s):
         u=up.urlparse(s.path); q=dict(up.parse_qsl(u.query)); p=up.unquote(u.path); b=s.body(); m=s.command
         if time.time()<down[0]: s.connection.close(); return
+        time.sleep(LAT+(PLAT if p.endswith("/delta") and not (q.get("token","").isdigit() and int(q["token"])>=len(log)-50) else 0))
         with L:
             reqs.append("%s %s %s"%(m,p,s.headers.get("Range") or ""))
             if p.endswith("/oauth2/v2.0/authorize"): return s.out(302,None,{"Location":q["redirect_uri"]+"?"+up.urlencode({"code":"C0DE","state":q["state"]})})
@@ -67,14 +72,14 @@ class H(http.server.BaseHTTPRequestHandler):
             if rest=="": return s.out(200,{"id":"0123456789ABCDEF","driveType":"personal","quota":{"used":5<<30,"total":1<<40,"remaining":1<<39,"deleted":0}})
             g=re.match(r"/(?:root|items/([^/]+))/delta$",rest)
             if g:          # like the documentation says: no paths, almost nothing about deleted items; here in pages of 3
-                t=q.get("token",""); base="https://graph.microsoft.com/v1.0/drives/x/root/delta?token="
+                PG=min(int(q.get("$top",PAGE)),1000); t=q.get("token",""); base="https://graph.microsoft.com/v1.0/drives/x/root/delta?$top=%d&token="%PG
                 ids=[] if t=="latest" else [i for i in dict.fromkeys(log[int(t.split("-")[0] or 0):]) if not items[i].get("other")]; k=int(t.split("-")[1]) if "-" in t else 0; v=[]
                 if not t: ids=[i for i in ids if not items[i].get("gone")]
                 if os.environ.get("REVERSE") and not t.split("-")[0].strip("0"): ids.reverse()
-                for i in ids[k:k+PAGE]:
+                for i in ids[k:k+PG]:
                     x=js(i); x.get("parentReference",{}).pop("path",None)
                     v.append({"id":i,"deleted":{"state":"deleted"}} if "deleted" in x else x)
-                if k+PAGE<len(ids): return s.out(200,{"value":v,"@odata.nextLink":base+"%s-%d"%(t.split("-")[0] or 0,k+PAGE)})
+                if k+PG<len(ids): return s.out(200,{"value":v,"@odata.nextLink":base+"%s-%d"%(t.split("-")[0] or 0,k+PG)})
                 return s.out(200,{"value":v,"@odata.deltaLink":base+"%d"%len(log)})
             r=re.match(r"/(?:root|items/([^/:]+))(?::/(.*?):?)?(?:/(children|content|createUploadSession))?$",rest)
             if not r: return s.out(404,{"error":{"code":"itemNotFound","message":rest}})
@@ -99,11 +104,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 if g and int(g[1])<len(d): a=int(g[1]); e=min(int(g[2] or len(d)-1),len(d)-1); return s.out(206,d[a:e+1],{"Content-Range":"bytes %d-%d/%d"%(a,e,len(d))})
                 return s.out(200,d)
             if m=="GET": return s.out(200,js(k))
-            if m=="DELETE": items[k]["gone"]=True; log.append(k); return s.out(204)
+            if m=="DELETE": gone(k); return s.out(204)
             if m=="PATCH":
                 o=json.loads(b); x=items[k]
                 if "name" in o: x["name"]=o["name"]
-                if o.get("parentReference",{}).get("id"): x["parent"]=o["parentReference"]["id"]
+                if o.get("parentReference",{}).get("id"): x["parent"]=o["parentReference"]["id"]; KIDS.setdefault(x["parent"],[]).append(k)
                 if "fileSystemInfo" in o: x["mt"]=o["fileSystemInfo"]["lastModifiedDateTime"][:19]+"Z"
                 touch(k); return s.out(200,js(k))
             s.out(400,{"error":{"code":"bad","message":m}})
@@ -128,8 +133,8 @@ class C(http.server.BaseHTTPRequestHandler):          # what "another computer" 
                     d=new("pasta %04d"%x,walk(root,p))
                     for y in range(10): new("arquivo %02d.txt"%y,d,b"z")
             elif a=="/mkdir": d,_,leaf=p.strip("/").rpartition("/"); new(leaf,walk(root,d))
-            elif a=="/del": k=walk(root,p); items[k]["gone"]=True; log.append(k)
-            elif a=="/mv": k=walk(root,p); d,_,leaf=q["to"].strip("/").rpartition("/"); items[k]["parent"]=walk(root,d); items[k]["name"]=leaf; touch(k)
+            elif a=="/del": gone(walk(root,p))
+            elif a=="/mv": k=walk(root,p); d,_,leaf=q["to"].strip("/").rpartition("/"); items[k]["parent"]=walk(root,d); KIDS.setdefault(items[k]["parent"],[]).append(k); items[k]["name"]=leaf; touch(k)
             elif a=="/get": k=walk(root,p); o=items[k]["data"] if k else b"<none>"
             elif a=="/ls": o="\n".join(sorted(path(k)+("" if items[k]["data"] is None else " %d"%len(items[k]["data"])) for k in items if k!=root and not items[k].get("gone") )).encode()
             elif a=="/reqs": o="\n".join(reqs).encode(); reqs.clear()

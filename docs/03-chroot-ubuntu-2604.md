@@ -8,8 +8,8 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 | Command | Root? | What it does |
 |---|---|---|
 | `fetch` | **no** (plain Termux) | Downloads the `ubuntu-base 26.04 arm64` rootfs (checks the official SHA256) and the KGSL Mesa (checks the GitHub digest). Goes to `~/ubuntu-dl/` |
-| `check` | yes | uid, kernel, SELinux, busybox, `/data`, `/dev/kgsl-3d0`, whether downloads exist |
-| `install [user]` | yes | Extracts to `/data/local/ubuntu/rootfs`, sets up network/hostname/locale/timezone, creates your user (asks for the name if you do not give one), installs base + Mesa and **holds** the Mesa packages |
+| `check` | yes | uid, kernel, SELinux, busybox, `/data`, which driver will draw (`adreno` or `software`), whether downloads exist |
+| `install [user]` | yes | Extracts to `/data/local/ubuntu/rootfs`, sets up network/hostname/locale/timezone, creates your user (asks for the name if you do not give one), installs base + Mesa. With an Adreno 6xx, 7xx or 8xx it puts the Mesa with KGSL on top and **holds** the Mesa packages ([05](05-gpu-mesa-kgsl.md#which-gpus)) |
 | `desktop-install` | yes | Installs XFCE and utilities; at the end it offers the apps menu |
 | `desktop` | yes | Starts Termux:X11 as root and XFCE as the chroot user (this is what `start` does) |
 | `start [user\|root]` | yes | Shell in the chroot |
@@ -33,7 +33,7 @@ Useful variables: `BIND_SDCARD=0`, `BIND_EXTSD=0`, `SDCARD_SRC=/path` (see [06](
 # Termux, no root
 sh ~/ubuntu-chroot.sh fetch
 
-# with temporary root active
+# with root active
 su -c "sh $HOME/ubuntu-chroot.sh check"
 su -c "sh $HOME/ubuntu-chroot.sh install"          # asks for the user name; takes a while; then asks for its password
 su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  # XFCE
@@ -42,12 +42,12 @@ su -c "sh $HOME/ubuntu-chroot.sh desktop-install"  # XFCE
 The user name can also be given directly: `install maria` (with `install-all.sh`: `UBUNTU_USER=maria sh scripts/termux/install-all.sh`). Lowercase letters, digits, `_` and
 `-`; names that Ubuntu already uses are refused. It is stored in `/data/local/ubuntu/user`.
 
-The terminal shows **`maria@TabS9`**. Inside a chroot the machine name is always Android's (`localhost`), so the script writes the name in the prompt of
+The terminal shows the model of the device: **`maria@TabS9`** on the author's, `maria@Pixel-9-Pro` on a Pixel 9 Pro. Inside a chroot the machine name is always Android's (`localhost`), so the script writes the name in the prompt of
 `/etc/skel/.bashrc`, `/etc/bash.bashrc` and root's `.bashrc`. For another name: `su -c "TAB_NAME=MyTab sh $HOME/ubuntu-chroot.sh install"`. An Ubuntu installed
 with an earlier version receives it once, the next time `start` opens the desktop.
 
 *Built-in Brazilian defaults* (change them in the script if needed): locales `en_US.UTF-8` and `pt_BR.UTF-8` (system
-default `pt_BR`; the desktop UI starts in English), timezone `America/Sao_Paulo`, ABNT2 keyboard, DNS `1.1.1.1`/`8.8.8.8`.
+default `pt_BR`; the desktop UI starts in English), ABNT2 keyboard (the installation asks), time zone `America/Sao_Paulo` only if Android does not give its own, DNS `1.1.1.1`/`8.8.8.8`.
 
 ## Safety decisions (why it is this way)
 
@@ -63,7 +63,7 @@ default `pt_BR`; the desktop UI starts in English), timezone `America/Sao_Paulo`
 
 ## `sudo` does not work (Samsung DEFEX) — the "bridge"
 
-Samsung's DEFEX kills processes that try to become root through *setuid* inside the chroot (the real `sudo` prints "Killed").
+Samsung's DEFEX kills processes that try to become root through *setuid* inside the chroot (the real `sudo` prints "Killed"). The bridge is used on every device, also where the real `sudo` would work.
 Solution: with the desktop open, a small daemon **outside the chroot** serves requests from the **desktop user** over a
 FIFO and runs the command as root **inside the chroot** (not as Android root). The user's `sudo` becomes that client
 (`/usr/local/lib/rootbridge-sudo`, registered in *alternatives*; the real `sudo` binaries lose their *setuid* bit).

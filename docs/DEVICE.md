@@ -1,6 +1,8 @@
-# Reference device and how to collect yours
+# The reference device, and others
 
-Everything in this repository was measured and tested on the author's tablet:
+## The author's tablet
+
+Everything that these guides say was measured or tested on a device refers to this one:
 
 | Item | Value |
 |---|---|
@@ -13,7 +15,7 @@ Everything in this repository was measured and tested on the author's tablet:
 | **Kernel** | `5.15.189-android13-8-33413632-abX710XXS6EZF1` — `#1 SMP PREEMPT Thu Jun 18 02:34:07 UTC 2026` |
 | Architecture | `aarch64`, **4 KB** pages, with `paca pacg` (no `fpac`) and `i8mm`, `bf16`, `bti` |
 
-**Do not update the firmware** (turn off automatic updates): temporary root depends on the exact build.
+**With a temporary root, do not update the firmware** (turn off automatic updates): it depends on the exact build.
 
 Output of `scripts/termux/device-info.sh` on the author's tablet (2026-12-23, Termux without root; the `selinux=` and `kgsl=` lines are left out):
 
@@ -44,6 +46,25 @@ Notes:
   shows the same firmware `X710XXS6EZF1` with kernel `5.15.189` and the *Root My Galaxy* loader, marked *Tested*.
   The full kernel string above is the one measured on the author's device.
 
+## Other devices
+
+| Device | GPU | Graphics | Root | Result |
+|---|---|---|---|---|
+| Galaxy Tab S9 Wi-Fi, `SM-X710` | Adreno 740 | accelerated | temporary, DFRoot | everything of the [verification status](../README.md#verification-status) |
+
+The list only has devices that somebody used. To add yours, whether it worked or not, open an [issue](https://github.com/inaciopestana/Office365_on_ARM64_Termux/issues) with the output below, the
+kind of root and what worked. The output has no serial number, account or name, only the model, the firmware and the processor.
+
+What is expected, from what the scripts need:
+
+| | Expected |
+|---|---|
+| Adreno 6xx, 7xx and 8xx (Snapdragon) | accelerated, as on the author's tablet; see [which GPUs](05-gpu-mesa-kgsl.md#which-gpus) |
+| Mali, Immortalis (MediaTek Dimensity, Exynos, Tensor), Xclipse (Exynos), PowerVR, Adreno 5xx and older | works with the processor drawing, slower. Among Samsung's tablets, the Tab S10+, S10 Ultra and S11 have [MediaTek chips](https://www.mediatek.com/tek-talk-blogs/mediatek-powers-the-new-samsung-galaxy-tab-s11-series) |
+| Kernel with 16 KB memory pages | the desktop only: [FEX](https://www.fedoraproject.org/wiki/Changes/FEX), which runs the x86 part of Office, needs 4 KB. The installation stops and says so |
+| 32-bit processor or 32-bit Termux | does not work |
+| Other brands | nothing in the scripts depends on Samsung. What was done because of it does no harm elsewhere: the [`sudo` bridge](03-chroot-ubuntu-2604.md#sudo-does-not-work-samsung-defex--the-bridge), for example |
+
 ## How to collect yours
 
 In **Termux** (not in the chroot, which has no `getprop`):
@@ -54,7 +75,7 @@ sh scripts/termux/device-info.sh | tee ~/device-info.txt
 
 ## Why it matters
 
-- Temporary root (docs/01) only works on certain **builds/kernels**. If you update the firmware you may lose it.
+- Temporary root ([docs/01](01-temporary-root-dfroot.md)) only works on certain **builds/kernels**. If you update the firmware you may lose it.
 - In the author's history, an accidental update to bootloader binary 6 made the *OEM unlock* option disappear; that is
   why the route is temporary root plus **turning automatic updates off** (*Settings → Software update →
   Auto download*: off).

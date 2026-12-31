@@ -15,7 +15,7 @@ A file that you opened stays on the disk. When it changes in the cloud, the copy
 leaves the disk the next time the desktop opens.
 Based on rclone (https://rclone.org, MIT). It never deletes anything in the cloud by itself, but the folder IS the cloud: what you delete
 in it is deleted in OneDrive (and goes to OneDrive's recycle bin)."""
-import array, calendar, ctypes, fcntl, glob, http.client, json, os, re, shutil, signal, socket, sqlite3, stat, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import array, calendar, concurrent.futures, ctypes, fcntl, glob, http.client, json, os, pathlib, re, shutil, signal, socket, sqlite3, stat, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 H = os.path.expanduser("~")
 ME = os.path.realpath(__file__)
@@ -247,6 +247,8 @@ def keep_fresh(d, tried):
 # ------------------------------------------------------------------ the lists of the folders
 # rclone keeps the list of a folder in memory and here it never expires. What renews it is Microsoft's list of changes (delta): a small question every
 # 30 s, "what changed since the last time?". The changes come with the ids of the item and of its folder, not with a path, so the names are kept here.
+# The memory of rclone is empty every time the desktop opens: all lists are asked for at once, as soon as the folder is there (preload), and until they
+# arrive the folders that are most likely to be opened are read one by one (warm).
 class Unix(http.client.HTTPConnection):
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX)
@@ -274,6 +276,7 @@ class Changes:
                               "CREATE INDEX IF NOT EXISTS parents ON item (parent); CREATE TABLE IF NOT EXISTS memo (k TEXT PRIMARY KEY, v TEXT);")
         with open(RCONF) as f:
             self.drive = re.search(r"(?m)^drive_id = (.+)$", f.read())[1]
+        self.dead = set()                   # folders that were deleted: nothing to renew in them
         if self.memo("drive") != self.drive:
             self.forget()
 
@@ -309,18 +312,29 @@ class Changes:
     def ask(self):
         """{id of the folder: names in it that changed, came or went}; None if there is nothing to compare with (the first time)"""
         old = self.memo("link")
-        u = old or "https://graph.microsoft.com/v1.0/drives/%s/root/delta" % self.drive
         found, first = {}, not old
+        # the first time there are many pages: if the desktop closes in the middle, it goes on from the last one
+        u = old or self.memo("page") or "https://graph.microsoft.com/v1.0/drives/%s/root/delta?$top=1000" % self.drive
         try:
-            with self.db:                   # everything or nothing
+            while first and u:
+                d = self.get(u)
+                u = d.get("@odata.nextLink", "")
+                with self.db:
+                    for i in d.get("value", ()):
+                        self.item(i, found)
+                    self.memo("page", u)
+                    if not u:
+                        self.memo("link", d["@odata.deltaLink"])
+            with self.db:                   # later: everything or nothing
                 while u:
                     d = self.get(u)
                     for i in d.get("value", ()):
                         self.item(i, found)
                     u = d.get("@odata.nextLink", "")
-                self.memo("link", d["@odata.deltaLink"])
+                if not first:
+                    self.memo("link", d["@odata.deltaLink"])
         except urllib.error.HTTPError as e:
-            if e.code == 410 and old:       # Microsoft forgot where we were: from the beginning
+            if e.code == 410 and old or 400 <= e.code < 500 and e.code not in (401, 429) and self.memo("page"):   # Microsoft forgot where we were: from the beginning
                 self.forget()
                 self.ask()
                 return None
@@ -333,6 +347,7 @@ class Changes:
         name = (i.get("remoteItem") or {}).get("name") or i.get("name", "")
         if "deleted" in i:
             self.db.execute("DELETE FROM item WHERE id = ?", (me,))
+            self.dead.add(me)
             if up:
                 found.setdefault(up, set())
             if was and was[0]:
@@ -361,6 +376,56 @@ class Changes:
         return None
 
 
+    def folders(self):
+        """[(path, id)] of the folders, the ones near the top first"""
+        x = ((self.path(i), i) for i, in self.db.execute("SELECT id FROM item WHERE kind = ?", (FOLDER,)).fetchall())
+        return sorted((x for x in x if x[0] is not None), key=lambda x: (x[0].count("/") + bool(x[0]), x[0]))
+
+
+RECENT = CACHE + "/recent.json"             # folders of the Office files that were opened straight from the cloud
+
+
+def recent(add=None):
+    try:
+        with open(RECENT) as f:
+            r = [x for x in json.load(f) if isinstance(x, str)]
+    except (OSError, ValueError):
+        r = []
+    if add is not None and r[:1] != [add]:
+        r = [add] + [x for x in r if x != add][:29]
+        write(RECENT, json.dumps(r))
+    return r
+
+
+def likely(changes, n=240):
+    """The folders that are most likely to be opened now: the ones of the files used last, with the way to them, then the ones near the top"""
+    used = sorted(((i.get("ATime") or "", os.path.dirname(rel)) for rel, i, _, _ in copies()), reverse=True)
+    order = {"": 0}
+    for p in recent() + [p for _, p in used[:60]]:
+        parts = p.split("/") if p else []
+        for k in range(1, len(parts) + 1):
+            order.setdefault("/".join(parts[:k]), 0)
+    known = changes.folders()
+    names = {p for p, _ in known}
+    order = {p: 0 for p in order if p in names or not p}
+    for p, _ in known:
+        if len(order) >= n:
+            break
+        order.setdefault(p, 0)
+    return list(order)
+
+
+def warm(folders):
+    """Reads these folders, some at a time. A list that rclone already has costs nothing."""
+    def look(p):
+        try:
+            os.listdir(os.path.join(MOUNT, p))
+        except OSError:
+            pass
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        list(pool.map(look, folders))
+
+
 def renew(p):
     """Asks for the list of one folder now; if that is not possible, for the next time somebody opens it"""
     if any(v != "OK" for v in (rc("vfs/refresh", **({"dir": p} if p else {})).get("result") or {}).values()):
@@ -368,11 +433,10 @@ def renew(p):
 
 
 def tell(found, changes):
-    """Renews in rclone the lists of the folders that changed, and makes the windows of the file manager that show them notice it."""
-    paths = {changes.path(i): names for i, names in found.items()}
-    if None in paths or len(paths) > 40:
-        rc("vfs/forget")
-    known = sorted((p, n) for p, n in paths.items() if p is not None)
+    """Renews in rclone the lists of the folders that changed, and makes the windows of the file manager that show them notice it.
+    True if that was not enough: too many folders, or one whose place is not known. Then all lists have to be loaded again."""
+    paths = {i: changes.path(i) for i in found}
+    known = sorted((p, found[i]) for i, p in paths.items() if p is not None)
     for p, names in known[:40]:
         seen, places = [], {os.path.join(MOUNT, p, n) for n in sorted(names)[:50]}
         for x in places:                    # a file that is gone cannot be found any more: takes hold of it before
@@ -389,17 +453,24 @@ def tell(found, changes):
                 pass
         for f in seen:
             os.close(f)
+    # folders that are new, or that came from another place: their own lists are not here yet
+    new = {os.path.join(p, n) for p, names in known for n in names}
+    warm([p for p, _ in changes.folders() if any(q in new for q in (p, *map(str, pathlib.PurePosixPath(p).parents)))][:300])
+    return len(known) > 40 or any(p is None and i not in changes.dead for i, p in paths.items())
 
 
 def preload(changes):
-    """Brings the lists of all folders at once, so that not even the first click waits. Only names, sizes and dates."""
+    """Brings the lists of all folders at once, so that not even the first click waits. Only names, sizes and dates. What rclone already has stays
+    until the new lists are complete, and also if they do not come. True if they came."""
     if not 0 < changes.count() <= 100000:
-        return
+        return False
     r = rc("vfs/refresh", timeout=1800, recursive="true").get("result") or {}
     # rclone trusts the order in which Microsoft sends the items, which is not promised: checks folder by folder with the names kept here
-    folders = {i: changes.path(i) for i, in changes.db.execute("SELECT id FROM item WHERE kind = ?", (FOLDER,)).fetchall()}
-    folders = sorted((p.count("/") + bool(p), p, i) for i, p in folders.items() if p is not None)
-    for _, p, i in folders if r.get("") == "OK" else folders[:300]:
+    folders, whole = changes.folders(), r.get("") == "OK"
+    if not whole:
+        folders = folders[:300]
+        warm([p for p, _ in folders])
+    for p, i in folders:
         want = {n for n, in changes.db.execute("SELECT name FROM item WHERE parent = ? AND kind != ?", (i, NOTEBOOK))}
         try:
             missing = want - set(os.listdir(os.path.join(MOUNT, p)))
@@ -407,6 +478,7 @@ def preload(changes):
             p, missing = os.path.dirname(p), True
         if missing:
             renew(p)
+    return whole
 
 
 def ask_for_whole_lists():
@@ -420,22 +492,35 @@ def ask_for_whole_lists():
 
 
 def watch(alive, at):
-    """Runs beside rclone: asks for the changes and passes them on. If it cannot, the lists are renewed every 5 minutes, as if there were no notice."""
-    changes, tried, fresh, others, more, failed, loaded = None, {}, 0, 0, 0, 0, False
+    """Runs beside rclone: asks for the changes and passes them on. If it cannot, all lists are renewed every 5 minutes, as if there were no notice."""
+    changes, tried, fresh, others, more, failed = None, {}, 0, 0, 0, 0
     every = float(os.environ.get("ONEDRIVE_POLL", 30))
+    load, loaded, tries = True, False, 0        # load: the lists have to be loaded (again); loaded: they came at least once; tries: when it was tried
+    while alive() and not mounted(MOUNT):
+        time.sleep(0.2)
+    begin = time.time()
     while alive():
         if mounted(MOUNT):
             try:
-                changes = changes or Changes()
+                if not changes:
+                    changes = Changes()
+                    # without the names of the last time (the first sign-in), rclone alone brings the lists meanwhile
+                    early = (warm, (likely(changes),)) if changes.memo("link") else (rc, ("vfs/refresh", 1800), {"recursive": "true"})
+                    threading.Thread(target=quietly, args=early, daemon=True).start()
                 found = changes.ask()
                 failed = 0
-                if found is None and loaded:
-                    rc("vfs/forget")
-                if found:
-                    tell(found, changes)
-                if not loaded:
+                if found is None:
+                    load = True
+                elif found and loaded and tell(found, changes):
+                    load = True
+                if load and (not loaded or time.time() - tries > 300):
+                    tries = time.time()
+                    load = not preload(changes)
+                    if not load and not loaded:
+                        loaded, others = True, time.time()
+                        with changes.db:
+                            changes.memo("ready", "%.0f" % (time.time() - begin))
                     loaded = True
-                    preload(changes)
                 if time.time() - others > OTHERS:    # changes in the folders of other people are not announced here
                     others = time.time()
                     for i, in changes.db.execute("SELECT id FROM item WHERE kind = ?", (SHARED,)).fetchall():
@@ -457,11 +542,19 @@ def watch(alive, at):
                 if now - failed > 300:
                     failed = now
                     try:
-                        rc("vfs/forget")
+                        if changes and changes.count():
+                            preload(changes)
                         keep_fresh(MOUNT, tried)
-                    except (OSError, ValueError, http.client.HTTPException):
+                    except (OSError, ValueError, sqlite3.Error, http.client.HTTPException):
                         pass
         time.sleep(every)
+
+
+def quietly(what, args, more={}):
+    try:
+        what(*args, **more)
+    except (OSError, ValueError, http.client.HTTPException):
+        pass
 
 
 def note(t):
@@ -726,7 +819,9 @@ def status():
     say("on the disk   %d files opened before, %.1f MB (the rest is only in the cloud)" % (n, size / 1e6))
     try:
         with sqlite3.connect("file:%s/names.db?mode=ro" % CACHE, uri=True) as db:
-            say("lists         %d files and folders; renewed when Microsoft says that something changed" % max(0, db.execute("SELECT count(*) FROM item").fetchone()[0] - 1))
+            ready = db.execute("SELECT v FROM memo WHERE k = 'ready'").fetchone()
+            say("lists         %d files and folders; %srenewed when Microsoft says that something changed" % (
+                max(0, db.execute("SELECT count(*) FROM item").fetchone()[0] - 1), "the last time, all here %s s after the folder opened; " % ready[0] if ready else ""))
     except sqlite3.Error:
         pass
     say("to upload     %s" % (", ".join(todo[:5]) + (" and %d more" % (len(todo) - 5) if len(todo) > 5 else "") if todo else "nothing"))
@@ -774,6 +869,7 @@ def url(p):
     for r, info, _, _ in copies():
         if r == rel and info.get("Dirty"):
             return ""                   # the cloud does not have the latest version yet
+    recent(os.path.dirname(rel))        # the next time the desktop opens, this folder is one of the first to be read
     return base + urllib.parse.quote(rel)
 
 

@@ -26,12 +26,13 @@ echo "@@ again"; python3 office/office365.py adjust --no-account --fonts none 2>
 O=.local/bin/office365
 N() { python3 -c 'import json,os;print("  config:",os.path.basename(json.load(open("/home/tab/.config/office365/config.json"))["runner"]))'; grep -o "soda-[^']*" .config/office365/environment.sh; ls .local/share/office365/runners .local/share/bottles/runners 2>/dev/null; }
 AN; N; echo "@@ previous, only the sixth one is here"; $O soda previous; echo "exit $?"; AN; N; $O soda newest | tail -1; AN
-echo "@@ now with the third one too"; curl -fsSL -o r3.zip https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r3/soda-office365-arm64.zip; mkdir z3; (cd z3; unzip -q ../r3.zip); bash z3/*/install.sh "$HOME/.local/share/office365/runners" | tail -1
-N; echo "@@ clean, Enter twice"; printf '\n\n' | script -qec "$O clean" /dev/null | tail -12; N
-echo "@@ previous"; $O soda previous; echo "exit $?"; AN; N; WINEDEBUG=-all WINEPREFIX=$HOME/.wine-office365 $R/bin/wine reg query 'HKCU\Control Panel\Desktop' /v FontSmoothing 2>/dev/null; $R/bin/wineserver -k
-echo "@@ newest"; $O soda newest; echo "exit $?"; AN; N
-echo "@@ wrong word"; $O soda x; echo "exit $?"
-echo "@@ previous, then adjust"; $O soda previous | tail -1; python3 office/office365.py adjust --no-account --fonts none 2>&1 | grep -i "soda\|STOP\|RESULT"; N
-echo "@@ clean, y"; printf 'y\n' | script -qec "$O clean" /dev/null | tail -9; N; $O soda previous; echo "exit $?"
+P=$HOME/.wine-office365; stampof() { echo "  folder of $(tr -d '\r\n' < $P/.update-timestamp), Soda in use $(stat -c %Y "$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])')/share/wine/wine.inf")"; }
+cp /tmp/fo/cfs.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/WINWORD.EXE"
+for w in previous newest; do
+  echo "@@ $w, then the launcher"; $O soda $w | tail -1; stampof; s=$SECONDS; (timeout 200 bash ~/.local/share/office365/launcher/launch.sh WINWORD > launch-$w.log 2>&1; echo "  launcher: code $? in $((SECONDS - s)) s") &
+  for i in $(seq 40); do sleep 3; pgrep -f install_mono > /dev/null && echo "  MONO is being installed"; jobs -r | grep -q launch || break; done; wait; sed 's/\x1b\[[0-9;]*m//g' launch-$w.log | grep "==>\|error" | cut -c1-160; stampof; ls -d "$P/drive_c/windows/mono" 2>&1 | tail -1
+  s=$SECONDS; timeout 200 bash ~/.local/share/office365/launcher/launch.sh WINWORD > launch2.log 2>&1; echo "  second time: $((SECONDS - s)) s, $(grep -c 'up to date' launch2.log) updates"
+done
+echo "@@ clean, Enter"; printf '\n\n' | script -qec "$O clean" /dev/null | tail -8; N
 U
 chmod 755 /tmp/u.sh; sudo -u tab -H bash /tmp/u.sh

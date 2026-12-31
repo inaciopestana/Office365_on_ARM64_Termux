@@ -1,4 +1,4 @@
-# office/ — installer and launcher for Word, Excel and PowerPoint 2108
+# office/ — installer and launcher for Office 365 (ARM64 hybrid, version 2108)
 
 User guide: [docs/10](../docs/10-install-office.md). How it works: [docs/11](../docs/11-office-internals.md).
 
@@ -13,7 +13,7 @@ User guide: [docs/10](../docs/10-install-office.md). How it works: [docs/11](../
 | `bridge/` | sign-in bridge from Bottles (**GPL-3.0**), with our changes marked |
 | `data/` | our `version.dll`, its test program, `names.so` ([why](../docs/11-office-internals.md#the-first-opening)), and the symbol font |
 | `source/` | source of the DLL and of `names.so`, and generator of the font |
-| `patches/` | the Wine patches written for Office 2108/2105 (LGPL-2.1-or-later, like Wine) |
+| `patches/` | the Wine patches written for versions 2108 and 2105 of Office (LGPL-2.1-or-later, like Wine) |
 
 There are **no Microsoft files here**, and none of Office's files is modified. What was changed belongs to Wine (patches), to
 Bottles (bridge) or was written for this project.

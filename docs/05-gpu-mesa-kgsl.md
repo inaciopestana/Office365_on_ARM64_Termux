@@ -1,12 +1,31 @@
-# 05 — GPU: why a modified Mesa (Turnip/KGSL, FD740), and how it is installed
+# 05 — GPU: which ones are accelerated, why a modified Mesa (Turnip/KGSL), and how it is installed
+
+## Which GPUs
+
+| GPU | Who draws | Mesa |
+|---|---|---|
+| **Adreno 6xx, 7xx, 8xx** | the GPU | the build of this repository, over Ubuntu's |
+| **any other**: Mali, Immortalis, Xclipse, PowerVR, Adreno 5xx and older | the processor (software, `llvmpipe`) | Ubuntu's own |
+
+`install` decides, from `/dev/kgsl-3d0` and `/sys/class/kgsl/kgsl-3d0/gpu_model`; `su -c "sh ~/ubuntu-chroot.sh check"` shows the choice without installing anything. The choice stays in that Ubuntu:
+only an installation for Adreno has `/etc/profile.d/10-kgsl.sh`, and the desktop looks at it each time.
+
+- **Tested here:** Adreno 740 on the author's tablet. On the same code, lfdevs' [list of confirmed models](https://github.com/lfdevs/mesa-for-android-container) has 660, 710, 720, 722, 730, 732, 735, 740,
+  750, 810, 829, 830 and 840, with 825 and 850 as experimental. The others of these three families are in the driver, without a confirmation there.
+- **Software:** Office, XFCE and Chrome do not need a GPU, only more of the processor. Word, Excel and PowerPoint opened that way on [clean ARM64 machines](../README.md#verification-status); how fast it
+  feels on a phone or tablet was not measured.
+- **To choose by hand:** `GRAPHICS=software` or `GRAPHICS=adreno` before the installation command. After installing for Adreno, `touch ~/.nogpu` in Ubuntu makes the processor draw from the next time
+  the desktop is opened: useful to find out if a problem comes from the driver.
+
+The rest of this page is about Adreno.
 
 ## Short version
 
-- Ubuntu's own Mesa **cannot see this GPU**. On Android the Adreno 740 is only reachable through **`/dev/kgsl-3d0`** (Qualcomm's
+- Ubuntu's own Mesa **cannot see this GPU**. On Android an Adreno is only reachable through **`/dev/kgsl-3d0`** (Qualcomm's
   KGSL driver); there is no `/dev/dri`, which is what a normal Linux Mesa looks for. Without a KGSL-capable Mesa everything
   falls back to `llvmpipe`, drawing on the CPU.
 - KGSL support comes from [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container)
-  (original KGSL work by Lucas Fryzek and xMeM). That build gives OpenGL as `FD740` (freedreno) and Vulkan as `Turnip Adreno 740`.
+  (original KGSL work by Lucas Fryzek and xMeM). On the author's tablet that build gives OpenGL as `FD740` (freedreno) and Vulkan as `Turnip Adreno 740`.
 - For Office this repository uses **that same source plus two small fixes**, because Word could freeze with a black window while
   the GPU sat idle. The exact build is in [`mesa/`](../mesa/README.md) and the two patches in [`mesa/patches/`](../mesa/patches/).
 
@@ -20,7 +39,7 @@ Word (x64 / ARM64EC)
        └─ wined3d                          translates Direct3D to OpenGL, on its own thread
             └─ freedreno (FD740)           Mesa's OpenGL driver
                  └─ KGSL (/dev/kgsl-3d0)   Android kernel driver
-                      └─ Adreno 740
+                      └─ Adreno (740 on the author's tablet)
 ```
 
 `wined3d` marks the end of each batch of drawing with an OpenGL *fence* and another thread, in another OpenGL context, waits for
@@ -58,14 +77,14 @@ branch's build of 2026-12-21, byte for byte (same SHA-256).
 
 - The two defects are real and visible in the source, but **they were not the only cause of freezes**. Two others were in Wine: a lock
   order problem when several layers were drawn in parallel (fixed in the modified Soda) and dialogs hidden behind the window.
-- A black window with the GPU at 0% was seen again on 2026-12-22, with Office 2105 and layers drawn in parallel. The log of that opening names
+- A black window with the GPU at 0% was seen again on 2026-12-22, with version 2105 of Office and layers drawn in parallel. The log of that opening names
   the driver `git-406c855703`: a build **without** these two fixes, not this one. No freeze has been recorded with this build (`git-8a631f8c95`).
-- The Office launcher still sets two variables from that time, and Office 2108 has been stable with them:
+- The Office launcher still sets two variables from that time, and Office 365 (ARM64 hybrid, version 2108) has been stable with them:
 
 | Variable | Effect | Cost |
 |---|---|---|
 | `GALLIUM_THREAD=0` | Mesa does not hand its work to a separate driver thread | none that could be measured with the Soda of 25 December 2026 ([09](09-soda.md#faster-since-soda-office365-r4)) |
-| `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time | none with Office 2108, which hardly uses those layers ([09](09-soda.md#two-copies-of-windowsuidll)) |
+| `WINE_UI_SERIAL=1` | Wine draws the window's layers one at a time | none with version 2108, which hardly uses those layers ([09](09-soda.md#two-copies-of-windowsuidll)) |
 
 - Using lfdevs' newest release instead (`MESA=latest`) should work for the desktop, Chrome and games. With Office it brings the two
   defects back unless they have been fixed there in the meantime; this was not checked.
@@ -117,7 +136,7 @@ To use exactly this build instead of "the newest release", see [`mesa/README.md`
 ## Check that the GPU is in use
 
 ```sh
-vulkaninfo --summary | grep -i -E 'deviceName|driverName'    # expected: Turnip / Adreno 740
+vulkaninfo --summary | grep -i -E 'deviceName|driverName'    # expected: Turnip / Adreno and your model. llvmpipe = the processor
 glxinfo -B | grep -i -E 'renderer|version'
 ```
 

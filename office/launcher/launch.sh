@@ -94,6 +94,14 @@ fi
 export WINEPREFIX="$O365_PREFIX" WINEDEBUG="${WINEDEBUG:--all}" SODA_IDENTITY_BRIDGE_SOCKET="$SOCK" WINEDLLOVERRIDES="winemenubuilder=d"
 export FEX_APP_CONFIG="$O365_RUNNER/share/fex-emu/Config.json" FEX_APP_CONFIG_LOCATION="$O365_RUNNER/share/fex-emu"
 "$O365_RUNNER/bin/wineserver" -k 2>/dev/null || true
+# Another Soda since the last opening: Wine brings its Windows folder up to date before anything runs in it. Here, without mscoree, so that it does not try
+# to install Mono (.NET): Office does not use it, and on the author's tablet that kept one processor core busy and never ended.
+STAMP="$(tr -d '\r\n' < "$O365_PREFIX/.update-timestamp" 2>/dev/null)"
+if [ "$STAMP" != disable ] && [ "$STAMP" != "$(stat -c %Y "$O365_RUNNER/share/wine/wine.inf" 2>/dev/null)" ]; then
+  say "Bringing the Windows folder up to date for this Soda (only the first time, about a minute)"
+  WINEDLLOVERRIDES="winemenubuilder=d;mscoree=d" timeout 300 "$W" cmd /c exit >/dev/null 2>&1 || true
+  "$O365_RUNNER/bin/wineserver" -k 2>/dev/null || true
+fi
 T="$O365_PREFIX/drive_c/ProgramData/Microsoft/Office/ClickToRunPackageLocker"
 [ ! -e "$T" ] || chmod 0770 "$T"
 mapfile -t FILES < <(printf %s "${OFFICE_FILES:-}"); unset OFFICE_FILES

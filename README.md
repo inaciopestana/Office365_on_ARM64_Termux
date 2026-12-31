@@ -162,7 +162,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - **the installation in Termux, from the first stage to the open desktop**, with a simulated Android ([run](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/52008251658)). Pretending to be a
   device without Adreno: XFCE and OpenGL drawn by the processor. Pretending to have one: the same files and settings as before the scripts chose by themselves, without drawing, since there is no GPU there;
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8);
 - the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;

@@ -26,8 +26,8 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
   system", such as Claude, do not look at the theme of XFCE but at the setting `org.gnome.desktop.interface color-scheme`: `start` sets it to `prefer-dark`, also once. If you change to a light
   theme, change it too: `gsettings set org.gnome.desktop.interface color-scheme default`. Programs without this function, such as VLC (Qt 5), stay as they are.
 - **xfwm4 compositor OFF** (with Zink/Turnip on Termux:X11 it tends to give a white screen; apps still use the GPU). To turn it on: `touch ~/.comp`.
-- `touch ~/.nogpu` → software rendering (llvmpipe), no KGSL.
-- GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
+- Who draws is chosen by itself ([05](05-gpu-mesa-kgsl.md#which-gpus)), and the line `graphics:` that `start` shows in Termux says who it is. `touch ~/.nogpu` → always the processor (llvmpipe), no KGSL.
+- With an Adreno GPU: `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TU_DEBUG=noconform`; Vulkan with `VK_LOADER_DRIVERS_DISABLE='*lvp*'` (hides llvmpipe so Wine/DXVK use Turnip).
 - `perf`: the `performance` governor is **opt-in** (`touch /data/local/ubuntu/perf` or `start perf on`).
   Nothing has to be set in Android for the desktop to use the whole CPU and GPU. Measured on the author's tablet on 2026-12-26, with the desktop in use: its programs run in the group of the
   app in front (`top-app`, all 8 cores), a one-core calculation took the same time there as in that group (0.39 s; 1.6 to 4 s in the group of background apps), the three groups of cores
@@ -109,7 +109,7 @@ It is a small library that is loaded only into Thunar ([`scripts/chroot/thunar-h
 
 ## The author's XFCE layout: `ubuntu-chroot.sh xfce-config`
 
-Applied by default by the [quick start](../README.md#quick-start) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
+Applied by default by the [installation command](../README.md#installation) (`LOOK=plain` leaves it out). Copies the XFCE configuration of the author's tablet from [`config/xfce/`](../config/xfce/README.md) (bottom panel with
 Docklike, system tray and a `dd/mm/yyyy` clock; **150% scaling = Xft DPI 144**; dark theme with Papirus icons; windows centered;
 compositor off; Thunar in compact view; Ubuntu 26.04's *Resolute Raccoon* wallpaper, from the package `ubuntu-wallpapers-resolute`).
 It also installs what the look needs: Docklike, Papirus, `gnome-themes-extra` and the wallpapers. Close the desktop first (`su -c "sh ~/ubuntu-chroot.sh stop"`): XFCE

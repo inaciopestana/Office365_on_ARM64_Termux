@@ -2,12 +2,16 @@
 
 | Symptom | Cause / what to do |
 |---|---|
-| `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. The [quick-start command](../README.md#quick-start) selects the main mirror by itself; or choose one with `termux-change-repo` |
-| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. The [quick-start command](../README.md#quick-start) does it; or run `pkg upgrade` |
-| `su: not found` / `su -c id` does not show uid 0 | No root: redo [step 0](01-temporary-root-dfroot.md) (it disappears on every reboot) and authorize Termux in KernelSU |
+| `429 Too Many Requests`, or `The repository … is not signed`, in `pkg` | The mirror drawn by Termux refused the connection. The [installation command](../README.md#installation) selects the main mirror by itself; or choose one with `termux-change-repo` |
+| `CANNOT LINK EXECUTABLE "git": library "libcrypto.so…" not found` in Termux | New package on top of old libraries: a freshly installed Termux has to be updated first. The [installation command](../README.md#installation) does it; or run `pkg upgrade` |
+| `su: not found` / `su -c id` does not show uid 0 | No root: see [step 0](01-temporary-root-dfroot.md) (a temporary one disappears on every reboot) and authorize Termux in the root manager |
+| `this needs a 64-bit ARM device and the 64-bit Termux` | Install the Termux file that ends in `arm64-v8a.apk`. A 32-bit processor does not run any of this |
+| `the kernel of this device uses memory pages of 16 KB` | Office cannot run on it ([why](DEVICE.md#other-devices)); the desktop can: `OFFICE_APPS=none` before the command |
+| Everything is slow; `glxinfo -B` shows `llvmpipe` | The processor is drawing: this GPU is not an Adreno 6xx, 7xx or 8xx ([05](05-gpu-mesa-kgsl.md#which-gpus)). If it is one: delete `~/.nogpu` if it is there, and see what `su -c "sh ~/ubuntu-chroot.sh check"` says in `graphics:` |
+| With an Adreno other than the author's: windows that stay black, or programs that close when they draw | Try the processor: `touch ~/.nogpu` in Ubuntu, then log out and `start`. If that solves it, the driver does not work well with that GPU: `MESA=latest` installs a newer one, and please [report the model](DEVICE.md#other-devices) |
 | `ERROR: must be root` | Run through `su -c "sh ~/ubuntu-chroot.sh …"` or use `start` |
 | `ln: cannot create symbolic link … dev/fd/fd` | It was from the 2nd run; fixed with `ln -sfn` in the current script |
-| `sudo` prints "Killed" | Samsung DEFEX kills *setuid*. Use the bridge's `sudo` (desktop open) or `start run <cmd>` |
+| `sudo` prints "Killed" | Samsung's DEFEX kills *setuid*. Use the bridge's `sudo` (desktop open) or `start run <cmd>` |
 | `sudo: bridge not available` or `sudo: the bridge is not active` | The bridge only exists with the desktop open through `start`. Outside it: `start run <cmd>` |
 | X server does not start | See `/data/local/ubuntu/x11.log`; the script tries `setenforce 0` if SELinux is *Enforcing* |
 | White screen on the desktop | xfwm4 compositor (off by default; do not create `~/.comp`) |
@@ -18,7 +22,7 @@
 | Termux terminal fills with `glXGetMscRateOML`/`XFree86-VidModeExtension` | Filtered by `start-desktop` (log in `~/.desktop.log`) |
 | `apt upgrade` broke the GPU | The KGSL Mesa is on *hold*; if it was released, reinstall the tarball ([05](05-gpu-mesa-kgsl.md)) |
 | No sound | `pactl info` in the desktop's terminal must show `Server String: 127.0.0.1`; if it does not connect, run `chroot-audio` in Termux ([06](06-storage-and-audio.md)) |
-| ZapFast: `Cannot open the audio device`; Audacious: `Error opening output stream`; but Chrome has sound | scripts from before 26 December 2026: close the desktop and run the quick-start command again, or `su -c "sh ~/ubuntu-chroot.sh integration"` after updating the scripts ([06](06-storage-and-audio.md)) |
+| ZapFast: `Cannot open the audio device`; Audacious: `Error opening output stream`; but Chrome has sound | scripts from before 26 December 2026: close the desktop and run the installation command again, or `su -c "sh ~/ubuntu-chroot.sh integration"` after updating the scripts ([06](06-storage-and-audio.md)) |
 | Thunar shows `AlbumArt_{...}.jpg`, `Thumbs.db`, `desktop.ini` | "Show Hidden Files" is on: `Ctrl+H` ([04](04-desktop-xfce-termux-x11.md)) |
 | Claude opens in white, with the theme set to follow the system | the desktop did not say that it is dark: update the scripts and open the desktop again, or in its terminal: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark` (it changes at once) |
 | ZapFast: `Could not save the archive key in the OS keyring` | nobody answered the keyring's password window: click *Try again* and answer it (it may stay blank, see [08](08-keyring.md)) |
@@ -50,6 +54,8 @@ names can appear.
 | Something got worse in Office after an update | close Office and run `office365 soda previous`: it goes back to the Soda of before ([09](09-soda.md#going-back)). `office365 soda newest` returns |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| Office says that the product is not licensed | sign in again in *File → Account*. Office needs a Microsoft 365 subscription; since `soda-office365-r8` nothing here covers for a missing one ([09](09-soda.md#fixes-from-the-newer-official-soda-since-soda-office365-r8)) |
+| Dark strip around maximized windows, or the pointer a few pixels away from what it clicks | a Soda older than `soda-office365-r8`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
 | PowerPoint freezes when you open the list *Monitor*, or the slides and the presenter view appear on the same screen | a Soda older than `soda-office365-r7`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
 | The slides open on the tablet and the presenter view on the external display | in PowerPoint, *Slide Show → Monitor* is set to the main monitor: choose *Automatic* ([10](10-install-office.md#present-on-an-external-display)) |
 | Icons of the ribbon without color, or border icons with loose dots | a Soda older than `soda-office365-r6`: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
