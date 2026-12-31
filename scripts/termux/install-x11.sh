@@ -11,7 +11,7 @@
 #       1) normal   : OFFICIAL "nightly" build (github.com/termux/termux-x11), downloaded from the internet
 #       2) no_pinch : the author's build (inaciopestana/termux-x11-no_pinch), APK included in apk/,
 #                     WITHOUT touchpad pinch and WITH the recommended settings as defaults (physical keyboard,
-#                     touchpad, full screen) and WITH a second monitor when an external display is connected.
+#                     touchpad, full screen) and WITH a second monitor, at 100%, when an external display is connected.
 #                     Without all that, only the touchpad change: X11_CHOICE=nopinch-plain (older build)
 #       3) skip     : it is already installed / I will install it myself
 #

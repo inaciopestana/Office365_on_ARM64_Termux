@@ -8,7 +8,7 @@ ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln
 f() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
 f $P/usr/bin/su '[ "$1" = -c ] && shift; exec sudo -n env -u TAB_NAME PATH=/system/bin:/usr/sbin:/usr/bin:/sbin:/bin /system/bin/sh -c "$1"'
 f $P/usr/bin/pulseaudio 'exit 0'; f /system/bin/getprop 'NAME="SM-X710"; ZONE=America/Sao_Paulo; [ -e /dev/kgsl-3d0 ] || { NAME="Pixel 9 Pro"; ZONE=Europe/Lisbon; }; case $1 in ro.product.model) echo "$NAME" ;; persist.sys.timezone) echo "$ZONE" ;; esac'
-f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'echo "$*" >> /tmp/am.log; echo "Broadcast completed: result=2, data=Done"'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
+f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'echo "$*" >> /tmp/am.log; echo "Broadcast completed: result=2, data=Done"'; f /system/bin/wm 'echo "Physical size: 1000x1600"'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
 f /system/bin/app_process 'mkdir -p /tmp/.X11-unix; mount --bind "$TMPDIR/.X11-unix" /tmp/.X11-unix; exec Xvfb :0 -ac -screen 0 1600x1000x24'
 git config --global --add safe.directory "$W"
 put() { rm -rf "${P:?}/home/repo"; mkdir -p $P/home/repo; if [ "$1" = old ]; then git fetch -q --depth 1 origin main; git archive FETCH_HEAD | tar -x -C $P/home/repo; echo "main is $(git rev-parse --short FETCH_HEAD)"; else for d in office scripts docs config README.md setup.sh mesa apk patches; do [ ! -e "$W/$d" ] || cp -r "$W/$d" $P/home/repo/; done; fi; chown -R termux $P; }
@@ -26,7 +26,7 @@ now "open"; echo "  tab-theme: $(pgrep -af 'local/bin/tab-theme' | head -1)"
 if [ -x /usr/local/bin/tab-theme ]; then xfconf-query -c xsettings -p /Net/ThemeName -s Adwaita; sleep 2; now "light chosen"; thunar >/dev/null 2>&1 & sleep 6; import -window root ~/light.png; xfconf-query -c xsettings -p /Net/ThemeName -s Adwaita-dark; sleep 2; now "dark chosen"; import -window root ~/dark.png; thunar -q
   echo "  PDF opens with: $(gio mime application/pdf | head -1)"
   echo "  SVG opens with: $(gio mime image/svg+xml | head -1)"; inkscape-scale
-  (inkscape >/tmp/ik.log 2>&1 &) ; sleep 25; import -window root ~/inkscape.png; p=$(pgrep -n -x inkscape); echo "  Inkscape: windows $(xdotool search --onlyvisible --class inkscape | wc -l), library $(grep -c inkscape-scale.so /proc/$p/maps), $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(GDK_DPI|ICON_SC)' | tr '\\n' ' ')"; pkill -x inkscape
+  (inkscape >/tmp/ik.log 2>&1 &) ; sleep 25; import -window root ~/inkscape.png; p=$(pgrep -n -x inkscape); echo "  Inkscape: windows $(xdotool search --onlyvisible --class inkscape | wc -l), library $(grep -c inkscape-scale.so /proc/$p/maps), $(xargs -0 -n1 < /proc/$p/environ 2>/dev/null | grep -aE "^(GDK_DPI|ICON_SC)" | paste -sd" ")"; pkill -x inkscape
 fi
 if [ -x /usr/local/bin/tab-second-screen ]; then echo "  second screen: $(pgrep -af 'tab-second-screen watch' | head -1); $(tab-second-screen); state $(cat ~/.config/tab-chroot/second-panel)"; grep -c '"external"' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml; xfconf-query -c xfce4-desktop -lv | grep last-image; pgrep -c -x xprop; fi
 p=$(pgrep -n -u maria -x xfwm4); echo "  xfwm4: $(tr '\\0' ' ' < /proc/$p/cmdline), library $(grep -c xfwm4-icons.so /proc/$p/maps), $(pgrep -c -x xfwm4) running"; (rstudio >/tmp/rsl.log 2>&1 &); (xmessage -name inkscape -title inkscape -geometry 500x120+900+60 "no icon" >/dev/null 2>&1 &); sleep 22; import -window root ~/title.png; echo "  windows: $(xdotool search --onlyvisible --class rstudio | wc -l) of RStudio"; pkill -x xmessage; pkill -x rstudio
@@ -43,3 +43,5 @@ echo "@@ once more, with the app"; export X11C=nopinch; inst; grep -aiE "Termux:
 for f in inkscape title; do [ ! -f $R/home/maria/$f.png ] || { convert $R/home/maria/$f.png -resize 900x -quality 75 /tmp/$f.jpg; echo "@@@ $f"; base64 -w 3000 /tmp/$f.jpg; echo "@@@ end"; }; done
 true
 ls -l /data/local/ubuntu/rootfs/etc/xdg/autostart | grep tab-; ls /data/local/ubuntu/rootfs/usr/local/share/tab-chroot | grep integration; echo "-- told to the app"; grep -a externalScale /tmp/am.log; cat /data/local/ubuntu/external.scale 2>/dev/null; true
+
+echo "@@ start start"; sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm /bin/sh $P/usr/bin/start start <<< 'echo "I am $(id -un) in $PWD"; exit' 2>&1 | tail -4; cat /data/local/ubuntu/rootfs/usr/local/share/tab-chroot/tablet-size; true

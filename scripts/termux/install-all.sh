@@ -86,8 +86,9 @@ case ",$APPS," in *,all,*|*,r,*) { exists /usr/bin/R && exists /usr/local/share/
 # RStudio has no apt repository: an update looks for a newer stable version. Not again if it has just been installed or looked at (last hour)
 case ",$APPS," in *,all,*|*,rstudio,*) [ -n "$(as_root "find $R/usr/local/bin/rstudio -mmin -60 2>/dev/null")" ] || as_root "$V APPS=rstudio sh $S apps" </dev/null || echo "warning: RStudio was not installed or updated; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,inkscape,*) exists /usr/local/bin/inkscape || as_root "$V APPS=inkscape sh $S apps" </dev/null || echo "warning: Inkscape was not installed; everything else works without it" ;; esac
-# sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme: on the 31st
-exists /usr/local/share/tab-chroot/integration-5 || as_root "$V sh $S integration" </dev/null || echo "warning: ZapFast and other ALSA programs may have no sound; see docs/06"
+# sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme, the second
+# monitor and the icons in the title bars: on the 31st
+exists /usr/local/share/tab-chroot/integration-5 || as_root "$V sh $S integration" </dev/null || echo "warning: the sound of some programs (docs/06) and the second monitor (docs/02b) were not set up; run the installation command again"
 # until 26 December 2026 the launcher of Claude (with --no-sandbox) was not made, because its name in the package was not recognized
 C=share/applications/com.anthropic.Claude.desktop
 if exists "/usr/$C" && ! exists "/home/$N/.local/$C"; then as_root "$V APPS=claude sh $S apps" </dev/null || echo "warning: the launcher of Claude was not made; see docs/07"; fi

@@ -56,7 +56,8 @@ cover only the monitor they are on. In PowerPoint, the slides go to the external
 The desktop of this installation is at 150%, for the small and dense screen of the tablet. On a TV or a monitor, which usually has fewer pixels, everything would be too large. So external displays show things
 **at 100%**: with the desktop extended to them, and also when the whole desktop is only there. The tablet stays as it is.
 
-- It applies to everything at once: XFCE, Office and other Windows programs, Inkscape. Programs that are already open change too, and nothing has to be restarted.
+- It applies to everything at once: XFCE, Office and other Windows programs. Programs that are already open change too, and nothing has to be restarted. Inkscape, which is larger than the rest on the
+  tablet, [chooses its size when it opens](04-desktop-xfce-termux-x11.md#the-scale-of-inkscape).
 - The setting is *Preferences → Output → Scale of the desktop, %*: the scale to undo. The default is 150; **100 turns this off**. If you chose another scale for the desktop, `start` tells it to the app.
 - How: X has only one scale for all monitors, and Office reads it only when it opens. So the external display gets 1.5 times more pixels (1600x900 becomes 2400x1350, at most 3840x2160), and the GPU draws them
   smaller. That is a bit more work for the GPU, and letters are slightly softer than a real 100%.
@@ -84,7 +85,7 @@ window, on the external display. Programs see an ordinary extended desktop. Two 
 **Tested:** on the author's tablet, with a Samsung TV through wireless DeX (connected before and after `start`, dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
 displays ([`.github/second-monitor`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/no-touchpad-pinch-defaults/.github/second-monitor)): plugging and unplugging,
 other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, Wine seeing one monitor, then two, and the smaller drawing on both kinds of external display.
-The size of 100% was confirmed on the tablet too. The wallpaper, the panel and the icons were tested with the XFCE of Ubuntu 26.04 and two simulated monitors, **not on the tablet yet**. Not tested: displays connected by cable, and other brands.
+The size of 100%, the wallpaper, the panel and the icons were confirmed on the tablet too, after tests with the XFCE of Ubuntu 26.04 and two simulated monitors. Not tested: displays connected by cable, and other brands.
 
 ## The older build
 
@@ -152,7 +153,7 @@ The script prints the state Android reports after the request instead of assumin
 1. **normal** — the official *nightly* build from [termux/termux-x11](https://github.com/termux/termux-x11), downloaded
    from GitHub (`.../releases/download/nightly/termux-x11-default-release.apk`, or `termux-x11-sharedUid-release.apk`; upstream
    renamed them in December 2026). Nothing to verify against (the nightly changes), so it prints the SHA-256 of what it downloaded. Pinch on the touchpad **zooms** the X11 screen.
-2. **no_pinch** — the author's build from [`apk/`](../apk/) (the `-defaults` one: no touchpad pinch, a second monitor **and** the
+2. **no_pinch** — the author's build from [`apk/`](../apk/) (the `-defaults` one: no touchpad pinch, a second monitor with things at 100% **and** the
    settings below preset), no internet needed; the SHA-256 is **checked against `apk/SHA256SUMS`** and the script
    refuses to install on a mismatch. (`X11_CHOICE=nopinch-plain` installs the older
    build, with only the touchpad change.)

@@ -64,7 +64,7 @@ saves by creating a new file and deleting the old one: the text is the same, but
 
 - Why not Microsoft's own client under Wine: its files on demand need Windows' Cloud Files API (`cldapi`), and Wine only has empty functions in its place.
 - Samsung's DEFEX kills setuid programs, and `fusermount3` is one. rclone runs as your user and finds `onedrive-folder` under that name; it asks for the mount
-  through the `sudo` of the chroot ([04](04-desktop-xfce-termux-x11.md)) and hands `/dev/fuse` over to rclone. On an ordinary Linux the real `fusermount3` is used.
+  through the `sudo` of the chroot ([03](03-chroot-ubuntu-2604.md#sudo-does-not-work-samsung-defex--the-bridge)) and hands `/dev/fuse` over to rclone. On an ordinary Linux the real `fusermount3` is used.
 - `~/OneDrive` is a link to `~/.local/share/onedrive-folder/OneDrive`: Thunar does not list a drive that is inside a hidden folder, so it appears only once, in
   the bookmarks. `x-gvfs-notrash` in `/run/mount/utab` keeps Thunar from creating a `.Trash` folder in the cloud.
 - rclone's own configuration fails for some personal accounts, so the script asks Microsoft for the drive itself. Files of the Personal Vault and *Shared with me* do

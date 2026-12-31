@@ -5,6 +5,7 @@
 ```sh
 start                 # desktop (starts PulseAudio, Termux:X11 and XFCE)
 WAKE=1 start          # keeps the Termux wake-lock while the desktop runs
+start start           # only the command line of Ubuntu, with your user
 start run apt update  # root in the chroot
 start root            # root shell
 start stop            # closes and unmounts everything (logging out of XFCE already does it)
@@ -18,7 +19,8 @@ stays mounted by accident. If another Termux session is using Ubuntu, it stays m
 1. Mounts the chroot (idempotent), rewrites `/usr/local/bin/start-desktop` (script changes take effect without reinstalling), cleans leftovers of the previous session.
 2. Installs `x11-xkb-utils` and `gnome-themes-extra` if missing.
 3. Starts the `sudo` bridge ([03](03-chroot-ubuntu-2604.md)).
-4. Starts the Termux:X11 server as root and opens the app; opens XFCE as the chroot user.
+4. Starts the Termux:X11 server as root and opens the app, and tells it the scale of the desktop if it is not 150%, for [external displays](02b-termux-x11-no-pinch.md#the-size-of-things-there).
+5. Opens XFCE as the chroot user, after preparing the [wallpaper and the panel of the second monitor](02b-termux-x11-no-pinch.md#wallpaper-panel-and-icons-there).
 
 ## `start-desktop` defaults
 
@@ -90,7 +92,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `pdfcraft` | [PdfCraft](https://github.com/storytold/pdfcraft): reads, comments, edits, signs and joins PDFs | its signed apt repository ([07](07-chrome-and-claude.md#pdfcraft)) |
 | `r` | R, set to install its packages already compiled | the signed apt repository of CRAN ([07](07-chrome-and-claude.md#r-and-rstudio)) |
 | `rstudio` | RStudio, the newest stable version for ARM64; brings R | the makers' `.deb`, SHA-256 checked ([07](07-chrome-and-claude.md#r-and-rstudio)) |
-| `inkscape` | Inkscape, for drawings and SVG files, with [text and icons at the scale of the desktop, 150%](#the-scale-of-inkscape) | `inkscape` and the Python packages that its extensions use |
+| `inkscape` | Inkscape, for drawings and SVG files, with [text and icons at the same scale, 160% on the tablet](#the-scale-of-inkscape) | `inkscape` and the Python packages that its extensions use |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect
@@ -117,12 +119,17 @@ It is a small library that is loaded only into Audacious ([`scripts/chroot/audac
 ## The scale of Inkscape
 
 The 150% of the desktop is only the size of the text: GTK 3 enlarges the rest of a program only by whole numbers. So Inkscape came with text at 150% and icons at 100%, and its own settings
-(*Edit → Preferences → Interface → Toolbars*) enlarge only the ones of the toolbars. Here all of it follows one number: text, tools, menus, panels, tabs, status bar and check boxes. By default
-it is the scale of the desktop, **150%**. To give Inkscape another one, in a terminal of the desktop, and then open Inkscape again:
+(*Edit → Preferences → Interface → Toolbars*) enlarge only the ones of the toolbars. Here all of it follows one number: text, tools, menus, panels, tabs, status bar and check boxes. By default:
+
+- **160% on the tablet**, a bit more than the 150% of the desktop. With another scale of the desktop, the same proportion;
+- on an [external display](02b-termux-x11-no-pinch.md#the-size-of-things-there), the scale of the desktop, which there looks like **100%**.
+
+It is chosen when Inkscape opens: with two monitors, by the one where the pointer is, since XFCE opens windows there. A window that you then drag to the other monitor keeps its scale until you open Inkscape again.
+To set one number for every case, in a terminal of the desktop, and then open Inkscape again:
 
 ```sh
 inkscape-scale 125     # 50 to 300; without a number it shows the current one
-inkscape-scale auto    # the one of the desktop again
+inkscape-scale auto    # the default again
 inkscape-scale off     # as Inkscape comes
 ```
 

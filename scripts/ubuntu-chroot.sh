@@ -23,7 +23,8 @@
 #                       su -c "sh $HOME/ubuntu-chroot.sh keyboard"         (keyboard layout; default ABNT2)
 #                       su -c "sh $HOME/ubuntu-chroot.sh chrome-language"  (Chrome's language; default pt-BR)
 #                       su -c "sh $HOME/ubuntu-chroot.sh xfce-config"      (the author's XFCE settings: panel, 150% DPI...)
-#                       su -c "sh $HOME/ubuntu-chroot.sh integration"      (sound for ALSA programs, Windows' own files hidden in Thunar, the wine command; part of desktop-install)
+#                       su -c "sh $HOME/ubuntu-chroot.sh integration"      (sound for ALSA programs, the second monitor, icons in the title bars, Windows' own files hidden in Thunar, the wine command; part of desktop-install)
+#                       su -c "sh $HOME/ubuntu-chroot.sh refresh"          (the installed commands get the version of the repository)
 #                       su -c "sh $HOME/ubuntu-chroot.sh x11-prefs"        (recommended Termux:X11 settings)
 #                       su -c "sh $HOME/ubuntu-chroot.sh office"           (Office 365 dependencies; the rest runs by itself in the desktop)
 #                       su -c "sh $HOME/ubuntu-chroot.sh run apt update"   (command as root in the chroot)
@@ -1001,6 +1002,15 @@ external_scale() { # external_scale <user>
   return 0
 }
 
+# The size of the screen of the device, the longer side first: Inkscape opens larger there than on an external display (scripts/chroot/inkscape-launch)
+tablet_size() {
+  local s
+  s=$(wm size 2>/dev/null | sed -n 's/.*size: \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' | tail -n 1)      # "Override size", if there is one, comes last
+  case $s in *' '*) ;; *) return 0 ;; esac
+  [ "${s% *}" -ge "${s#* }" ] || s="${s#* } ${s% *}"
+  mkdir -p "$R/usr/local/share/tab-chroot" && echo "$s" > "$R/usr/local/share/tab-chroot/tablet-size" && chmod 644 "$R/usr/local/share/tab-chroot/tablet-size"
+}
+
 # ---- sudo bridge (only while 'desktop' is active)
 # The real sudo is killed by DEFEX. So: the rootbridge-sudo client (inside the chroot) notifies,
 # through a FIFO only the desktop user can write to, a daemon that runs OUTSIDE the chroot; the daemon calls
@@ -1267,6 +1277,7 @@ VK_EOF
   am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 \
     || info "warning: could not open the Termux:X11 app; open it by hand"
   external_scale "$u"
+  tablet_size
 
   info "XFCE as '$u'. To leave: log out in XFCE, or press Ctrl+C here. Ubuntu is unmounted by itself afterwards"
   trap 'leave_desktop; exit 130' INT TERM HUP
@@ -1344,5 +1355,5 @@ case $cmd in
   purge)   cmd_purge "$@" ;;
   graphics) graphics ;;                 # which driver draws; used by install-all.sh
   valid-user) valid_user "${1:-}" ;;   # used by install-all.sh
-  *) sed -n '2,34p' "$0" ;;
+  *) sed -n '2,35p' "$0" ;;
 esac
