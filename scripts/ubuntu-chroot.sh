@@ -838,6 +838,13 @@ cmd_keyboard()        { run_tab keyboard; }
 cmd_chrome_language() { run_tab chrome-language; }
 cmd_xfce_config()     { run_tab xfce-config; }
 cmd_integration()     { run_tab integration; }
+# only the files of the repository: the commands that are already installed get their new version (install-all.sh, at each update)
+cmd_refresh() {
+  need_root refresh
+  guard_path
+  [ -e "$R/etc/os-release" ] || die "rootfs not installed (run install)"
+  install_helpers || die "could not prepare the files of the repository"
+}
 
 # ---------------------------------------------------------------- Office 365 (ARM64 hybrid, version 2108): Word, Excel, PowerPoint
 # As root: copies the office/ folder of the repository to the rootfs, installs the dependencies and leaves an autostart that,
@@ -1306,6 +1313,7 @@ case $cmd in
   chrome-language) cmd_chrome_language "$@" ;;
   xfce-config) cmd_xfce_config "$@" ;;
   integration) cmd_integration "$@" ;;
+  refresh)     cmd_refresh "$@" ;;
   x11-prefs) cmd_x11_prefs "$@" ;;
   office)  cmd_office "$@" ;;
   run)     cmd_run "$@" ;;
