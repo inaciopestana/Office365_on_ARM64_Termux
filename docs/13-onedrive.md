@@ -32,9 +32,10 @@ deleted the next time the desktop opens.
 
 ## The lists of the folders
 
-When the desktop opens, the lists of all folders (names, sizes, dates) are loaded in the background; after that a click on a folder does not ask the cloud
-anything. Every 30 s one small question goes to Microsoft, "what changed since the last time?" (the
-[delta](https://learn.microsoft.com/graph/api/driveitem-delta) of Microsoft Graph), and only the folders in the answer are read again. Folders of other
+rclone keeps the lists (names, sizes, dates) in memory, so they are loaded again each time the desktop opens: all of them at once, in the background, as soon as the
+folder is there. After that a click on a folder does not ask the cloud anything. Microsoft sends about 1,000 names in each answer, so this takes a few seconds, more with many thousands of files; `onedrive-folder
+status` says how long the last time took. Until then, the folders most likely to be opened are read first: the ones of the files you used last, and the ones near the top. Every 30 s one small question goes to Microsoft, "what changed since the last time?" (the
+[delta](https://learn.microsoft.com/graph/api/driveitem-delta) of Microsoft Graph), and only the folders in the answer are read again. A list that is here is never thrown away before the new one arrives, not even without internet. Folders of other
 people that you added to your OneDrive are the exception: their changes are not announced, so their lists are good for 5 minutes. The names are kept in
 `~/.cache/onedrive-folder/names.db`.
 

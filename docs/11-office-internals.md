@@ -102,7 +102,14 @@ At the end of the installation Word also opens once by itself, to store the list
 
 Now and then Word crashed while opening, always at `AppVIsvSubsystems64.dll+0xC5574`: the register `rbx`, which had to hold an address on the
 stack, came back as zero from a call. It is not specific to the tablet: on clean ARM64 machines at GitHub, with no GPU, the guard had to act
-3 times in 9 openings, and no app closed. **Why the value is lost is still unknown** (Wine, FEX and Office's own hooks are all involved). The guard is a
+3 times in 9 openings, and no app closed.
+
+**The cause**, found on 27 December 2026 by reading the code of both sides: to watch a registry key, `RegNotifyChangeKeyValue` of Wine gave the system the address of a status record in its own
+stack, which stops being valid when the function returns. Wine never writes there. Office does: its virtualization layer intercepts these calls, keeps the address, and writes 16 bytes in it when the key is
+closed. By then that place of the stack belongs to another function, and the saved `rbx` was in it. The official Soda 41 gives an address that is always valid, and so does this one [since
+`soda-office365-r8`](09-soda.md#fixes-from-the-newer-official-soda-since-soda-office365-r8). The guard stays until enough openings show that it has nothing left to do: `office365 status` counts the times that it acted.
+
+The guard is a
 small DLL of ours that forwards everything to the real one and, when that exact instruction fails and the surrounding bytes are
 the expected ones, puts the right value back. It changes no file of Office. The installer runs a simulation first (200 failures in a
 row) and leaves it off if the simulation fails. Source: [`office/source/guard/`](../office/source/guard/).
@@ -139,7 +146,7 @@ Being newer, or having more ARM64 code, did not make the later ones faster here.
 
 ## Known limits
 
-- Not explained: the root cause of the crash above, and one black window with the GPU idle ([05](05-gpu-mesa-kgsl.md)).
+- Not explained: one black window with the GPU idle ([05](05-gpu-mesa-kgsl.md)).
 - Shadows are accepted but not drawn.
 - Real-time co-authoring, add-ins, macros, printing and embedded video were not tested.
 - Excel and PowerPoint had far less use than Word.

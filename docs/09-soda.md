@@ -50,6 +50,7 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `dwrite` | the colors of a glyph were not found in fonts that list them out of order, like the icon fonts of Office | half of the icons without color, border icons without their dotted lines ([below](#icons-with-all-their-colors-since-soda-office365-r6)) |
 | `uiautomationcore` | an accessibility event could be added twice to its list, and raising it never came to an end | PowerPoint froze for good when the list *Monitor* of the slide show was opened |
 | `winex11` | a new full-screen window with the *maximized* style did not tell its position | the presenter view jumped from its monitor to the one with the pointer |
+| `winex11`, `ntdll`, `kernelbase`, `d2d1`, `win32u`, `dwrite` | nine defects, most of them fixed first in the newer official Soda | freezes and crashes while opening, a dark strip around maximized windows, missing characters ([below](#fixes-from-the-newer-official-soda-since-soda-office365-r8)) |
 | `win32u`, `winex11` | two monitors were reported as "only the internal screen", and programs were not told when one was plugged in or out | PowerPoint did not see the external display as such ([below](#powerpoint-on-two-monitors-since-soda-office365-r7)) |
 
 ### Smooth letters and shapes
@@ -57,6 +58,28 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
 old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
 them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+### Fixes from the newer official Soda, since `soda-office365-r8`
+
+This fork starts from the official Soda 39. In December 2026 the official one was at 43, and what matters to version 2108 was brought from it, thanks to the Bottles developers:
+
+| Where | What was wrong | What it changes |
+|---|---|---|
+| `kernelbase` | a registry notification kept an address of a function that had already returned | Word crashing at some openings ([the cause](11-office-internals.md#the-crash-guard-versiondll)) |
+| `winex11` | a window update waited for a thread that was waiting for it | a freeze while opening |
+| `ntdll` | a new program connected to a server that was closing | Office not opening right after everything was closed |
+| `d2d1` | joining two shapes was not implemented | the official Soda had Excel closing with a formula that refers to other cells |
+| `win32u` | the hidden frame of maximized windows was drawn | a dark strip around maximized windows, and the pointer some pixels away from the place it showed |
+| `dwrite` | the non-breaking hyphen, and font families that are incomplete | missing characters |
+| `winex11` | every program had the same window class | the programs of the [`wine` command](#other-windows-programs-the-wine-command) are apart in the taskbar |
+| `ntdll` | valid security descriptors were refused | the installer of Office created its private registry empty. Only an installation made with this Soda gains from it |
+
+One more was found here while testing them: a maximized window that its own program restored came back as a normal window that covered the screen. It happens when you open a document
+while Word is minimized.
+
+**Licence.** Up to `soda-office365-r7`, this Soda had a piece of the official Soda 39 that told Office that its licence was always in a grace period. The official one removed it, and so did
+this one. Office gets its licence only from the Microsoft 365 account that signs in: *File → Account* shows it. If it says that the product is not licensed, sign in again
+there; without a subscription, Office only opens documents to read, as on Windows.
 
 ### PowerPoint on two monitors, since `soda-office365-r7`
 
@@ -117,14 +140,18 @@ Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the
 
 ### Going back
 
-An update keeps an older Soda to go back to: `soda-office365-r3`, the one from before the work on speed, or else the last one you had. With Office closed:
+An update keeps an older Soda to go back to: `soda-office365-r7`, the one before the newest, or else an older one that you had. With Office closed:
 
 ```sh
 office365 soda previous     # the older one
 office365 soda newest       # the newest again (`office365 install` and `adjust` also return to it)
 ```
 
-After an update, and in `office365 clean`, you are asked about the Sodas that were replaced: Enter deletes the ones not needed any more and keeps the one above. It can always be downloaded again: [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3).
+After an update, and in `office365 clean`, you are asked about the Sodas that were replaced: Enter deletes the ones not needed any more and keeps the one above. They can always be
+downloaded again: [`soda-office365-r7`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7), and [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3), from
+before the work on speed.
+
+The first opening after a change of Soda takes about a minute more: Wine brings its Windows folder up to date, and shows a small window meanwhile.
 
 ## Two copies of `windows.ui.dll`
 
@@ -161,7 +188,7 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 
 `office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
 file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, a focus event
-in a program with two windows, and the loading of the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
+in a program with two windows, the registry notification, joined shapes, a program opened while the server closes, no licence made up, and the loading of the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
 the release.
 
 ## Other Windows programs: the `wine` command
@@ -176,4 +203,4 @@ In the desktop's terminal, `wine program.exe` uses this same Soda, and so do `wi
   hard to read in the dark look; the light one solves it.
 - Wine's messages are off. To see them: `WINEDEBUG=fixme-all wine program.exe`. Another runner: `WINE_RUNNER=/folder`.
 
-Tested with Soda r7 on a clean Ubuntu 26.04 ARM64: new and existing folders, winecfg, Notepad, WordPad, Registry Editor and Task Manager. Each program of yours is a test of its own.
+Tested with Soda `soda-office365-r7` on a clean Ubuntu 26.04 ARM64: new and existing folders, winecfg, Notepad, WordPad, Registry Editor and Task Manager. Each program of yours is a test of its own.

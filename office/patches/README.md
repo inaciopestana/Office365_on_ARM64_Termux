@@ -1,7 +1,7 @@
 # Wine patches written for Office
 
 Copies of the last patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
-(`*-office-01` to `*-office-26`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+(`*-office-01` to `*-office-37`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
 Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
 
 | # | Patch | Tests |
@@ -32,9 +32,23 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 24 | `winex11-full-screen-window-at-its-monitor` | windows like the slides and the presenter view, on either of two monitors, with xfwm4: both stay where they were created (before, both ended at the monitor with the pointer) |
 | 25 | `uiautomationcore-event-added-twice` | a program with two windows, like PowerPoint and its list of monitors: frozen before, not after |
 | 26 | `win32u-winex11-second-monitor` | the layout reported for one and two monitors; a monitor plugged in and out with a program open, and with none |
+| 27 | `kernelbase-registry-notification-status` | the address given to the registry is still valid after the call returns (it was on the stack) |
+| 28 | `ntdll-valid-relative-security-descriptor` | 13 security descriptors, right and wrong ones |
+| 29 | `d2d1-combine-geometry` | shapes joined, cut and subtracted; 0 failures |
+| 30 | `ntdll-server-shutdown-connect` | programs opened while the previous server closes, before and after it answers |
+| 31 | `winex11-program-window-class` | the class of the window of each program, read in xfwm4 |
+| 32 | `dwrite-non-breaking-hyphen` | not tested on its own here |
+| 33 | `dwrite-family-replacement` | not tested on its own here |
+| 34 | `win32u-maximized-frame` | a window with its own title bar in xfwm4, compared pixel by pixel: before, the hidden frame was visible and a click arrived 4 pixels away |
+| 35 | `winex11-surface-flush-state` | menus with shadows and the slide show window: the same pictures as before; 60 menus in a row |
+| 36 | `sppc-not-supported` | the licensing functions that Wine does not have return an error, and no licence or grace period is made up |
+| 37 | `winex11-restore-maximized` | a maximized window minimized and restored by its own program, 6 times, and windows of other kinds |
 | FEX | `fex-arm64ec-entry-l1-lookup` | applies on FEX `76adaa0f`: x64 Clang and Python with the same output as before |
 
 Patches 15–17 gave no measurable gain with Office 365 (ARM64 hybrid, version 2108); 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
 
-Tests 1–8 and part of 15–20 ran on x86-64, 9–26 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9–14 and 22–26 were confirmed in use and 18–21 were
-measured; 15–17 are in use, without a gain; what patch 8 avoids has only been simulated.
+27–35 come from the official Soda 11.0-40 to 11.0-43 ([bottlesdevs/wine](https://github.com/bottlesdevs/wine); the number of each issue is in the patch); 34 and 35 are adapted to 14, 24 and 26. 37 is ours.
+With 36, `zz-sppc-application-policies` left the fork: it came from the official Soda 39 and told Office that its licence was always in a grace period.
+
+Tests 1–8, part of 15–20, 31, 34, 35 and 37 ran on x86-64, 9–30 and 36 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9–14 and 22–26 were confirmed in use and 18–21 were
+measured; 15–17 are in use, without a gain; 27–37 are in use since 31 December 2026; what patch 8 avoids has only been simulated.

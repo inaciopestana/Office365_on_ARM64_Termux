@@ -54,6 +54,8 @@ names can appear.
 | Something got worse in Office after an update | close Office and run `office365 soda previous`: it goes back to the Soda of before ([09](09-soda.md#going-back)). `office365 soda newest` returns |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
+| Office says that the product is not licensed | sign in again in *File → Account*. Office needs a Microsoft 365 subscription; since `soda-office365-r8` nothing here covers for a missing one ([09](09-soda.md#fixes-from-the-newer-official-soda-since-soda-office365-r8)) |
+| Dark strip around maximized windows, or the pointer a few pixels away from what it clicks | a Soda older than `soda-office365-r8`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
 | PowerPoint freezes when you open the list *Monitor*, or the slides and the presenter view appear on the same screen | a Soda older than `soda-office365-r7`: [update](12-stage-by-stage.md#only-soda-and-the-scripts-of-office) |
 | The slides open on the tablet and the presenter view on the external display | in PowerPoint, *Slide Show → Monitor* is set to the main monitor: choose *Automatic* ([10](10-install-office.md#present-on-an-external-display)) |
 | Icons of the ribbon without color, or border icons with loose dots | a Soda older than `soda-office365-r6`: [update](12-stage-by-stage.md#update-or-add-an-office-app-later) |
