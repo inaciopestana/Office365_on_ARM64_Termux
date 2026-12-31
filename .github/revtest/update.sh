@@ -7,7 +7,7 @@ cp scripts/chroot/chrome-launch /home/tab/chrome-launch; chown tab: /home/tab/ch
 cat > /tmp/u.sh <<'U'
 cd ~; export XDG_CURRENT_DESKTOP=XFCE DISPLAY=:9 XDG_RUNTIME_DIR=$HOME/run LANG=C.UTF-8; mkdir -p -m 700 run
 (Xvfb :9 -screen 0 1280x800x24 >/dev/null 2>&1 &); sleep 2
-curl -fsSL -o r1.zip https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r6/soda-office365-arm64.zip; mkdir z; (cd z; unzip -q ../r1.zip); R=$(bash z/*/install.sh | grep -oE '^RESULT(ADO)?: .*' | grep -oE '/[^ ]+' | head -1); echo "old runner: $R"
+curl -fsSL -o r1.zip https://github.com/inaciopestana/soda_arm64/releases/download/soda-office365-r7/soda-office365-arm64.zip; mkdir z; (cd z; unzip -q ../r1.zip); R=$(bash z/*/install.sh | grep -oE '^RESULT(ADO)?: .*' | grep -oE '/[^ ]+' | head -1); echo "old runner: $R"
 export FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu WINEDEBUG=-all WINEPREFIX=$HOME/.wine-office365
 WINEDLLOVERRIDES="winemenubuilder=d;mscoree=d;mshtml=d" $R/bin/wine wineboot -u >/dev/null 2>&1; $R/bin/wineserver -w; cp -r /tmp/fo/drive_c/. "$WINEPREFIX/drive_c/"
 python3 - <<'P'
@@ -20,12 +20,11 @@ cp /tmp/fo/focus.exe /tmp/fo/an.exe /tmp/fo/cfs.exe /tmp/fo/colors.ttf .
 W() { WINEDEBUG=-all WINEPREFIX=$HOME/.wine-office365 FEX_APP_CONFIG=$r/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$r/share/fex-emu timeout 90 "$r/bin/wine" "$@" 2>/dev/null | tr -d '\r'; }
 AN() { r="$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])')"; echo "  answers with $(basename "$r"): $(W ./an.exe | head -1) / $(W ./cfs.exe colors.ttf) / focus event: $(W ./focus.exe 0 | tail -1)"; WINEPREFIX=$HOME/.wine-office365 "$r/bin/wineserver" -k; WINEPREFIX=$HOME/.wine-office365 "$r/bin/wineserver" -w; }
 unset FEX_APP_CONFIG FEX_APP_CONFIG_LOCATION WINEDEBUG WINEPREFIX
-AN
 echo "@@ adjust"; python3 office/office365.py adjust --no-account --fonts none 2>&1 | tail -60
 echo "@@ again"; python3 office/office365.py adjust --no-account --fonts none 2>&1 | grep -i "soda\|runner\|STOP\|Error\|icons\|appear"
 O=.local/bin/office365
 N() { python3 -c 'import json,os;print("  config:",os.path.basename(json.load(open("/home/tab/.config/office365/config.json"))["runner"]))'; grep -o "soda-[^']*" .config/office365/environment.sh; ls .local/share/office365/runners .local/share/bottles/runners 2>/dev/null; }
-AN; N; echo "@@ previous, only the sixth one is here"; $O soda previous; echo "exit $?"; AN; N; $O soda newest | tail -1; AN
+N; echo "@@ previous, only r7 is here"; $O soda previous; echo "exit $?"; N; $O soda newest | tail -1
 P=$HOME/.wine-office365; stampof() { echo "  folder of $(tr -d '\r\n' < $P/.update-timestamp), Soda in use $(stat -c %Y "$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])')/share/wine/wine.inf")"; }
 cp /tmp/fo/cfs.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/WINWORD.EXE"
 for w in previous newest; do
@@ -33,6 +32,6 @@ for w in previous newest; do
   for i in $(seq 40); do sleep 3; pgrep -f install_mono > /dev/null && echo "  MONO is being installed"; jobs -r | grep -q launch || break; done; wait; sed 's/\x1b\[[0-9;]*m//g' launch-$w.log | grep "==>\|error" | cut -c1-160; stampof; ls -d "$P/drive_c/windows/mono" 2>&1 | tail -1
   s=$SECONDS; timeout 200 bash ~/.local/share/office365/launcher/launch.sh WINWORD > launch2.log 2>&1; echo "  second time: $((SECONDS - s)) s, $(grep -c 'up to date' launch2.log) updates"
 done
-echo "@@ clean, Enter"; printf '\n\n' | script -qec "$O clean" /dev/null | tail -8; N
+echo "@@ Mono anywhere: $(ls -d "$P/drive_c/windows/mono" 2>/dev/null || echo no)"; echo "@@ clean, Enter"; printf '\n\n' | script -qec "$O clean" /dev/null | tail -8; N
 U
 chmod 755 /tmp/u.sh; sudo -u tab -H bash /tmp/u.sh
