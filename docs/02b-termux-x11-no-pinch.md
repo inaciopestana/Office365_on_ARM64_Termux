@@ -18,7 +18,7 @@ desktop session driven by a keyboard cover. Pinch-zoom on the *on-screen* touch 
 |---|---|
 | Repository | [inaciopestana/termux-x11-no_pinch](https://github.com/inaciopestana/termux-x11-no_pinch) |
 | Branch | **`no-touchpad-pinch-defaults`** (everything; the one installed here). `no-touchpad-pinch` has only the touchpad change, and `master` is plain upstream |
-| Commit built | `afb65a0` (`30a54bd` for the older build) |
+| Commit built | `cee45fc` (`30a54bd` for the older build) |
 | Based on | upstream [termux/termux-x11](https://github.com/termux/termux-x11) `master` at `dc56088` (2026-11-10) |
 | Android package id | still `com.termux.x11`, so `ubuntu-chroot.sh` needs no change |
 | Patches in this repo, in this order | [`termux-x11-no-touchpad-pinch.patch`](../patches/termux-x11-no-touchpad-pinch.patch) (2 commits), [`termux-x11-defaults-author-settings.patch`](../patches/termux-x11-defaults-author-settings.patch), [`termux-x11-second-monitor.patch`](../patches/termux-x11-second-monitor.patch); all `git am`-ready |
@@ -60,7 +60,9 @@ The desktop of this installation is at 150%, for the small and dense screen of t
   tablet, [chooses its size when it opens](04-desktop-xfce-termux-x11.md#the-scale-of-inkscape).
 - The setting is *Preferences → Output → Scale of the desktop, %*: the scale to undo. The default is 150; **100 turns this off**. If you chose another scale for the desktop, `start` tells it to the app.
 - How: X has only one scale for all monitors, and Office reads it only when it opens. So the external display gets 1.5 times more pixels (1600x900 becomes 2400x1350, at most 3840x2160), and the GPU draws them
-  smaller. That is a bit more work for the GPU, and letters are slightly softer than a real 100%.
+  smaller, which is a bit more work for it.
+- **Sharpness.** A picture made smaller loses some of it. With the usual filter of GPUs letters were grey and uneven; since `cee45fc` a cubic filter does it, and the edges of small letters keep 92% to 96% of the
+  contrast of a real 100% (before, 86%; measured with the text editor of XFCE in 1920x1080). If you still find them tiring, 120 in that setting shows things at 125%, and 100 gives full sharpness, with things at 150%.
 - When Android only mirrors the tablet, nothing changes: it is the same picture.
 
 ### Wallpaper, panel and icons there
@@ -77,6 +79,9 @@ XFCE keeps all this by the name of the monitor. In the app of this repository th
 app, the main one gets another name on an external display: there it had no wallpaper, and icons could end up on the wrong screen. [`tab-second-screen`](../scripts/chroot/tab-second-screen) does the rest: before XFCE
 starts it writes the second panel and wallpaper in XFCE's settings, and during the session it follows the wallpaper.
 
+It also tells programs which part of each monitor the panels leave free. XFCE only gives one area for all the monitors, with the height of the one of the tablet: on a second monitor with another height, a maximized
+Word was cut some pixels above the panel. Wine, and so Office, reads the area of each monitor when a desktop publishes it (`_GTK_WORKAREAS_D0`), also with programs that were already open when the display was connected.
+
 ### How it works
 
 Android gives an app one window per display, and Termux:X11 has one X screen. The X server now has a second RandR output: the X screen grows to the right, and the app draws that part in another
@@ -84,7 +89,7 @@ window, on the external display. Programs see an ordinary extended desktop. Two 
 
 **Tested:** on the author's tablet, with a Samsung TV through wireless DeX (connected before and after `start`, dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
 displays ([`.github/second-monitor`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/no-touchpad-pinch-defaults/.github/second-monitor)): plugging and unplugging,
-other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, Wine seeing one monitor, then two, and the smaller drawing on both kinds of external display.
+other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, Wine seeing one monitor, then two, and the smaller drawing, with its filter, on both kinds of external display.
 The size of 100%, the wallpaper, the panel and the icons were confirmed on the tablet too, after tests with the XFCE of Ubuntu 26.04 and two simulated monitors. Not tested: displays connected by cable, and other brands.
 
 ## The older build
@@ -104,8 +109,8 @@ The two APKs from that run are stored in this repository: [`apk/`](../apk/) (wit
 
 ## The build used (recommended)
 
-[Run 53029600455](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/53029600455)
-(branch `no-touchpad-pinch-defaults`, commit `afb65a0`, 2026-12-31) also has the second monitor and other **default values**
+[Run 53043788449](https://github.com/inaciopestana/termux-x11-no_pinch/actions/runs/53043788449)
+(branch `no-touchpad-pinch-defaults`, commit `cee45fc`, 2026-12-31) also has the second monitor and other **default values**
 for 12 preferences (the file `lorie/src/main/res/xml/preferences.xml`). The two APKs are in [`apk/`](../apk/) with the suffix `-defaults`:
 
 - `termux-x11-universal-debug-defaults.apk`

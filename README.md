@@ -175,7 +175,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - the published Soda package: Soda's own tests plus the Office fixes, before
   [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8);
 - the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
-- the wallpaper, the panel and the icons with two monitors, in the XFCE of Ubuntu 26.04 (on a PC, with two simulated monitors): plugging, unplugging, a full-screen window over the panel, and changes made by hand;
+- the wallpaper, the panel and the icons with two monitors, in the XFCE of Ubuntu 26.04 (on a PC, with two simulated monitors): plugging, unplugging, a full-screen window over the panel, changes made by hand, and a maximized window like Office's, in Wine, on monitors of different heights;
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
