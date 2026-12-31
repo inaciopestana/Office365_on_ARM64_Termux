@@ -2,7 +2,8 @@
 # start                 -> opens the XFCE desktop (Termux:X11)
 # start run <command>   -> command as root in the chroot (e.g. start run apt update)
 # start root            -> root shell in the chroot
-# start stop | status | perf on|off|status | start [user]  (passed on to ubuntu-chroot.sh)
+# start start [user]    -> command line of Ubuntu, with your user, without the desktop
+# start stop | status | perf on|off|status  (passed on to ubuntu-chroot.sh)
 # WAKE=1 start          -> keeps Termux's wake lock while the desktop is open (optional)
 # KEEP_MOUNTED=1 start  -> does not unmount Ubuntu when the desktop closes (optional; the default is to unmount)
 #

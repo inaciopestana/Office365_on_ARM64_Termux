@@ -3,7 +3,8 @@
 #
 #   inkscape-scale          shows the scale of Inkscape
 #   inkscape-scale 125      changes it, from the next time it opens: text and icons at 125% (50 to 300; "off" = as Inkscape comes)
-#   inkscape-scale auto     the scale of the desktop, which is 150% unless another one was chosen (default)
+#   inkscape-scale auto     160% on the tablet, a bit more than the 150% of the desktop, and the scale of the desktop on an external display, where that
+#                           looks like 100% (docs/02b). With another scale of the desktop, in the same proportion (default)
 #
 # The desktop only enlarges the text of programs; Inkscape's icons stayed at 100%. This opens it with both at the same scale: the text through
 # GDK_DPI_SCALE, the icons through inkscape-scale.so (scripts/chroot/inkscape-scale).
@@ -13,14 +14,41 @@ if [ "${0##*/}" != inkscape-scale ] && { [ -z "${DISPLAY:-}" ] || [ ! -r "$L" ];
 # what the desktop already does: the size of the text (96 = 100%) and the whole number that GTK multiplies everything by
 DPI=$(xfconf-query -c xsettings -p /Xft/DPI 2>/dev/null); case $DPI in ''|*[!0-9]*|0) DPI=96 ;; esac
 W=$(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor 2>/dev/null); case $W in [1-4]) ;; *) W=1 ;; esac
-D=$((DPI * W * 100 / 96)); { [ "$D" -ge 50 ] && [ "$D" -le 300 ]; } || D=150
+D=$((DPI * W * 100 / 96)); { [ "$D" -ge 50 ] && [ "$D" -le 280 ]; } || D=150
+B=$((D * 16 / 15))
+
+# Will the window be on an external display? XFCE opens new windows on the monitor where the pointer is. The other case is the whole desktop on an external
+# display: the main monitor then has another size than the screen of the tablet, which ubuntu-chroot.sh writes down when the desktop opens
+external() {
+  local m name w h x y px py l s tl ts
+  m=$(xrandr 2>/dev/null | sed -nE 's/^([^ ]+) connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+).*/\1 \3 \4 \5 \6/p')
+  if [[ $m == *$'\n'* ]]; then
+    read -r px py < <(python3 -c 'import ctypes as c
+x=c.CDLL("libX11.so.6"); x.XOpenDisplay.restype=c.c_void_p; d=c.c_void_p(x.XOpenDisplay(None)); r=c.c_ulong; x.XDefaultRootWindow.restype=r
+v=[r(),r(),c.c_int(),c.c_int(),c.c_int(),c.c_int(),c.c_uint()]; x.XQueryPointer(d,r(x.XDefaultRootWindow(d)),*map(c.byref,v)); print(v[2].value,v[3].value)' 2>/dev/null)
+    while read -r name w h x y; do
+      [ "$name" != external ] || [ -z "${py:-}" ] || { [ "$px" -ge "$x" ] && [ "$px" -lt $((x + w)) ] && [ "$py" -ge "$y" ] && [ "$py" -lt $((y + h)) ] && return 0; }
+    done <<< "$m"
+  fi
+  read -r tl ts < /usr/local/share/tab-chroot/tablet-size || return 1
+  read -r name w h x y <<< "$m"; [ -n "${h:-}" ] || return 1
+  if [ "$w" -ge "$h" ]; then l=$w s=$h; else l=$h s=$w; fi
+  # a bit smaller is still the tablet, with the keyboard or a bar of Android on the screen
+  [ "$l" -gt $((tl * 101 / 100)) ] || [ "$l" -lt $((tl * 97 / 100)) ] || [ "$s" -gt $((ts * 101 / 100)) ] || [ "$s" -lt $((ts * 85 / 100)) ]
+} 2>/dev/null
+
 P=; [ ! -r "$S" ] || read -r P < "$S"
-A=; case $P in off) ;; ''|*[!0-9]*|????*) P=$D A=", like the desktop" ;; *) { [ "$P" -ge 50 ] && [ "$P" -le 300 ]; } || P=$D ;; esac
+A=; case $P in off) ;; ''|*[!0-9]*|????*) A=1 ;; *) { [ "$P" -ge 50 ] && [ "$P" -le 300 ]; } || A=1 ;; esac
+[ -z "$A" ] || { external && P=$D || P=$B; }
 
 if [ "${0##*/}" = inkscape-scale ]; then
   N=${1:-}; N=${N%\%}
-  [ -n "$N" ] || { [ "$P" = off ] && echo "Inkscape opens as it comes" || echo "Inkscape opens at $P%$A"; exit 0; }
-  [ "$N" != auto ] || { rm -f "$S"; echo "Inkscape will open at the scale of the desktop ($D% now), the next time"; exit 0; }
+  auto="$B% on the tablet and at $D% on an external display, where that looks like 100%"
+  if [ -z "$N" ]; then
+    if [ "$P" = off ]; then echo "Inkscape opens as it comes"; elif [ -n "$A" ]; then echo "Inkscape opens at $auto"; else echo "Inkscape opens at $P%"; fi
+    exit 0
+  fi
+  [ "$N" != auto ] || { rm -f "$S"; echo "Inkscape will open at $auto, the next time"; exit 0; }
   case $N in off) ;; *[!0-9]*|????*) N= ;; *) { [ "$N" -ge 50 ] && [ "$N" -le 300 ]; } || N= ;; esac
   [ -n "$N" ] || { echo "Usage: inkscape-scale [50 to 300, auto or off]" >&2; exit 1; }
   mkdir -p "${S%/*}" && echo "$N" > "$S" || exit 1

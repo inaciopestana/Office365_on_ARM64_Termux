@@ -85,6 +85,16 @@ Then go back to Termux. After a few seconds it should show this:
 - *something is still mounted*, or *another terminal is using Ubuntu*: leave Ubuntu in the other Termux sessions and type `start stop`;
 - the desktop does not respond and you cannot log out: press **Ctrl+C** in Termux. It closes everything in the same way.
 
+### Only the command line
+
+To open Ubuntu's command line with your user, without the desktop, or in another Termux session while the desktop is open:
+
+```sh
+start start
+```
+
+`exit` leaves it. If the desktop is not open, `start stop` then closes Ubuntu. For a root shell: `start root`.
+
 ## Which devices
 
 | | What it needs |
@@ -126,9 +136,9 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/DEVICE.md`](docs/DEVICE.md) | **Reference device**: the author's tablet (model, build, kernel, CPU), why its firmware must not be updated, and the list of other devices, with how to add yours |
 | [`docs/01-temporary-root-dfroot.md`](docs/01-temporary-root-dfroot.md) | Step 0: root, and the temporary one of the author's tablet |
 | [`docs/02-apps-and-termux.md`](docs/02-apps-and-termux.md) | Termux, Termux:X11, KernelSU and how to prepare them |
-| [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork: second monitor on an external display, no pinch-zoom on the touchpad (build, patches, install; APKs in `apk/`) |
-| [`docs/03-chroot-ubuntu-2604.md`](docs/03-chroot-ubuntu-2604.md) | How the chroot is built, with the safety decisions |
-| [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the other programs, the scale of Inkscape, the sudo "bridge", tweaks |
+| [`docs/02b-termux-x11-no-pinch.md`](docs/02b-termux-x11-no-pinch.md) | Termux:X11 fork: second monitor on an external display, with its own scale, wallpaper and panel; no pinch-zoom on the touchpad (build, patches, install; APKs in `apk/`) |
+| [`docs/03-chroot-ubuntu-2604.md`](docs/03-chroot-ubuntu-2604.md) | All the commands, how the chroot is built, the safety decisions, the `sudo` "bridge" |
+| [`docs/04-desktop-xfce-termux-x11.md`](docs/04-desktop-xfce-termux-x11.md) | XFCE, keyboard, theme, the other programs, the scale of Inkscape, icons in the title bars, tweaks |
 | [`docs/05-gpu-mesa-kgsl.md`](docs/05-gpu-mesa-kgsl.md) | Which GPUs are accelerated, **why a modified Mesa** (KGSL), version, how to check, how to update |
 | [`docs/06-storage-and-audio.md`](docs/06-storage-and-audio.md) | Internal/SD storage in the chroot and PulseAudio |
 | [`docs/07-chrome-and-claude.md`](docs/07-chrome-and-claude.md) | Chrome (exact command), Claude, ZapFast (WhatsApp), PdfCraft, R and RStudio in the chroot |
@@ -156,7 +166,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-31, the last day with Soda `soda-office365-r8`): the chroot, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, and everything there at 100% while the tablet stays at 150%.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, and the wallpaper and the panel there too.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
@@ -169,7 +179,8 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
 - the icons of doc, xls and ppt files in Thunar and on the desktop, with pictures made for the test in place of Office's;
 - ZapFast: installed from its repository, opened up to the code that links the phone (no account was linked), and its links opening in Chrome;
-- Inkscape, with screenshots of its toolbars, menus, panels and preferences at 100%, 125%, 150% and 200%;
+- Inkscape, with screenshots of its toolbars, menus, panels and preferences at 100%, 125%, 150% and 200%, and the scale it chooses on the tablet and on an external display (on a PC, with simulated monitors);
+- the icons in the title bars, with the real RStudio;
 - R and RStudio (stable and daily): new, updated and installed by hand before, under the refusal of an Android kernel, with plots and with compiled and ready-made packages;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
@@ -189,13 +200,13 @@ leaving the desktop, but only on a later try. That led to the cause: [a server o
 does. Word on the tablet then used the address chosen by the launcher in three openings out of three, and the list arrived in 7 s; the bad server did not come up in those minutes.
 
 **Simulated only, or not confirmed yet:** the look applied by default, unmounting at logout, installing with a choice of Office apps other than the default, `x11-prefs`, the keyboard and language choices,
-the wallpaper and the panel on the second monitor, and that monitor filling the whole external display.
+and the second monitor filling the whole external display.
 
 **Never done yet:**
 
 - any of this by someone other than the author;
 - Outlook, OneNote, Access and Publisher;
-- long use of the newest Soda: its last changes are from 25 December 2026;
+- long use of the newest Soda: `soda-office365-r8` is in use since 31 December 2026;
 - a device other than the author's: another Adreno GPU, one without Adreno, a root other than the temporary one of [step 0](#step-0--root);
 - work or school accounts, the microphone.
 

@@ -7,10 +7,10 @@ plus the Docklike `.rc` file. Properties of type `empty` in `xsettings.xml` mean
 | File | What it holds |
 |---|---|
 | `xsettings.xml` | DPI 144 (150%), `WindowScalingFactor` 1, cursor size 34, theme `Adwaita-dark`, icons `Papirus`; everything else left at XFCE defaults |
-| `xfce4-panel.xml` | one panel at the bottom, 49 px, 100% wide, locked: applications menu → Docklike → expanding separator → system tray → clock (`%d/%m/%Y`) |
+| `xfce4-panel.xml` | one panel at the bottom, 49 px, 100% wide, locked: applications menu → Docklike → expanding separator → system tray → clock (`%d/%m/%Y`). The second monitor gets a copy of it when the desktop opens ([docs/02b](../../docs/02b-termux-x11-no-pinch.md#wallpaper-panel-and-icons-there)) |
 | `docklike-4.rc` | Docklike: pinned `google-chrome` and `thunar`, icon size 47, indicator style 1. Thunar gets the icon of the home folder (`user-blue-home`) through a copy of its launcher in `~/.local/share/applications`, the same as Docklike's *Edit launcher* |
 | `xfwm4.xml` | theme `Default-xhdpi`, buttons `O\|SHMC`, windows centered, compositor **off**, 1 workspace |
-| `xfce4-desktop.xml` | wallpaper: Ubuntu 26.04's *Resolute Raccoon* (dimmed), from the package `ubuntu-wallpapers-resolute`; the image is not in this repository |
+| `xfce4-desktop.xml` | wallpaper: Ubuntu 26.04's *Resolute Raccoon* (dimmed), from the package `ubuntu-wallpapers-resolute`; the image is not in this repository. The second monitor follows it |
 | `pointers.xml`, `keyboards.xml` | pointer acceleration 1.7 for Termux:X11's mouse; Num Lock on |
 | `thunar.xml` | compact view, hidden files not shown (`Ctrl+H` shows them; the author's had them shown until 26 December 2026), 32 px side-pane icons |
 
