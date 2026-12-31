@@ -1,6 +1,6 @@
 #!/bin/bash
 # Test only: Inkscape on a desktop like the tablet's (2560x1600, 150%), with several sizes
-export DEBIAN_FRONTEND=noninteractive; W=$PWD; S=/usr/local/share/tab-chroot; mkdir -p $S; cp -r config/xfce $S/xfce; cp scripts/chroot/tab-theme $S/
+export DEBIAN_FRONTEND=noninteractive; W=$PWD; rm -f /dev/fuse; sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null; S=/usr/local/share/tab-chroot; mkdir -p $S; cp -r config/xfce $S/xfce; cp scripts/chroot/tab-theme $S/
 apt-get -y -qq install --no-install-recommends xfce4 xfce4-terminal dbus-x11 xauth x11-xserver-utils x11-utils x11-xkb-utils xkb-data fonts-dejavu-core adwaita-icon-theme gnome-themes-extra xvfb xdotool imagemagick inkscape procps gsettings-desktop-schemas dconf-gsettings-backend libglib2.0-bin >/tmp/apt.log 2>&1 || tail -3 /tmp/apt.log
 TAB_USER=tab ASSUME_YES=1 bash scripts/chroot/tab-apps xfce-config 2>&1 | tail -1
 cat > /tmp/s.sh <<'S'
@@ -13,7 +13,7 @@ cd ~; pref() { mkdir -p ~/.config/inkscape; cat > ~/.config/inkscape/preferences
 </inkscape>
 EOF
 }
-shot() { shift 0; name=$1; ( $2 inkscape ~/d.svg > $name.log 2>&1 & ); for i in $(seq 40); do w=$(xdotool search --onlyvisible --class inkscape 2>/dev/null | tail -1); [ -n "$w" ] && break; sleep 1; done; sleep 12; w=$(xdotool search --onlyvisible --name Inkscape | tail -1); xdotool windowactivate $w; xdotool key --window $w super; sleep 1; xdotool windowsize $w 2560 1540; xdotool windowmove $w 0 0; sleep 3; xdotool key ctrl+shift+f; sleep 2; xdotool key ctrl+shift+l; sleep 4; import -window root $name.png; echo "$name: $(xdotool getwindowname $w)"; head -3 $name.log; pkill -x inkscape; sleep 2; }
+shot() { shift 0; name=$1; ( $2 inkscape ~/d.svg > $name.log 2>&1 & ); for i in $(seq 40); do w=$(xdotool search --onlyvisible --class inkscape 2>/dev/null | tail -1); [ -n "$w" ] && break; sleep 1; done; sleep 12; w=$(xdotool search --onlyvisible --name Inkscape | tail -1); [ -n "$w" ] || { echo "$name: no window; $(pgrep -c inkscape) running"; head -12 $name.log; import -window root $name.png; return; }; xdotool windowactivate $w; xdotool key --window $w super; sleep 1; xdotool windowsize $w 2560 1540; xdotool windowmove $w 0 0; sleep 3; xdotool key ctrl+shift+f; sleep 2; xdotool key ctrl+shift+l; sleep 4; import -window root $name.png; echo "$name: $(xdotool getwindowname $w)"; head -3 $name.log; pkill -x inkscape; sleep 2; }
 echo '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"><g id="Camada" ><rect x="30" y="40" width="80" height="60" fill="#3584e4"/><circle cx="130" cy="150" r="40" fill="#e01b24"/></g></svg>' > d.svg
 pref 16 100; shot now ""; pref 20 100; shot p20 ""; pref 20 100; shot s125 "env GDK_DPI_SCALE=0.83333"; pref 24 100; shot s150 ""
 S
