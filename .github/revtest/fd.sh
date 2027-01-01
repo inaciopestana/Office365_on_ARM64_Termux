@@ -1,7 +1,7 @@
 # builds the file window of Ubuntu for ARM64 and tries it without Wine
 export DEBIAN_FRONTEND=noninteractive
 apt-get install -y -qq --no-install-recommends gcc libc6-dev pkg-config libgtk-3-dev libx11-dev xvfb xfwm4 xdotool imagemagick dbus-x11 python3 language-pack-gnome-pt adwaita-icon-theme fonts-dejavu-core x11-utils >/dev/null 2>&1 || exit 1
-mv /usr/bin/bwrap /usr/bin/bwrap.off     # Android has no user namespaces either
+sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo -u tab bwrap --unshare-all --ro-bind / / true && echo "bwrap ok"
 D=$PWD; cd office/source/file-dialog && sh build.sh || exit 1
 ls -l file-dialog; file file-dialog 2>/dev/null; ldd file-dialog | grep -c "=>"; readelf -V file-dialog | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -1
 install -m 755 file-dialog /usr/local/bin/file-dialog-test
