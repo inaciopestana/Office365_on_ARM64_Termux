@@ -93,7 +93,7 @@ It only installs what is **not already installed** (checked with `dpkg`), throug
 | `r` | R, set to install its packages already compiled | the signed apt repository of CRAN ([07](07-chrome-and-claude.md#r-and-rstudio)) |
 | `rstudio` | RStudio, the newest stable version for ARM64; brings R | the makers' `.deb`, SHA-256 checked ([07](07-chrome-and-claude.md#r-and-rstudio)) |
 | `inkscape` | Inkscape, for drawings and SVG files, with [text and icons at the same scale, 160% on the tablet](#the-scale-of-inkscape) | `inkscape` and the Python packages that its extensions use |
-| `scrcpy` | scrcpy, which shows and controls another Android device, with [the video decoded by the chip](14-scrcpy.md) on Adreno GPUs; and [Samsung DeX](14-scrcpy.md#samsung-dex-without-an-adapter), which shows the DeX of a rooted Galaxy with it | the `.deb` of [`scrcpy/`](../scrcpy/README.md), SHA-256 checked, and Ubuntu's `adb`, `zenity`, `python3-gi` and `gir1.2-gtk-3.0` |
+| `scrcpy` | scrcpy, which shows and controls another Android device, with [the video decoded by the chip](14-scrcpy.md) on Adreno GPUs; and [Samsung DeX](14-scrcpy.md#samsung-dex-without-an-adapter), which shows the DeX of a Galaxy, or its screen, with it | the `.deb` of [`scrcpy/`](../scrcpy/README.md), SHA-256 checked, and Ubuntu's `adb`, `zenity`, `python3-gi` and `gir1.2-gtk-3.0` |
 | `onedrive` | OneDrive as a folder and a bookmark in Thunar, on demand ([13](13-onedrive.md)); you sign in when you first open it | rclone's own `.deb` (SHA-256 checked) and `scripts/chroot/onedrive-folder` |
 
 `papirus` and `docklike` are in the list because the author's panel uses them ([config/xfce](../config/xfce/README.md)); deselect

@@ -148,7 +148,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/11-office-internals.md`](docs/11-office-internals.md) | How the launcher, the sign-in and each adjustment work |
 | [`docs/12-stage-by-stage.md`](docs/12-stage-by-stage.md) | The same installation by hand, answers without questions, updating, time and space measured |
 | [`docs/13-onedrive.md`](docs/13-onedrive.md) | OneDrive as a folder in Thunar: files are only downloaded when you open them |
-| [`docs/14-scrcpy.md`](docs/14-scrcpy.md) | scrcpy: another Android device in a window, with the video decoded by the chip (Termux:VA); and the DeX of a rooted Galaxy S9, without an HDMI adapter |
+| [`docs/14-scrcpy.md`](docs/14-scrcpy.md) | scrcpy: another Android device in a window, with the video decoded by the chip (Termux:VA); and Samsung DeX of a phone, without an HDMI adapter |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
 | [`apk/`](apk/) | APKs of the Termux:X11 fork (universal = the one in use, and sharedUid; `-defaults` = the recommended build, the others an older one) with SHA-256 |
 | [`patches/`](patches/) | The three patches of the Termux:X11 fork, on upstream `dc56088`: `termux-x11-no-touchpad-pinch.patch`, `termux-x11-defaults-author-settings.patch` (12 preference defaults) and `termux-x11-second-monitor.patch` |
@@ -188,7 +188,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - scrcpy and Termux:VA in a simulated Termux, new and on top of an installation where both were put by hand: `start` turns Termux:VA on and Ubuntu reaches it, scrcpy chooses the device, and everything is
   unmounted at the end. Without a real decoder nor a second device. The sound library of scrcpy
   was heard in a PulseAudio like Termux's;
-- Samsung DeX with a pretend phone, which talks as the real one did: its window, the list of phones, ntfy links, both ports, and the setting of the phone going back in every way out;
+- Samsung DeX with pretend phones, one that talks as the real Galaxy S9 did and one with Android 16 and 17: its window, the list of phones and the choices of each one, ntfy links, both ports, the virtual display, the mirror, root never used where it is off, and the setting of the phone going back in every way out;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
 - the file window of Ubuntu in Windows programs, with the published Soda and a program that imitates Office: open, save and replace in folders of Ubuntu, in Portuguese, and the one of Wine when it is chosen;

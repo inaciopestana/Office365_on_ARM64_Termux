@@ -1,15 +1,19 @@
 #!/usr/bin/python3
-"""Samsung DeX of a phone in a window of this device, without an HDMI adapter (tab-chroot; docs/14). It is /usr/local/bin/samsung-dex.
+"""Samsung DeX of a phone, or its own screen, in this device, without an HDMI adapter (tab-chroot; docs/14). It is /usr/local/bin/samsung-dex.
 
     samsung-dex                       the window of the menu: type an address, or click a saved phone
     samsung-dex 192.168.1.20:5555     opens DeX at once. Also with the name of a saved phone, or with an ntfy link
-        --windowed                    in a window, not in full screen (F11 changes it at any time)
+        --mirror                      shows the screen of the phone, in a window, and not DeX
+        --dex=virtual or --dex=pc     how DeX opens (below). Without this option: as saved for the phone, or else what its version of Android needs
+        --windowed                    DeX in a window, not in full screen (F11 changes it at any time)
         --size=2560x1600              the size of DeX; without this option, 1920x1200. --size=2560x1600/240 also makes things bigger (160 is the
                                       usual value), and --size=screen takes the size of the screen where this runs
         --report                      writes samsung-dex-report.zip in Download, with what the phone said
         anything else                 goes to scrcpy, for example --max-fps=30
 
-For a rooted Samsung with Android 10 and One UI 2.5 (tried on a Galaxy S9). Its system can show DeX on a PC ("DeX for PC"): it waits for the PC on a
+virtual: for One UI 8 (Android 16) or newer, without root. DeX opens by itself in a new virtual display, which scrcpy makes and shows.
+
+pc: for a rooted Samsung with Android 10 and One UI 2.5 (tried on a Galaxy S9). Its system can show DeX on a PC ("DeX for PC"): it waits for the PC on a
 port, asks a few questions (Wi-Fi Display, RTSP) and makes the screen of DeX. This program answers as the PC would, throws away the video that
 arrives, and shows that screen with scrcpy. Nothing is installed in the phone. One setting of DeX for PC changes for a few seconds and goes back.
 Closing the window closes DeX.
@@ -137,6 +141,7 @@ def connect(a):
         for _ in range(8):
             r = run("-s", a, "shell", "echo ok"); why = (r.stderr or said).strip()
             if r.stdout.strip() == "ok": return ""
+            if said.startswith("failed to connect") and port != "5555": return "it did not accept this device. If its Wireless debugging was never paired with this Ubuntu, do it once: adb pair"
             if "unauthorized" in why or "authenticate" in said: return "look at the screen of the phone: allow the debugging, and try again"
             if not said.startswith(("connected", "already")): break
             time.sleep(0.4)
@@ -147,8 +152,8 @@ def connect(a):
     except ValueError: return "this name cannot be an address"
 
 
-def adb(command, timeout=20):      # as root in the phone; a command without single quotes
-    try: r = subprocess.run(["adb", "-s", PHONE, "shell", "su -c '%s'" % command], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=timeout)
+def adb(command, timeout=20, root=True):      # as root in the phone, if not said otherwise; a command without single quotes
+    try: r = subprocess.run(["adb", "-s", PHONE, "shell", "su -c '%s'" % command if root else command], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired: return ""
     return (r.stdout + r.stderr).replace("\r", "")
 
@@ -308,37 +313,88 @@ def pointer():
     return shown, "\n".join(x[:900] for x in found) or "no pointer"
 
 
-def save_report(texts):
-    texts["logcat.txt"] = adb("logcat -d -b main,system,crash -t 12000 | grep -iE \"WifiDisplay|RemoteDisplay|WFD|DMS\\]|DesktopMode|DisplayManager|MediaCodec|mediaserver|AndroidRuntime|desktoplauncher|F DEBUG\" | tail -n 2500", 40)
+def save_report(texts, root=True):
+    texts["logcat.txt"] = adb("logcat -d -b main,system,crash -t 12000 | grep -iE \"WifiDisplay|RemoteDisplay|WFD|DMS\\]|Desktop|dex|DisplayManager|MediaCodec|mediaserver|AndroidRuntime|scrcpy|F DEBUG\" | tail -n 2500", 40, root)
+    texts["log.txt"] = "\n".join(LOG) + "\n"
     p = os.path.join("/mnt/sdcard/Download" if os.access("/mnt/sdcard/Download", os.W_OK) else os.path.expanduser("~"), "samsung-dex-report.zip")
     with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z: [z.writestr(n, t) for n, t in texts.items()]
     print("Report: " + p, flush=True)
 
 
-def dex(asked, options):
-    """Opens DeX and stays until it is closed. Stop, with the reason, when it does not work."""
+def scrcpy(f, *options): return subprocess.Popen(["scrcpy", "-s", PHONE, *options], stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+
+
+def judge(code, text):
+    log("scrcpy: %s\n%s" % (code, text))
+    if code == 2: raise Stop("The connection to the phone was lost")
+    if code: raise Stop("scrcpy ended with an error:\n" + "\n".join(text.splitlines()[-6:]))
+
+
+def show(options, report):
+    """scrcpy alone, until its window is closed."""
+    texts = {}
+    with tempfile.TemporaryFile("w+") as f:
+        scr = scrcpy(f, *options); t = time.time()
+        try:
+            while scr.poll() is None:
+                time.sleep(0.3)
+                if report and not texts and time.time() - t > 6: texts = {"displays.txt": adb("dumpsys display", root=False), "activities.txt": adb("dumpsys activity activities", root=False)}
+        finally:
+            for g in signal.SIGINT, signal.SIGTERM: signal.signal(g, signal.SIG_IGN)
+            if scr.poll() is None: scr.terminate(); scr.wait(8)      # it takes the virtual display away
+            f.seek(0); text = f.read()
+            if report: log("scrcpy\n" + text); save_report(dict(texts, **{"scrcpy.txt": text}), False)
+    judge(0 if scr.returncode == -15 else scr.returncode, text)
+
+
+def launch(asked, options):
+    """Finds the phone and opens what was chosen for it, until it is closed. Stop, with the reason, when it does not work."""
     global PHONE
     option = lambda o: o in options and not options.remove(o)
-    report, windowed = option("--report"), option("--windowed")
-    sizes = [o for o in options if o.startswith("--size=")]; options = [o for o in options if o not in sizes]
-    want = wanted(sizes[-1][7:] if sizes else "1920x1200")
-    saved = read(); entry = next((x for x in saved["saved"] if asked in (x["name"], x["address"])), None)
+    report, windowed, mirror = option("--report"), option("--windowed"), option("--mirror")
+    value = lambda name: [o for o in options if o.startswith(name)][-1:]
+    sizes, ways = value("--size="), value("--dex="); options = [o for o in options if not o.startswith(("--size=", "--dex="))]
+    want = wanted(sizes[0][7:] if sizes else "1920x1200"); way = ways[0][6:] if ways else ""
+    if way not in ("", "pc", "virtual"): raise Stop("--dex= takes virtual or pc")
+    saved = read(); entry = next((x for x in saved["saved"] if asked in (x["name"], x["address"])), {})
     try: a = entry["address"] if entry else clean(asked)
     except ValueError as e: raise Stop(str(e))
     step(1, "Looking for the phone"); why = []
-    for p in places(a, (entry or {}).get("seen", "")):
+    for p in places(a, entry.get("seen", "")):
         log("trying " + p); w = connect(p)
         if not w: PHONE = p; break
         why.append("%s: %s" % (p, w)); log(why[-1])
     else: raise Stop("The phone did not answer.\n" + "\n".join(why))
     log("connected to " + PHONE)
-    if entry and is_link(a) and entry.get("seen") != PHONE: entry["seen"] = PHONE; write(saved)
-    if adb("id -u").strip() != "0": raise Stop("The phone does not give root to adb: allow \"Shell\" in KernelSU or Magisk, and try again")
-    v = adb("getprop ro.build.version.sdk; getprop ro.build.version.sep; grep -ho dexforpc /vendor/etc/floating_feature.xml /system/etc/floating_feature.xml 2>/dev/null").split()
-    log("version of the phone: %s" % v)
+    if is_link(a) and entry and entry.get("seen") != PHONE: entry["seen"] = PHONE; write(saved)
+    sdk, sep, ui, android = [x.strip() for x in (adb("for x in sdk sep oneui release; do echo \"$(getprop ro.build.version.$x)\"; done", root=False) + "\n" * 4).split("\n")[:4]]
+    log("Android %s (%s), One UI %s (%s)" % (android, sdk, ui, sep)); old = (sdk, sep) == ("29", "110500")
+
+    if mirror or not way and entry.get("open") == "mirror":
+        step(5, "The screen of the phone is open. Close its window to leave")
+        return show(["--window-title=" + (entry.get("name") or "Phone"), *options], report)
+    way = way or entry.get("dex") or ("pc" if old else "virtual")
+    if way == "virtual":
+        if sdk.isdigit() and int(sdk) < 36:
+            raise Stop("The virtual display opens DeX only with One UI 8 (Android 16) or newer. This phone has Android %s" % android + (". With the pencil, allow root and choose DeX for PC" if old else ""))
+        adb("input keyevent 224", root=False)      # wakes it. While it is locked, DeX shows little and does not let you type
+        for _ in range(60):
+            if not re.search(r"\(current\):[^\n]*deviceLocked=1", adb("dumpsys trust", root=False)): break
+            if not _: step(2, "Unlock the phone")
+            time.sleep(1)
+        step(5, "DeX is open in %dx%d. Close its window to leave" % want[:2])
+        # from Android 17 on, without the desktop mode the programs of DeX do not open. What is open in DeX goes to the phone at the end, and is not lost
+        return show(["--new-display=%dx%d/%d" % want, *(["--vd-desktop-mode"] if sdk.isdigit() and int(sdk) >= 37 else []), "--no-vd-destroy-content", "--max-fps=60", "-b20M" if want[0] > 1920 else "-b12M",
+                     "--keep-active", "--mouse-bind=++++", "--window-title=Samsung DeX", *([] if windowed else ["--fullscreen"]), *options], report)
+    if entry.get("root") is False: raise Stop("DeX for PC needs root, and it is not allowed for this phone. Change it with the pencil")
     # the numbers of the calls below are the ones of this version. In another one they could be something else
-    if v[:2] != ["29", "110500"]: raise Stop("This works only with Android 10 and One UI 2.5 in the phone")
-    if "dexforpc" not in v: raise Stop("This phone does not have DeX for PC")
+    if not old: raise Stop("DeX for PC works here only with Android 10 and One UI 2.5. This phone has Android %s%s" % (android, ". With the pencil, choose the virtual display" if sdk.isdigit() and int(sdk) >= 36 else ""))
+    dex_for_pc(want, windowed, options, report)
+
+
+def dex_for_pc(want, windowed, options, report):
+    if adb("id -u").strip() != "0": raise Stop("The phone does not give root to adb: allow \"Shell\" in KernelSU or Magisk, and try again")
+    if "dexforpc" not in adb("grep -ho dexforpc /vendor/etc/floating_feature.xml /system/etc/floating_feature.xml 2>/dev/null"): raise Stop("This phone does not have DeX for PC")
     host = PHONE.rsplit(":", 1)[0]
     if not ipv4(host):
         m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", adb("ip -4 -o addr show wlan0"))
@@ -375,8 +431,8 @@ def dex(asked, options):
         if not done: log("The phone did not accept the size %dx%d. Going on with the one it has" % want[:2], True)
         step(5, "DeX is open%s. Close its window to leave" % (" in %dx%d" % want[:2] if done else ""))
         with tempfile.TemporaryFile("w+") as f:
-            scr = subprocess.Popen(["scrcpy", "-s", PHONE, "--display-id=" + n, "--no-audio", "--max-fps=60", "-b20M" if done and want[0] > 1920 else "-b12M", "--keep-active", "--mouse-bind=++++",
-                                    "--window-title=Samsung DeX", *([] if windowed else ["--fullscreen"]), *options], stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+            scr = scrcpy(f, "--display-id=" + n, "--no-audio", "--max-fps=60", "-b20M" if done and want[0] > 1920 else "-b12M", "--keep-active", "--mouse-bind=++++",
+                         "--window-title=Samsung DeX", *([] if windowed else ["--fullscreen"]), *options)
             time.sleep(3); setting_back()
             if done and not resize(n, want): log("the size changed again: %s" % (size(n),))
             shown, text = pointer(); texts["pointer.txt"] = "visible: %s\n%s\n" % (shown, text)
@@ -384,22 +440,21 @@ def dex(asked, options):
             while scr.poll() is None and not pc.closed.is_set(): time.sleep(0.3)
             by_phone = pc.closed.is_set()
             if scr.poll() is None: scr.terminate(); scr.wait(5)
-            f.seek(0); texts["scrcpy.txt"] = f.read(); log("scrcpy\n" + texts["scrcpy.txt"])
-        if by_phone: raise Stop("The phone closed DeX: " + pc.why)
-        if scr.returncode == 2: raise Stop("The connection to the phone was lost")
-        if scr.returncode: raise Stop("scrcpy ended with an error:\n" + "\n".join(texts["scrcpy.txt"].splitlines()[-6:]))
+            f.seek(0); texts["scrcpy.txt"] = f.read()
+        if by_phone: log("scrcpy\n" + texts["scrcpy.txt"]); raise Stop("The phone closed DeX: " + pc.why)
+        judge(scr.returncode, texts["scrcpy.txt"])
     finally:
         for g in signal.SIGINT, signal.SIGTERM: signal.signal(g, signal.SIG_IGN)      # the phone goes back to how it was, whatever happens
         if scr and scr.poll() is None: scr.terminate()
         setting_back(); pc.close(); time.sleep(1); log("disconnectDevice: " + adb("service call display 22").strip())
         log("video thrown away: %d packets, %.1f MB" % (pc.packets, pc.bytes / 1e6)); print("DeX closed in the phone", flush=True)
-        if report: save_report(dict(texts, **{"log.txt": "\n".join(LOG) + "\n"}))
+        if report: save_report(texts)
 
 
 def main(a):
     def leave(*_): raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, leave)
-    try: dex(a[0], a[1:])
+    try: launch(a[0], a[1:])
     except Stop as e: log(str(e)); print(e, file=sys.stderr, flush=True); return 1
     except KeyboardInterrupt: log("stopped"); return 130
     finally:
@@ -436,7 +491,7 @@ def window(options):
             self.plus = icon_button("list-add-symbolic", "Save a phone"); self.plus.connect("clicked", lambda *_: self.add_phone())
             self.open = Gtk.Button(label="Open DeX"); self.open.get_style_context().add_class("suggested-action"); self.open.connect("clicked", lambda *_: self.typed())
             self.top.pack_start(self.entry, True, True, 0); self.top.pack_start(self.open, False, False, 0); self.top.pack_start(self.plus, False, False, 0)
-            self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True); self.list.connect("row-activated", lambda _, r: self.start(r.phone["name"], r.phone["name"]))
+            self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True); self.list.connect("row-activated", lambda _, r: self.start(r.phone["name"], r.phone["name"], r.phone.get("open") == "mirror"))
             empty = label("Saved phones appear here. + adds one.", True, margin=14); empty.show(); self.list.set_placeholder(empty)
             self.scroll = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, min_content_height=60, max_content_height=340)
             self.scroll.add(self.list); box.pack_start(self.scroll, True, True, 0)
@@ -461,6 +516,7 @@ def window(options):
                 row = Gtk.ListBoxRow(); row.phone = p; b = Gtk.Box(spacing=8, margin=8); row.add(b)
                 names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); names.pack_start(label(p["name"]), False, False, 0)
                 where = re.sub(r"^https?://(.*/....).*", r"\1…", p["address"]) + (", " + p["seen"] if p.get("seen") else "") if is_link(p["address"]) else p["address"]
+                where = ("Mirror · " if p.get("open") == "mirror" else "DeX · ") + where
                 names.pack_start(label(where, True), False, False, 0); b.pack_start(names, True, True, 0)
                 for icon, tip, do in (("document-edit-symbolic", "Change", self.add_phone), ("user-trash-symbolic", "Remove from the list", self.remove_phone)):
                     x = icon_button(icon, tip); x.set_relief(Gtk.ReliefStyle.NONE); x.set_valign(Gtk.Align.CENTER); x.connect("clicked", lambda _, d=do, p=p: d(p)); b.pack_start(x, False, False, 0)
@@ -480,7 +536,22 @@ def window(options):
             where = Gtk.Entry(text=old["address"] if old else self.entry.get_text().strip(), activates_default=True, placeholder_text="192.168.1.20:5555 or https://ntfy.sh/your-topic")
             why = Gtk.Label(xalign=0, wrap=True, max_width_chars=44)
             for n, (t, e) in enumerate((("Name", name), ("Address or ntfy link", where))): g.attach(label(t), 0, n, 1, 1); g.attach(e, 1, n, 1, 1)
-            g.attach(why, 0, 2, 2, 1); d.show_all(); why.hide(); name.grab_focus()
+            # a phone saved before these choices existed: DeX for PC, with root. A new one: nothing that needs root
+            o = old or {"root": False, "dex": "virtual"}; radio = lambda text, first=None: Gtk.RadioButton.new_with_label_from_widget(first, text)
+            root = Gtk.CheckButton(label="Use root in this phone", active=o.get("root", True))
+            dex = radio("Samsung DeX"); mirror = radio("The screen of the phone, mirrored", dex); mirror.set_active(o.get("open") == "mirror")
+            virtual = radio("Virtual display: One UI 8 or newer"); pc = radio("DeX for PC: One UI 2.5, as in the Galaxy S9. Needs root", virtual); pc.set_active(o.get("dex", "pc") == "pc")
+            row = 2
+            for title, several in (("", [root]), ("A click opens", [dex, mirror]), ("DeX opens with", [virtual, pc])):
+                for k, x in enumerate(several):
+                    if not k: x.set_margin_top(8); g.attach(label(title, margin_top=8), 0, row, 1, 1)
+                    g.attach(x, 1, row, 1, 1); row += 1
+
+            def allowed(*_):
+                if not root.get_active() and pc.get_active(): virtual.set_active(True)
+                virtual.set_sensitive(dex.get_active()); pc.set_sensitive(dex.get_active() and root.get_active())
+            for x in root, dex: x.connect("toggled", allowed)
+            allowed(); g.attach(why, 0, row, 2, 1); d.show_all(); why.hide(); name.grab_focus()
             while d.run() == Gtk.ResponseType.OK:
                 n, s = name.get_text().strip(), read()
                 try:
@@ -488,7 +559,7 @@ def window(options):
                     if not n or n[0] == "-": raise ValueError("Give it a name")
                     if any(x["name"] == n for x in s["saved"]) and not (old and old["name"] == n): raise ValueError("There is already a phone with this name")
                 except ValueError as e: why.set_text(str(e)); why.show(); continue
-                new = {"name": n, "address": a}
+                new = {"name": n, "address": a, "open": "mirror" if mirror.get_active() else "dex", "root": root.get_active(), "dex": "pc" if pc.get_active() else "virtual"}
                 if old and old["address"] == a and old.get("seen"): new["seen"] = old["seen"]
                 i = next((i for i, x in enumerate(s["saved"]) if old and x["name"] == old["name"]), None)
                 if i is None: s["saved"].append(new)
@@ -501,10 +572,10 @@ def window(options):
             except ValueError as e: self.idle(str(e)); self.entry.grab_focus(); return
             s = read(); s["last"] = a; write(s); self.entry.set_text(a); self.start(a, a if not is_link(a) else "the phone of the link")
 
-        def start(self, a, name):
+        def start(self, a, name, mirror=False):
             if self.job: return
             for w in self.top, self.scroll: w.set_sensitive(False)
-            self.bottom.show(); self.spin.show(); self.spin.start(); self.cancel.show(); self.cancel.set_sensitive(True); self.text.set_text("Opening DeX of %s…" % name)
+            self.bottom.show(); self.spin.show(); self.spin.start(); self.cancel.show(); self.cancel.set_sensitive(True); self.text.set_text("Opening %s of %s…" % ("the screen" if mirror else "DeX", name))
             self.stopped = False; self.fit()
             self.job = subprocess.Popen([sys.executable, os.path.abspath(__file__), a, *options], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
             threading.Thread(target=self.follow, args=(self.job,), daemon=True).start()
@@ -515,7 +586,7 @@ def window(options):
 
         def says(self, x):
             m = re.match(r"\[(\d)/5\] (.*)", x)
-            if m and m[1] == "5": self.hide()      # DeX is on the screen
+            if m and m[1] == "5": self.hide()      # DeX, or the phone, is on the screen
             if not self.stopped: self.text.set_text(m[2] + "…" if m else x)
 
         def ended(self, code, why):
