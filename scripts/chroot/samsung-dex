@@ -1,0 +1,546 @@
+#!/usr/bin/python3
+"""Samsung DeX of a phone in a window of this device, without an HDMI adapter (tab-chroot; docs/14). It is /usr/local/bin/samsung-dex.
+
+    samsung-dex                       the window of the menu: type an address, or click a saved phone
+    samsung-dex 192.168.1.20:5555     opens DeX at once. Also with the name of a saved phone, or with an ntfy link
+        --windowed                    in a window, not in full screen (F11 changes it at any time)
+        --size=2560x1600              the size of DeX; without this option, 1920x1200. --size=2560x1600/240 also makes things bigger (160 is the
+                                      usual value), and --size=screen takes the size of the screen where this runs
+        --report                      writes samsung-dex-report.zip in Download, with what the phone said
+        anything else                 goes to scrcpy, for example --max-fps=30
+
+For a rooted Samsung with Android 10 and One UI 2.5 (tried on a Galaxy S9). Its system can show DeX on a PC ("DeX for PC"): it waits for the PC on a
+port, asks a few questions (Wi-Fi Display, RTSP) and makes the screen of DeX. This program answers as the PC would, throws away the video that
+arrives, and shows that screen with scrcpy. Nothing is installed in the phone. One setting of DeX for PC changes for a few seconds and goes back.
+Closing the window closes DeX.
+
+An ntfy link is for a phone whose address changes: the phone publishes it there, and the newest message with an address is used
+("local=192.168.1.20", "192.168.1.20:37123" or the JSON of KeepADB). Port 5555 goes first, and then the published one, if there is one.
+"""
+import ipaddress, json, os, re, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request, zipfile
+
+CONFIG = os.path.expanduser("~/.config/tab-chroot/samsung-dex.json")      # the saved phones. Whoever has an ntfy link can read it: only for its owner
+LOGFILE = os.path.expanduser("~/.cache/tab-chroot/samsung-dex.log")
+ICON = "/usr/local/share/tab-chroot/samsung-dex.svg"
+PORT = int(os.environ.get("WFD_PORT", "7236"))      # the one of DeX for PC
+PHONE = ""
+T0 = time.time(); LOG = []; LOCK = threading.Lock()
+
+
+class Stop(Exception):
+    """Something the person should read."""
+
+
+def log(text, show=False):
+    with LOCK: LOG.append("%7.2f  %s" % (time.time() - T0, text))
+    if show: print(text, flush=True)
+
+
+def step(n, text): log("[%d/5] %s" % (n, text), True)
+
+
+# ---------------------------------------------------------------- saved phones and addresses
+
+def read():
+    try:
+        with open(CONFIG) as f: d = json.load(f)
+        ok = [x for x in d.get("saved", []) if isinstance(x, dict) and x.get("name") and x.get("address")]
+        return {"last": str(d.get("last", "")), "saved": ok}
+    except (OSError, ValueError, AttributeError, TypeError): return {"last": "", "saved": []}
+
+
+def write(d):
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(CONFIG))      # made only for its owner
+    with os.fdopen(fd, "w") as f: json.dump(d, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, CONFIG)
+
+
+def is_link(a): return "/" in a
+
+
+def clean(a):
+    """What was typed, in one form: address:port, or https://server/topic. ValueError with the reason if it is neither."""
+    a = "".join(a.split())
+    if is_link(a):
+        m = re.fullmatch(r"(?:(https?|ntfy)://)?([A-Za-z0-9.-]+(?::\d{1,5})?)/([-_A-Za-z0-9]{1,64})(?:/(?:json|raw|sse)?)?(?:\?.*)?", a)
+        if not m: raise ValueError("An ntfy link looks like https://ntfy.sh/your-topic")
+        return "%s://%s/%s" % ("http" if m[1] == "http" else "https", m[2], m[3])
+    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9.-]*)(?::(\d{1,5}))?", a)
+    if not m or not 0 < int(m[2] or 5555) < 65536 or re.fullmatch(r"[\d.]+", m[1]) and not ipv4(m[1]): raise ValueError("An address looks like 192.168.1.20:5555")
+    return "%s:%d" % (m[1], int(m[2] or 5555))
+
+
+def ipv4(a):
+    try: return ipaddress.IPv4Address(a)
+    except ValueError: return None
+
+
+def published(title, text):
+    """The address and the port (0 if none) in a message of ntfy. Anybody who knows the topic can write there: nothing but a local address is taken."""
+    try: d = json.loads(text)
+    except ValueError: d = None
+    if isinstance(d, dict):      # KeepADB: {"method": "wlan-adb", "active": true, "endpoint": "192.168.1.20:37123"}
+        if d.get("active") is False: return None
+        text = str(d.get("endpoint") or "%s:%s" % (d.get("ip") or d.get("local") or "", d.get("port") or ""))
+    found = re.findall(r"(?i)\blocal\b\W{1,4}(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(?![\d.])", text) + re.findall(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(?![\d.])", text)
+    for a, port in found:
+        ip = ipv4(a)
+        if not ip or ip.is_global or ip.is_loopback or ip.is_multicast or ip.is_unspecified or ip.is_link_local: continue
+        alone = re.search(r"(?i)\bport[ae]?\b\W{0,4}(\d{2,5})\b", text)
+        port = int(port or (alone[1] if alone else 0))
+        return a, port if port < 65536 else 0
+    return None
+
+
+def ask_ntfy(link):
+    """(address, published port or 0, title) of the newest message with an address. The public server keeps each message for 12 hours."""
+    r = urllib.request.Request(link + "/json?poll=1&since=all", headers={"User-Agent": "samsung-dex"})
+    with urllib.request.urlopen(r, timeout=10) as f: lines = f.read(1 << 20).decode("utf-8", "replace").splitlines()
+    new = []
+    for x in lines:
+        try: m = json.loads(x)
+        except ValueError: continue
+        if not isinstance(m, dict) or m.get("event") != "message": continue
+        p = published(str(m.get("title", "")), str(m.get("message", "")))
+        if p: new.insert(0, (*p, str(m.get("title", ""))))
+    if not new: return None
+    host, port, title = new[0]
+    return host, port or next((p for h, p, _ in new if h == host and p), 0), title      # the port may be in an older message
+
+
+def places(a, seen=""):
+    """The addresses to try, in order, for what was typed or saved."""
+    if not is_link(a): return [a]
+    log("Reading the address in %s" % re.sub(r"(/....)[^/]*$", r"\1…", a), True)
+    try: p = ask_ntfy(a)
+    except (OSError, ValueError) as e:
+        log("ntfy: %s" % e); p = None
+        if not seen:
+            e = getattr(e, "reason", e); raise Stop("The ntfy link did not answer: %s" % (getattr(e, "strerror", "") or e))
+    found = ["%s:5555" % p[0]] + (["%s:%d" % p[:2]] if p[1] not in (0, 5555) else []) if p else []
+    if not found and not seen: raise Stop("There is no address in the ntfy link now. The phone has to publish it again (ntfy keeps it for 12 hours)")
+    if not found: log("No address there now. Trying the last one that worked, %s" % seen, True)
+    return found + [x for x in [seen] if x and x not in found]
+
+
+def connect(a):
+    """adb connected to this address? Otherwise, why not."""
+    host, port = a.rsplit(":", 1)
+    run = lambda *c: subprocess.run(["adb", *c], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=20)
+    try:
+        now = run("devices").stdout
+        if re.search(r"(?m)^%s\s+(offline|unauthorized)" % re.escape(a), now): run("disconnect", a)
+        elif re.search(r"(?m)^%s\s+device" % re.escape(a), now) and run("-s", a, "shell", "echo ok").stdout.strip() == "ok": return ""
+        socket.create_connection((host, int(port)), 4).close()      # adb itself would wait much longer
+        said = run("connect", a).stdout.strip()
+        for _ in range(8):
+            r = run("-s", a, "shell", "echo ok"); why = (r.stderr or said).strip()
+            if r.stdout.strip() == "ok": return ""
+            if "unauthorized" in why or "authenticate" in said: return "look at the screen of the phone: allow the debugging, and try again"
+            if not said.startswith(("connected", "already")): break
+            time.sleep(0.4)
+        return why or "adb did not connect"
+    except subprocess.TimeoutExpired: return "no answer"
+    except FileNotFoundError: raise Stop("adb is not installed: sudo apt install adb")
+    except OSError as e: return "no answer" if isinstance(e, TimeoutError) else (e.strerror or str(e)).lower()
+    except ValueError: return "this name cannot be an address"
+
+
+def adb(command, timeout=20):      # as root in the phone; a command without single quotes
+    try: r = subprocess.run(["adb", "-s", PHONE, "shell", "su -c '%s'" % command], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired: return ""
+    return (r.stdout + r.stderr).replace("\r", "")
+
+
+# ---------------------------------------------------------------- DeX
+
+class Pc:
+    """The side of the PC in the conversation."""
+    # 1920x1080 at 30 (bit 7), 1280x720 at 30 (bit 5) and 640x480 at 60 (bit 0, mandatory), H.264 constrained baseline, up to level 4.2
+    VIDEO = "38 00 01 10 000000a1 00000000 00000000 00 0000 0000 00 none none"
+
+    def __init__(self, host):
+        self.host, self.sock, self.cseq, self.waiting = host, None, 0, {}
+        self.url = "rtsp://%s/wfd1.0/streamid=0" % host; self.session = None
+        self.playing = threading.Event(); self.closed = threading.Event(); self.why = ""; self.packets = self.bytes = 0
+        for base in range(19000, 19200, 2):      # two ports in a row, for the video that will be thrown away
+            pair = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in "ab"]
+            try: pair[0].bind(("", base)); pair[1].bind(("", base + 1))
+            except OSError: [s.close() for s in pair]; continue
+            self.port, self.udp = base, pair; break
+        else: raise Stop("No free port for the video")
+        for s in self.udp:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+            threading.Thread(target=self.drain, args=(s,), daemon=True).start()
+
+    def drain(self, s):
+        while True:
+            try: n = len(s.recv(65536))
+            except OSError: return
+            self.packets += 1; self.bytes += n
+
+    def connect(self, limit):
+        end = time.time() + limit; error = None
+        while time.time() < end:
+            try: self.sock = socket.create_connection((self.host, PORT), 3); break
+            except OSError as e: error = e; time.sleep(0.4)
+        else: self.why = "the phone did not open the port %d (%s)" % (PORT, error); return False
+        self.sock.settimeout(None); log("connected to %s:%d" % (self.host, PORT))
+        threading.Thread(target=self.listen, daemon=True).start(); return True
+
+    def send(self, lines, body=""):
+        if body: lines = lines + ["Content-Type: text/parameters", "Content-Length: %d" % len(body)]
+        m = "\r\n".join(lines) + "\r\n\r\n" + body; log("PC -> phone\n" + m.rstrip())
+        try: self.sock.sendall(m.encode())
+        except OSError as e: log("could not send: %s" % e)
+
+    def request(self, method, url, *headers):
+        self.cseq += 1; self.waiting[self.cseq] = method
+        self.send(["%s %s RTSP/1.0" % (method, url), "CSeq: %d" % self.cseq, *headers])
+
+    def listen(self):
+        data = b""
+        try:
+            while True:
+                head, sep, rest = data.partition(b"\r\n\r\n")
+                size = re.search(rb"(?im)^content-length:\s*(\d+)", head); size = int(size[1]) if size else 0
+                if sep and len(rest) >= size:
+                    data = rest[size:]; self.receive(head.decode("latin-1"), rest[:size].decode("latin-1")); continue
+                more = self.sock.recv(65536)
+                if not more: self.why = self.why or "the phone closed the connection"; break
+                data += more
+        except OSError as e: self.why = self.why or str(e)
+        log("connection closed: " + self.why); self.closed.set()
+
+    def receive(self, head, body):
+        log("phone -> PC\n" + (head + "\n\n" + body).rstrip())
+        first, *rest = head.split("\r\n"); h = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in rest)}
+        n = h.get("cseq", "0")
+        if first.startswith("RTSP/"): return self.answered(first, h, self.waiting.pop(int(n), ""))
+        method = first.split(" ")[0]; ok = ["RTSP/1.0 200 OK", "CSeq: " + n]
+        if method == "OPTIONS":
+            self.send(ok + ["Public: org.wfa.wfd1.0, GET_PARAMETER, SET_PARAMETER"])
+            self.request("OPTIONS", "*", "Require: org.wfa.wfd1.0")
+        elif method == "GET_PARAMETER" and body.strip():
+            known = {"wfd_video_formats": self.VIDEO, "wfd_audio_codecs": "none", "wfd_content_protection": "none", "wfd_uibc_capability": "none",
+                     "wfd_client_rtp_ports": "RTP/AVP/UDP;unicast %d 0 mode=play" % self.port}
+            asked = [x.strip().rstrip(":") for x in body.split("\r\n") if x.strip()]
+            asked += [k for k in known if k not in asked and k != "wfd_uibc_capability"]      # the phone needs these in any case
+            self.send(ok, "".join("%s: %s\r\n" % (k, known[k]) for k in asked if k in known))
+        elif method == "SET_PARAMETER":
+            self.send(ok)
+            u = re.search(r"(?m)^wfd_presentation_URL:\s*(rtsp://\S+)", body); t = re.search(r"(?m)^wfd_trigger_method:\s*(\w+)", body)
+            if u: self.url = u[1]
+            if t and t[1] == "SETUP": self.request("SETUP", self.url, "Transport: RTP/AVP/UDP;unicast;client_port=%d-%d" % (self.port, self.port + 1))
+            elif t and t[1] in ("PLAY", "PAUSE", "TEARDOWN"): self.request(t[1], self.url, "Session: %s" % self.session)
+        else: self.send(ok)      # M16, "are you there?", and anything else
+
+    def answered(self, first, h, method):
+        if " 200 " not in first + " ": self.why = "the phone refused %s: %s" % (method, first); log(self.why); self.closed.set(); return
+        if method == "SETUP":
+            self.session = h.get("session", "").split(";")[0]; self.request("PLAY", self.url, "Session: " + self.session)
+        elif method == "PLAY": self.playing.set()
+
+    def close(self):
+        if self.sock and self.session and not self.closed.is_set():
+            self.why = "closed by this program"; self.request("TEARDOWN", self.url, "Session: " + self.session); self.closed.wait(2)
+        for s in [self.sock, *self.udp]:
+            try: s and s.close()
+            except OSError: pass
+
+
+def ask_for_dex(host):
+    """IDisplayManager.connectDevice(SemDeviceInfo), as the program DeX for PC of the phone does: type 2 (network), flags 4608 (DeX on PC)."""
+    null, zero = "i32 -1", "i32 0"
+    info = ["i32 1", null, "i32 2", null, "s16 " + host, 's16 "DeX Live"', zero, zero, "i32 4608", null, null, zero, zero, null, "i32 7",
+            "s16 %d" % PORT, null, null, null, null, zero, zero, null, zero, null]
+    return adb("service call display 21 " + " ".join(info))
+
+
+def state():
+    d = adb("dumpsys desktopmode"); g = lambda p: (re.search(p, d) or [None, ""])[1]
+    return {"screen": g(r"mConnectedDisplay=DisplayInfo\(id=(\d+), DEX_ON_PC"), "on": g(r"mDualModeEnabled=(\w+)") == "true", "display": g(r"mDesktopDisplayId=(-?\d+)"), "text": d}
+
+
+def wanted(asked):
+    """Width, height and density for DeX."""
+    m = re.fullmatch(r"(\d{3,4})x(\d{3,4})(?:/(\d{2,3}))?", asked)
+    if m: w, h = int(m[1]), int(m[2])
+    elif asked != "screen": raise Stop("The size should look like 2560x1600, 2560x1600/240 or screen")
+    else:      # the main one, when there are two
+        try: d = subprocess.run(["xrandr", "--current"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired): d = ""
+        x = re.search(r"(?m)^\S+ connected primary (\d+)x(\d+)", d) or re.search(r"(?m)^\S+ connected (\d+)x(\d+)", d) or re.search(r"current (\d+) x (\d+)", d)
+        w, h = sorted((int(x[1]), int(x[2])), reverse=True) if x else (1920, 1200)
+        if w > 2560: w, h = 2560, h * 2560 // w      # more than this is only more work for the phone
+    w, h = w // 8 * 8, h // 8 * 8      # the video is made of blocks of 8
+    return w, h, int(m[3]) if m and m[3] else max(120, round(160 * w / 1920))
+
+
+def size(n):
+    """The size and the density that the screen of DeX has now."""
+    d = adb("wm size -d %s; wm density -d %s" % (n, n)); a, b = re.findall(r"size: (\d+)x(\d+)", d), re.findall(r"density: (\d+)", d)
+    return (int(a[-1][0]), int(a[-1][1]), int(b[-1])) if a and b and int(a[-1][0]) else None
+
+
+def resize(n, want):
+    """The command of the phone itself for this. It is not written anywhere: DeX goes back to the size of the monitor the next time it opens."""
+    for _ in range(6):
+        now = size(n)
+        if now == want: return True
+        r = adb("cmd multiwindow dex-resolution %dx%d %d" % want).strip(); log("dex-resolution: " + r)
+        if not now and not r: return True      # accepted, and this phone does not say the size
+        time.sleep(0.6)
+    return size(n) == want
+
+
+STATE = "dexonpc_connection_state"      # 3: DeX on a PC. The phone reads it when DeX opens, and then leaves the pointer to the PC
+
+
+def pointer():
+    """The pointer that the phone draws: (is it visible?, what the phone says about it)."""
+    d = adb("dumpsys SurfaceFlinger"); found = re.findall(r"(?ms)^\+ \S* ?\(Sprite.*?(?=^\+ |^\S+ .*\n={3}|\Z)", d)
+    shown = False
+    for x in found:
+        f = re.search(r"flags=0x([0-9a-f]+)", x)
+        shown = shown or bool(f and not int(f[1], 16) & 1)
+    return shown, "\n".join(x[:900] for x in found) or "no pointer"
+
+
+def save_report(texts):
+    texts["logcat.txt"] = adb("logcat -d -b main,system,crash -t 12000 | grep -iE \"WifiDisplay|RemoteDisplay|WFD|DMS\\]|DesktopMode|DisplayManager|MediaCodec|mediaserver|AndroidRuntime|desktoplauncher|F DEBUG\" | tail -n 2500", 40)
+    p = os.path.join("/mnt/sdcard/Download" if os.access("/mnt/sdcard/Download", os.W_OK) else os.path.expanduser("~"), "samsung-dex-report.zip")
+    with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z: [z.writestr(n, t) for n, t in texts.items()]
+    print("Report: " + p, flush=True)
+
+
+def dex(asked, options):
+    """Opens DeX and stays until it is closed. Stop, with the reason, when it does not work."""
+    global PHONE
+    option = lambda o: o in options and not options.remove(o)
+    report, windowed = option("--report"), option("--windowed")
+    sizes = [o for o in options if o.startswith("--size=")]; options = [o for o in options if o not in sizes]
+    want = wanted(sizes[-1][7:] if sizes else "1920x1200")
+    saved = read(); entry = next((x for x in saved["saved"] if asked in (x["name"], x["address"])), None)
+    try: a = entry["address"] if entry else clean(asked)
+    except ValueError as e: raise Stop(str(e))
+    step(1, "Looking for the phone"); why = []
+    for p in places(a, (entry or {}).get("seen", "")):
+        log("trying " + p); w = connect(p)
+        if not w: PHONE = p; break
+        why.append("%s: %s" % (p, w)); log(why[-1])
+    else: raise Stop("The phone did not answer.\n" + "\n".join(why))
+    log("connected to " + PHONE)
+    if entry and is_link(a) and entry.get("seen") != PHONE: entry["seen"] = PHONE; write(saved)
+    if adb("id -u").strip() != "0": raise Stop("The phone does not give root to adb: allow \"Shell\" in KernelSU or Magisk, and try again")
+    v = adb("getprop ro.build.version.sdk; getprop ro.build.version.sep; grep -ho dexforpc /vendor/etc/floating_feature.xml /system/etc/floating_feature.xml 2>/dev/null").split()
+    log("version of the phone: %s" % v)
+    # the numbers of the calls below are the ones of this version. In another one they could be something else
+    if v[:2] != ["29", "110500"]: raise Stop("This works only with Android 10 and One UI 2.5 in the phone")
+    if "dexforpc" not in v: raise Stop("This phone does not have DeX for PC")
+    host = PHONE.rsplit(":", 1)[0]
+    if not ipv4(host):
+        m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", adb("ip -4 -o addr show wlan0"))
+        if not m: raise Stop("The phone is not on the Wi-Fi")
+        host = m[1]
+    before = state()
+    if before["screen"] or before["on"]: raise Stop("DeX is already on in the phone. Turn it off and try again")
+
+    texts, scr, was, pc = {"before.txt": before["text"]}, None, None, Pc(host)
+
+    def setting_back():
+        nonlocal was
+        if was is None: return
+        adb("settings put system %s %s" % (STATE, was) if was.isdigit() else "settings delete system " + STATE); log("%s is %s again" % (STATE, was)); was = None
+    try:
+        step(2, "Asking the phone for DeX")
+        was = adb("settings get system " + STATE).strip(); was = "0" if was == "3" else was; adb("settings put system %s 3" % STATE)
+        r = ask_for_dex(host).strip(); log("connectDevice: " + r)
+        if not re.match(r"Result: Parcel\(\s*(0x00000000:\s*)?00000000", r): raise Stop("The phone refused the request:\n" + r[:300])
+        step(3, "Answering as the PC")
+        if not pc.connect(15): raise Stop("It did not work: " + pc.why)
+        end = time.time() + 25
+        while time.time() < end and not pc.playing.is_set() and not pc.closed.is_set(): time.sleep(0.1)
+        if not pc.playing.is_set(): raise Stop("It did not work: " + (pc.why or "the conversation stopped in the middle"))
+        step(4, "Waiting for DeX to open"); end = time.time() + 30; s = {}
+        while time.time() < end and not pc.closed.is_set():
+            s = state()
+            if s["on"] and int(s["display"] or -1) > 0: break
+            time.sleep(0.7)
+        texts["during.txt"] = s.get("text", ""); n = s.get("display") if s.get("on") else ""
+        if report: texts["displays.txt"] = adb("dumpsys display")
+        if not n or int(n) <= 0: raise Stop("The screen of DeX did not appear" + (": " + pc.why if pc.closed.is_set() else ""))
+        log("size before: %s, wanted: %s" % (size(n), want)); done = resize(n, want); log("size now: %s" % (size(n),))
+        if not done: log("The phone did not accept the size %dx%d. Going on with the one it has" % want[:2], True)
+        step(5, "DeX is open%s. Close its window to leave" % (" in %dx%d" % want[:2] if done else ""))
+        with tempfile.TemporaryFile("w+") as f:
+            scr = subprocess.Popen(["scrcpy", "-s", PHONE, "--display-id=" + n, "--no-audio", "--max-fps=60", "-b20M" if done and want[0] > 1920 else "-b12M", "--keep-active", "--mouse-bind=++++",
+                                    "--window-title=Samsung DeX", *([] if windowed else ["--fullscreen"]), *options], stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+            time.sleep(3); setting_back()
+            if done and not resize(n, want): log("the size changed again: %s" % (size(n),))
+            shown, text = pointer(); texts["pointer.txt"] = "visible: %s\n%s\n" % (shown, text)
+            if shown: adb("service call input 55 i32 2")      # what the phone itself does when the key F7 of a keyboard turns the touchpad off
+            while scr.poll() is None and not pc.closed.is_set(): time.sleep(0.3)
+            by_phone = pc.closed.is_set()
+            if scr.poll() is None: scr.terminate(); scr.wait(5)
+            f.seek(0); texts["scrcpy.txt"] = f.read(); log("scrcpy\n" + texts["scrcpy.txt"])
+        if by_phone: raise Stop("The phone closed DeX: " + pc.why)
+        if scr.returncode == 2: raise Stop("The connection to the phone was lost")
+        if scr.returncode: raise Stop("scrcpy ended with an error:\n" + "\n".join(texts["scrcpy.txt"].splitlines()[-6:]))
+    finally:
+        for g in signal.SIGINT, signal.SIGTERM: signal.signal(g, signal.SIG_IGN)      # the phone goes back to how it was, whatever happens
+        if scr and scr.poll() is None: scr.terminate()
+        setting_back(); pc.close(); time.sleep(1); log("disconnectDevice: " + adb("service call display 22").strip())
+        log("video thrown away: %d packets, %.1f MB" % (pc.packets, pc.bytes / 1e6)); print("DeX closed in the phone", flush=True)
+        if report: save_report(dict(texts, **{"log.txt": "\n".join(LOG) + "\n"}))
+
+
+def main(a):
+    def leave(*_): raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, leave)
+    try: dex(a[0], a[1:])
+    except Stop as e: log(str(e)); print(e, file=sys.stderr, flush=True); return 1
+    except KeyboardInterrupt: log("stopped"); return 130
+    finally:
+        try:
+            os.makedirs(os.path.dirname(LOGFILE), exist_ok=True)
+            with open(LOGFILE, "w") as f: f.write("\n".join(LOG) + "\n")
+        except OSError: pass
+    return 0
+
+
+# ---------------------------------------------------------------- the window of the menu
+
+def window(options):
+    import gi
+    gi.require_version("Gdk", "3.0"); gi.require_version("Gtk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk, Pango
+
+    def label(text, dim=False, **k):
+        x = Gtk.Label(label=text, xalign=0, **k); x.set_ellipsize(Pango.EllipsizeMode.END)
+        if dim: x.get_style_context().add_class("dim-label")
+        return x
+
+    def icon_button(name, tip):
+        b = Gtk.Button.new_from_icon_name(name, Gtk.IconSize.BUTTON); b.set_tooltip_text(tip); return b
+
+    class Win(Gtk.Window):
+        def __init__(self):
+            super().__init__(title="Samsung DeX", default_width=460, border_width=14, window_position=Gtk.WindowPosition.CENTER)
+            self.job = None; self.stopped = False
+            if os.path.exists(ICON): self.set_icon_from_file(ICON)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10); self.add(box)
+            self.top = Gtk.Box(spacing=6); box.pack_start(self.top, False, False, 0)
+            self.entry = Gtk.Entry(text=read()["last"], placeholder_text="192.168.1.20:5555", activates_default=False); self.entry.connect("activate", lambda *_: self.typed())
+            self.plus = icon_button("list-add-symbolic", "Save a phone"); self.plus.connect("clicked", lambda *_: self.add_phone())
+            self.open = Gtk.Button(label="Open DeX"); self.open.get_style_context().add_class("suggested-action"); self.open.connect("clicked", lambda *_: self.typed())
+            self.top.pack_start(self.entry, True, True, 0); self.top.pack_start(self.open, False, False, 0); self.top.pack_start(self.plus, False, False, 0)
+            self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True); self.list.connect("row-activated", lambda _, r: self.start(r.phone["name"], r.phone["name"]))
+            empty = label("Saved phones appear here. + adds one.", True, margin=14); empty.show(); self.list.set_placeholder(empty)
+            self.scroll = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, min_content_height=60, max_content_height=340)
+            self.scroll.add(self.list); box.pack_start(self.scroll, True, True, 0)
+            self.bottom = Gtk.Box(spacing=8); box.pack_start(self.bottom, False, False, 0)
+            self.spin = Gtk.Spinner(); self.text = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=44, selectable=True, can_focus=False)
+            self.cancel = Gtk.Button(label="Cancel"); self.cancel.connect("clicked", lambda *_: self.stop())
+            self.bottom.pack_start(self.spin, False, False, 0); self.bottom.pack_start(self.text, True, True, 0); self.bottom.pack_end(self.cancel, False, False, 0)
+            self.connect("delete-event", self.closing); self.fill(); self.show_all(); self.idle("")
+            if not self.entry.get_text(): self.set_focus(None)      # so that the example can be read
+
+        def idle(self, text):
+            for w in self.top, self.scroll: w.set_sensitive(True)
+            self.spin.stop(); self.spin.hide(); self.cancel.hide(); self.text.set_text(text); self.bottom.set_visible(bool(text)); self.fit()
+
+        def fit(self):
+            def do(): w = self.get_size()[0]; self.resize(w, max(1, self.get_preferred_height_for_width(w)[1]))      # the list does not shrink to make room for the message
+            GLib.idle_add(do)
+
+        def fill(self):
+            for r in self.list.get_children(): self.list.remove(r)
+            for p in read()["saved"]:
+                row = Gtk.ListBoxRow(); row.phone = p; b = Gtk.Box(spacing=8, margin=8); row.add(b)
+                names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); names.pack_start(label(p["name"]), False, False, 0)
+                where = re.sub(r"^https?://(.*/....).*", r"\1…", p["address"]) + (", " + p["seen"] if p.get("seen") else "") if is_link(p["address"]) else p["address"]
+                names.pack_start(label(where, True), False, False, 0); b.pack_start(names, True, True, 0)
+                for icon, tip, do in (("document-edit-symbolic", "Change", self.add_phone), ("user-trash-symbolic", "Remove from the list", self.remove_phone)):
+                    x = icon_button(icon, tip); x.set_relief(Gtk.ReliefStyle.NONE); x.set_valign(Gtk.Align.CENTER); x.connect("clicked", lambda _, d=do, p=p: d(p)); b.pack_start(x, False, False, 0)
+                self.list.add(row)
+            self.list.show_all(); self.fit()
+
+        def remove_phone(self, p):
+            d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, text="Remove %s from the list?" % p["name"])
+            d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Remove", Gtk.ResponseType.OK); ok = d.run() == Gtk.ResponseType.OK; d.destroy()
+            if ok: s = read(); s["saved"] = [x for x in s["saved"] if x["name"] != p["name"]]; write(s); self.fill()
+
+        def add_phone(self, old=None):
+            d = Gtk.Dialog(title="Change" if old else "Save a phone", transient_for=self, modal=True, resizable=False)
+            d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK); d.set_default_response(Gtk.ResponseType.OK)
+            g = Gtk.Grid(row_spacing=8, column_spacing=10, border_width=14); d.get_content_area().add(g)
+            name = Gtk.Entry(text=old["name"] if old else "", activates_default=True, width_chars=34, placeholder_text="My phone")
+            where = Gtk.Entry(text=old["address"] if old else self.entry.get_text().strip(), activates_default=True, placeholder_text="192.168.1.20:5555 or https://ntfy.sh/your-topic")
+            why = Gtk.Label(xalign=0, wrap=True, max_width_chars=44)
+            for n, (t, e) in enumerate((("Name", name), ("Address or ntfy link", where))): g.attach(label(t), 0, n, 1, 1); g.attach(e, 1, n, 1, 1)
+            g.attach(why, 0, 2, 2, 1); d.show_all(); why.hide(); name.grab_focus()
+            while d.run() == Gtk.ResponseType.OK:
+                n, s = name.get_text().strip(), read()
+                try:
+                    a = clean(where.get_text())
+                    if not n or n[0] == "-": raise ValueError("Give it a name")
+                    if any(x["name"] == n for x in s["saved"]) and not (old and old["name"] == n): raise ValueError("There is already a phone with this name")
+                except ValueError as e: why.set_text(str(e)); why.show(); continue
+                new = {"name": n, "address": a}
+                if old and old["address"] == a and old.get("seen"): new["seen"] = old["seen"]
+                i = next((i for i, x in enumerate(s["saved"]) if old and x["name"] == old["name"]), None)
+                if i is None: s["saved"].append(new)
+                else: s["saved"][i] = new
+                write(s); self.fill(); break
+            d.destroy()
+
+        def typed(self):
+            try: a = clean(self.entry.get_text())
+            except ValueError as e: self.idle(str(e)); self.entry.grab_focus(); return
+            s = read(); s["last"] = a; write(s); self.entry.set_text(a); self.start(a, a if not is_link(a) else "the phone of the link")
+
+        def start(self, a, name):
+            if self.job: return
+            for w in self.top, self.scroll: w.set_sensitive(False)
+            self.bottom.show(); self.spin.show(); self.spin.start(); self.cancel.show(); self.cancel.set_sensitive(True); self.text.set_text("Opening DeX of %s…" % name)
+            self.stopped = False; self.fit()
+            self.job = subprocess.Popen([sys.executable, os.path.abspath(__file__), a, *options], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+            threading.Thread(target=self.follow, args=(self.job,), daemon=True).start()
+
+        def follow(self, c):
+            for x in c.stdout: GLib.idle_add(self.says, x.rstrip("\n"))
+            why = c.stderr.read().strip(); GLib.idle_add(self.ended, c.wait(), "\n".join(why.splitlines()[-8:]))
+
+        def says(self, x):
+            m = re.match(r"\[(\d)/5\] (.*)", x)
+            if m and m[1] == "5": self.hide()      # DeX is on the screen
+            if not self.stopped: self.text.set_text(m[2] + "…" if m else x)
+
+        def ended(self, code, why):
+            self.job = None
+            if code == 0: return Gtk.main_quit()
+            if self.stopped == "leave": return Gtk.main_quit()
+            self.fill(); self.idle("" if self.stopped else why or "It did not work")
+            self.present()
+
+        def stop(self, how="cancel"):
+            self.stopped = how; self.text.set_text("Closing…"); self.cancel.set_sensitive(False)
+            if self.job: self.job.terminate()
+
+        def closing(self, *_):
+            if not self.job: Gtk.main_quit(); return False
+            self.stop("leave"); return True      # the phone goes back to how it was first
+
+    GLib.set_prgname("samsung-dex"); Gdk.set_program_class("samsung-dex")
+    try: gi.require_version("GLibUnix", "2.0"); from gi.repository import GLibUnix; on_signal = GLibUnix.signal_add
+    except (ImportError, AttributeError, ValueError): on_signal = GLib.unix_signal_add      # its name before PyGObject 3.52
+    w = Win(); on_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: w.closing() or False); Gtk.main()
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] in (["-h"], ["--help"]): print(__doc__.strip())
+    elif args and not args[0].startswith("-"): sys.exit(main(args))
+    else: window(args)

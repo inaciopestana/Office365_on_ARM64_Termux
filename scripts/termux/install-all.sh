@@ -88,7 +88,7 @@ case ",$APPS," in *,all,*|*,r,*) { exists /usr/bin/R && exists /usr/local/share/
 # RStudio has no apt repository: an update looks for a newer stable version. Not again if it has just been installed or looked at (last hour)
 case ",$APPS," in *,all,*|*,rstudio,*) [ -n "$(as_root "find $R/usr/local/bin/rstudio -mmin -60 2>/dev/null")" ] || as_root "$V APPS=rstudio sh $S apps" </dev/null || echo "warning: RStudio was not installed or updated; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,inkscape,*) exists /usr/local/bin/inkscape || as_root "$V APPS=inkscape sh $S apps" </dev/null || echo "warning: Inkscape was not installed; everything else works without it" ;; esac
-case ",$APPS," in *,all,*|*,scrcpy,*) { exists /usr/bin/scrcpy && exists /usr/local/bin/scrcpy; } || as_root "$V APPS=scrcpy sh $S apps" </dev/null || echo "warning: scrcpy was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,scrcpy,*) { exists /usr/bin/scrcpy && exists /usr/local/bin/scrcpy && exists /usr/local/bin/samsung-dex; } || as_root "$V APPS=scrcpy sh $S apps" </dev/null || echo "warning: scrcpy, or its Samsung DeX, was not installed; everything else works without it" ;; esac
 # sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme, the second
 # monitor and the icons in the title bars: on the 31st
 exists /usr/local/share/tab-chroot/integration-5 || as_root "$V sh $S integration" </dev/null || echo "warning: the sound of some programs (docs/06) and the second monitor (docs/02b) were not set up; run the installation command again"

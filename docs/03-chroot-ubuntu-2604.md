@@ -21,7 +21,7 @@ The Termux `start` command is just a shortcut to it (see [04](04-desktop-xfce-te
 | `keyboard` / `chrome-language` | yes | Keyboard layout ([04](04-desktop-xfce-termux-x11.md)) / Chrome's language ([07](07-chrome-and-claude.md)) |
 | `xfce-config` | yes | Applies the author's XFCE layout ([04](04-desktop-xfce-termux-x11.md)) |
 | `integration` | yes | Sound for ALSA programs ([06](06-storage-and-audio.md)), the dark preference for programs that follow the system, wallpaper, panel and room for maximized windows on the second monitor ([02b](02b-termux-x11-no-pinch.md#wallpaper-panel-and-icons-there)), whole icons in the title bars and Windows' own files hidden in Thunar ([04](04-desktop-xfce-termux-x11.md)), the `wine` command ([09](09-soda.md#other-windows-programs-the-wine-command)). Part of `desktop-install` |
-| `refresh` | yes | Gives the installed commands (`inkscape`, `scrcpy`, `wine`, `tab-theme`…) the version of this repository; the installation command does it at each update |
+| `refresh` | yes | Gives the installed commands (`inkscape`, `scrcpy`, `samsung-dex`, `wine`, `tab-theme`…) the version of this repository; the installation command does it at each update |
 | `x11-prefs` | yes | Applies the recommended Termux:X11 settings ([02b](02b-termux-x11-no-pinch.md)) |
 | `office` | yes | Installs the dependencies of Office and prepares its installation in the desktop ([10](10-install-office.md)) |
 | `purge` | yes | Deletes the rootfs (refuses if anything is mounted; asks for "YES") |
