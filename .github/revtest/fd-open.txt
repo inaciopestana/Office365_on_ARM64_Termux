@@ -1,0 +1,21 @@
+mode|open
+multiple
+folder|/home/tab/Documents|
+filter|Todos os Documentos do Word (*.docx;*.docm;*.dotx;*.dotm;*.doc;*.dot;*.htm;*.html;*.rtf;*.mht;*.mhtml;*.xml;*.odt;*.pdf)|*.docx;*.docm;*.dotx;*.doc;*.rtf;*.pdf
+filter|Todos os Arquivos (*.*)|*.*
+filter|Documentos do Word (*.docx)|*.docx
+type|0
+controls
+title|Abrir
+accept|&Abrir
+control|100|menu|3|Ferramen&tas
+item|1|3|&Mapear Unidade de Rede...
+item|2|1|Escondido
+item|3|2|Desligado
+control|300|dropdown|3|
+item|301|3|&Abrir
+item|302|3|Abrir como &Somente leitura
+item|303|3|Abrir como &Cópia
+item|304|2|Abrir no &Navegador
+end
+show

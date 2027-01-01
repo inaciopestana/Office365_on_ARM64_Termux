@@ -1,0 +1,17 @@
+mode|save
+folder|/home/tab/Documents|
+filter|Todos os Documentos do Word (*.docx;*.docm;*.dotx;*.dotm;*.doc;*.dot;*.htm;*.html;*.rtf;*.mht;*.mhtml;*.xml;*.odt;*.pdf)|*.docx;*.docm;*.dotx;*.doc;*.rtf;*.pdf
+filter|Todos os Arquivos (*.*)|*.*
+filter|Documentos do Word (*.docx)|*.docx
+type|2
+name|Relatório.docx
+controls
+title|Salvar como
+accept|Sa&lvar
+control|100|menu|3|Ferramen&tas
+item|1|3|&Mapear Unidade de Rede...
+item|2|1|Escondido
+item|3|2|Desligado
+control|200|check|3|Salvar &miniatura|0
+end
+show

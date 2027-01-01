@@ -45,8 +45,8 @@ cover only the monitor they are on. In PowerPoint, the slides go to the external
 - Mouse, touch and keyboard work on both displays.
 - Connect the display before or after you type `start`. After it, the window can take some seconds to appear: DeX probably puts its own desktop above windows that open while it is starting, so the app
   opens the window again when it is covered or closed in the first minute, unless you have already used it. Builds before `93f9fd7` only worked when the display was connected first.
-- The monitor has the size of that window. On a wireless TV through Samsung DeX it opened as a small one (864x545 on a display of 1600x900) instead of filling the TV. Builds since `93f9fd7` ask
-  Android and DeX for the full screen; whether DeX grants it was not confirmed yet. Making the window bigger by hand makes the monitor bigger.
+- The monitor has the size of that window. In the first builds it opened as a small one on a wireless TV through Samsung DeX (864x545 on a display of 1600x900). Builds since `93f9fd7` ask
+  Android and DeX for the full screen, and on 31 December 2026 the window had the whole 1920x1080 of the display on the author's tablet. If it opens small on yours, making it bigger by hand makes the monitor bigger.
 - Displays above 3440x1600 are drawn at half the resolution, to spare the GPU, before the scale below is applied.
 - The order is fixed: the display settings of XFCE cannot move or resize the monitors. XFCE would ask what to do with each new display; `start` turns that question off, unless you have
   chosen something in *Settings → Display → Advanced*. On a desktop that is already open: `xfconf-query -c displays -p /Notify -n -t int -s 0`.
@@ -90,7 +90,8 @@ window, on the external display. Programs see an ordinary extended desktop. Two 
 **Tested:** on the author's tablet, with a Samsung TV through wireless DeX (connected before and after `start`, dragging windows, PowerPoint's slide show); and at each build on an Android 15 emulator with simulated
 displays ([`.github/second-monitor`](https://github.com/inaciopestana/termux-x11-no_pinch/tree/no-touchpad-pinch-defaults/.github/second-monitor)): plugging and unplugging,
 other sizes, touch and mouse on both, the main window hidden, the window covered by another one or by the desktop of the display, XFCE, Wine seeing one monitor, then two, and the smaller drawing, with its filter, on both kinds of external display.
-The size of 100%, the wallpaper, the panel and the icons were confirmed on the tablet too, after tests with the XFCE of Ubuntu 26.04 and two simulated monitors. Not tested: displays connected by cable, and other brands.
+The size of 100%, the sharper letters, the wallpaper, the panel, the icons and a maximized Word that reaches the panel were confirmed on the tablet too, after tests with the XFCE of Ubuntu 26.04 and two simulated monitors.
+Without a record of a test: displays connected by cable, and other brands of tablet.
 
 ## The older build
 
@@ -118,7 +119,8 @@ for 12 preferences (the file `lorie/src/main/res/xml/preferences.xml`). The two 
 
 Checked on the built files: `unzip -t` clean; package `com.termux.x11`, version code 15; **same signing
 certificate** as the earlier APKs; and the 12 `defaultValue`s read back from the compiled `res/xml/preferences.xml`
-have the new values (table below). This is why a fresh install already matches the screenshots below.
+have the new values (table below). This is why a fresh install already matches the screenshots below. Android shows which build is installed: in *Settings → Apps → Termux:X11*, the version has the commit
+(`1.03.01-cee45fc-31.12.26`).
 
 > **Defaults only apply when the app has no saved preferences** (fresh install, or after clearing the app's data).
 > Updating over an existing install keeps what was saved. To force the values on any Termux:X11 (including the official
@@ -228,7 +230,7 @@ The 12 values that differ from upstream's defaults, and what the fork's `-defaul
 | `dexMetaKeyCapture` | false | **true** | `fullscreen` | false | **true** |
 | `pauseKeyInterceptingWithEsc` | false | **true** | `touchMode` (touchscreen input mode) | `1` (trackpad) | **`3`** (direct touch) |
 
-Screenshots (from the author's tablet): [Keyboard (top)](img/termux-x11-keyboard-top.jpg) ·
+Screenshots (from the author's tablet, with an older build: the two settings of *Output* marked "only in this build" are not in them): [Keyboard (top)](img/termux-x11-keyboard-top.jpg) ·
 [Keyboard (bottom)](img/termux-x11-keyboard-bottom.jpg) · [Pointer (top)](img/termux-x11-pointer-top.jpg) ·
 [Pointer (bottom)](img/termux-x11-pointer-bottom.jpg) · [Output](img/termux-x11-output.jpg) · [Other](img/termux-x11-other.jpg)
 

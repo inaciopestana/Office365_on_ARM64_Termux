@@ -873,6 +873,15 @@ def url(p):
     return base + urllib.parse.quote(rel)
 
 
+def cloud():
+    """The folder and its address in the cloud, or nothing if Office has to go through the folder: for the window that opens and saves files (docs/11)."""
+    s = settings()
+    if s["office"] != "cloud" or not cloud_address() or not mounted(MOUNT):
+        sys.exit(1)
+    say(s["folder"] if os.path.realpath(s["folder"]) == os.path.realpath(MOUNT) else MOUNT)
+    say(cloud_address())
+
+
 # ------------------------------------------------------------------ sign-in
 def open_link(u):
     c = H + "/.local/bin/chrome-launch"     # Chrome may only be opened this way (docs/07)
@@ -1011,7 +1020,7 @@ def main():
     if a[0] == "url" and len(a) == 2:
         u = url(a[1])
         return print(u) if u else sys.exit(1)
-    f = {"open": open_folder, "setup": setup, "start": start, "stop": stop, "status": status, "free": free, "remove": remove, "prepare": prepare, "run": run}.get(a[0])
+    f = {"open": open_folder, "setup": setup, "start": start, "stop": stop, "status": status, "free": free, "remove": remove, "prepare": prepare, "run": run, "cloud": cloud}.get(a[0])
     if not f or len(a) > 1:
         sys.exit(__doc__)
     f()

@@ -13,10 +13,11 @@ die() { echo "$me: $*" >&2; exit 1; }
 
 # the runner and the folder of Office, from its settings: the command follows the updates of Soda by itself
 conf=${OFFICE365_CONF:-$HOME/.config/office365/environment.sh}
-R=${WINE_RUNNER:-}; O=
+R=${WINE_RUNNER:-}; O=; F=
 if [ -r "$conf" ]; then
   [ -n "$R" ] || R=$(. "$conf" >/dev/null 2>&1; printf %s "${O365_RUNNER:-}")
   O=$(. "$conf" >/dev/null 2>&1; printf %s "${O365_PREFIX:-}")
+  F=$(. "$conf" >/dev/null 2>&1; printf %s "${O365_DIR:-}")/data/file-dialog
 fi
 if [ ! -x "$R/bin/wine" ] && [ -z "${WINE_RUNNER:-}" ]; then
   R=$(ls -dt "$HOME"/.local/share/office365/runners/soda-* "$HOME"/.local/share/bottles/runners/soda-* 2>/dev/null | head -n 1)
@@ -30,6 +31,8 @@ export WINEPREFIX=$P FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_
 export WINEDEBUG=${WINEDEBUG:--all} DISPLAY=${DISPLAY:-:0}
 export RES_OPTIONS=${RES_OPTIONS:-"single-request-reopen timeout:1 attempts:4"}      # name lookups took 10 s in the Android chroot
 unset SODA_IDENTITY_BRIDGE_SOCKET OFFICE365_NAMES
+# files are opened and saved in a window of Ubuntu, like in Office (docs/11): office365 file-window ubuntu|wine. For one program: WINE_FILE_DIALOG= wine program.exe
+[ -n "${WINE_FILE_DIALOG+x}" ] || [ ! -x "$F" ] || [ -e "$HOME/.config/office365/file-window-wine" ] || export WINE_FILE_DIALOG=$F
 W=$R/bin/wine
 
 case $me in
