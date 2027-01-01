@@ -1,0 +1,30 @@
+app: let SCRCPY_VAAPI_DEVICE say which device decodes the video
+
+scrcpy asks EGL for the render node in /dev/dri of the GPU that draws, and VA-API opens it. In a chroot on Android there is no /dev/dri:
+the Adreno GPU is /dev/kgsl-3d0, which the driver of Termux:VA accepts, but FFmpeg gives up before trying it ("Could not create VA-API
+device"). With this variable the device is the one that it says. Without it, nothing changes.
+
+diff --git a/app/src/hwdec.c b/app/src/hwdec.c
+index 9312fb2..aa0148c 100644
+--- a/app/src/hwdec.c
++++ b/app/src/hwdec.c
+@@ -1,6 +1,7 @@
+ #include "hwdec.h"
+ 
+ #include <assert.h>
++#include <stdlib.h>
+ 
+ #include <libavutil/error.h>
+ #include <libavutil/pixdesc.h>
+@@ -86,6 +87,11 @@ sc_hwdec_init(struct sc_hwdec *hwdec, enum AVHWDeviceType hw_type,
+             break;
+ #ifdef HAVE_VAAPI
+         case AV_HWDEVICE_TYPE_VAAPI: {
++            const char *env_device = getenv("SCRCPY_VAAPI_DEVICE");
++            if (env_device && *env_device) {
++                hw_device = env_device;
++            }
++
+             LOGD("VA-API device: %s", hw_device ? hw_device : "(default)");
+             int ret = av_hwdevice_ctx_create(&hwdec->hw_device_ctx, hw_type,
+                                              hw_device, NULL, 0);
