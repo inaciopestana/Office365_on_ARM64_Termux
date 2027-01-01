@@ -5,7 +5,7 @@ apt-get -y -qq install --no-install-recommends curl tar unzip busybox-static mks
 mknod -m 666 /dev/kgsl-3d0 c 1 3; sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
 P=/data/data/com.termux/files; mkdir -p $P/usr/bin $P/usr/tmp $P/home /system/bin /data/local /data/media/0 /storage/emulated/0
 useradd -M -d $P/home -s /bin/bash termux; echo 'termux ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/termux
-ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln -s /bin/mksh /system/bin/sh
+ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln -s /bin/mksh /system/bin/sh; ln -s /bin/dash $P/usr/bin/sh
 f() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
 f $P/usr/bin/su '[ "$1" = -c ] && shift; exec sudo -n env -u TAB_NAME -u TMPDIR PATH=/system/bin:/usr/sbin:/usr/bin:/sbin:/bin /system/bin/sh -c "$1"'
 f $P/usr/bin/pulseaudio 'exit 0'; f /system/bin/getprop 'case $1 in ro.product.model) echo SM-X710 ;; persist.sys.timezone) echo America/Sao_Paulo ;; esac'
@@ -64,7 +64,7 @@ Y
 adb devices 2>&1 | tail -3
 L
 $T $P/usr/bin/start < /dev/null > /tmp/d.log 2>&1 & sleep 1; echo "  after 1 s: $(ls -a $P/usr/tmp/termux-va | tr '\n' ' ')"; sleep 34
-cp /tmp/in.sh $R/tmp/in.sh; chroot $R timeout -k 5 60 su - maria -c "bash /tmp/in.sh"
+cp /tmp/in.sh $R/tmp/in.sh; chroot $R apt-get -y -qq install --no-install-recommends python3-gi >/dev/null 2>&1; tail -3 /tmp/d.log; chroot $R timeout -k 5 60 su - maria -c "bash /tmp/in.sh"
 echo "@@ the command, with pretend devices"
 mv $R/usr/bin/scrcpy $R/usr/bin/scrcpy.real; mv $R/usr/bin/adb $R/usr/bin/adb.real; mv $R/usr/bin/zenity $R/usr/bin/zenity.real
 cat > $R/usr/bin/scrcpy <<'D'
@@ -85,9 +85,9 @@ D
 cat > $R/usr/bin/zenity <<'D'
 #!/bin/sh
 echo "    zenity $(echo "$*" | tr '\n' ' ')" >> /tmp/zen.calls
-case $1 in --entry) head -n1 /tmp/answers; sed -i 1d /tmp/answers; [ ! -e /tmp/cancel ] || exit 1 ;; --list) cat > /dev/null; echo 10.0.0.7:5555 ;; esac
+case $1 in --entry) [ ! -e /tmp/cancel ] && [ -s /tmp/answers ] || exit 1; head -n1 /tmp/answers; tail -n +2 /tmp/answers > /tmp/z/rest; cat /tmp/z/rest > /tmp/answers ;; --list) cat > /dev/null; echo 10.0.0.7:5555 ;; esac
 D
-chmod 755 $R/usr/bin/scrcpy $R/usr/bin/adb $R/usr/bin/zenity; cat /proc/sys/kernel/random/boot_id > $R/tmp/boot
+chmod 755 $R/usr/bin/scrcpy $R/usr/bin/adb $R/usr/bin/zenity; cat /proc/sys/kernel/random/boot_id > $R/tmp/boot; mkdir -m 777 $R/tmp/z
 t() { # t <title> <devices> <arguments>
   echo "  -- $1"; printf "$2" > $R/tmp/devs; chmod 666 $R/tmp/devs; rm -f $R/tmp/zen.calls $R/tmp/scrcpy.calls; shift 2; chroot $R timeout 60 su - maria -c "scrcpy $*" 2>&1; echo "    exit $?"; cat $R/tmp/zen.calls 2>/dev/null; case "$*" in --window*) cat $R/tmp/scrcpy.calls 2>/dev/null ;; esac; }
 me='emulator-5554\tdevice\n'; o1='10.0.0.5:5555\tdevice\n'; o2='10.0.0.7:5555\tdevice\n'

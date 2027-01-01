@@ -525,8 +525,8 @@ item_inkscape() {
   install -m 755 "$share/inkscape-launch" /usr/local/bin/inkscape && ln -sfn inkscape /usr/local/bin/inkscape-scale
 }
 
-# scrcpy 5.2, which Ubuntu does not have for ARM64 in this version: the package of the folder scrcpy/ of the repository. Opened through our command,
-# which turns on the decoder of the chip and asks for the device (scripts/chroot/scrcpy-launch; docs/14)
+# scrcpy 5.2, from the folder scrcpy/ of the repository: the one of Ubuntu 26.04 is older (3.3.4) and cannot use the decoder of the
+# chip here. Opened through our command, which turns it on and asks for the device (scripts/chroot/scrcpy-launch; docs/14)
 item_scrcpy() {
   local share=/usr/local/share/tab-chroot a=/usr/local/share/applications v new x
   v=$(dpkg-query -W -f='${Version}' scrcpy 2>/dev/null); new=$(dpkg-deb -f "$share/scrcpy.deb" Version 2>/dev/null)

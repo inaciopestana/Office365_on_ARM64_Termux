@@ -16,10 +16,11 @@ index 9312fb2..aa0148c 100644
  
  #include <libavutil/error.h>
  #include <libavutil/pixdesc.h>
-@@ -86,6 +87,11 @@ sc_hwdec_init(struct sc_hwdec *hwdec, enum AVHWDeviceType hw_type,
+@@ -86,6 +87,12 @@ sc_hwdec_init(struct sc_hwdec *hwdec, enum AVHWDeviceType hw_type,
              break;
  #ifdef HAVE_VAAPI
          case AV_HWDEVICE_TYPE_VAAPI: {
++            // there is no /dev/dri in a chroot on Android
 +            const char *env_device = getenv("SCRCPY_VAAPI_DEVICE");
 +            if (env_device && *env_device) {
 +                hw_device = env_device;
