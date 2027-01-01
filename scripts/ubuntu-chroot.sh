@@ -244,8 +244,21 @@ do_mount() {
     is_mnt "$R/tmp/.X11-unix" || $BB mount -o bind "$TERMUX/usr/tmp/.X11-unix" "$R/tmp/.X11-unix" || true
   fi
 
+  bind_video
   # Android storage: internal in /mnt/sdcard, SD card/USB in /mnt/ext/<UUID>
   bind_storage
+}
+
+# Termux:VA (docs/14): its folder in Termux, where its socket is or will be in a few seconds (chroot-video makes it before this runs).
+# If Termux has made the folder again since then, the one that is mounted is the old, empty one: it is changed.
+bind_video() {
+  va=$TERMUX/usr/tmp/termux-va; vr=$R/tmp/termux-va
+  { [ -d "$va" ] && [ ! -L "$va" ] && [ ! -L "$vr" ]; } || return 0
+  if is_mnt "$vr"; then
+    [ "$(stat -c %d:%i "$va")" != "$(stat -c %d:%i "$vr")" ] || return 0
+    $BB umount -l "$vr" || return 0
+  fi
+  mkdir -p "$vr" && $BB mount -o bind "$va" "$vr" || info "warning: the folder of Termux:VA was not mounted; the processor decodes the video in scrcpy"
 }
 
 # Looks for a source that really lists files: it depends on the mount namespace of su,
@@ -774,7 +787,7 @@ cmd_desktop_install() {
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/tab-second-screen chroot/inkscape-launch chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so chroot/electron-empty-write.so chroot/inkscape-scale.so chroot/xfwm4-icons.so; do
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/tab-second-screen chroot/inkscape-launch chroot/scrcpy-launch chroot/scrcpy.deb chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so chroot/electron-empty-write.so chroot/inkscape-scale.so chroot/xfwm4-icons.so; do
     [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
   [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
@@ -794,6 +807,11 @@ install_helpers() {
   tr -d '\r' < "$FILES/chroot/inkscape-launch" > "$R/usr/local/share/tab-chroot/inkscape-launch"
   if [ -f "$R/usr/local/bin/inkscape" ] && grep -q tab-chroot "$R/usr/local/bin/inkscape"; then
     cp "$R/usr/local/share/tab-chroot/inkscape-launch" "$R/usr/local/bin/inkscape.new" && chmod 755 "$R/usr/local/bin/inkscape.new" && mv -f "$R/usr/local/bin/inkscape.new" "$R/usr/local/bin/inkscape"
+  fi
+  tr -d '\r' < "$FILES/chroot/scrcpy-launch" > "$R/usr/local/share/tab-chroot/scrcpy-launch"
+  cp "$FILES/chroot/scrcpy.deb" "$R/usr/local/share/tab-chroot/scrcpy.deb" && chmod 644 "$R/usr/local/share/tab-chroot/scrcpy.deb"
+  if [ -f "$R/usr/local/bin/scrcpy" ] && grep -q tab-chroot "$R/usr/local/bin/scrcpy"; then
+    cp "$R/usr/local/share/tab-chroot/scrcpy-launch" "$R/usr/local/bin/scrcpy.new" && chmod 755 "$R/usr/local/bin/scrcpy.new" && mv -f "$R/usr/local/bin/scrcpy.new" "$R/usr/local/bin/scrcpy"
   fi
   for f in tab-theme tab-second-screen; do
     tr -d '\r' < "$FILES/chroot/$f" > "$R/usr/local/share/tab-chroot/$f"
