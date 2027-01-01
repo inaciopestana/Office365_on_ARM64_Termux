@@ -11,6 +11,7 @@
   office365 clean               deletes what was only needed to install, and shows the space that each part uses
   office365 stop                stops Office, Wine and the sign-in bridge of this prefix
   office365 composition 2108|new         which windows.ui is registered (makes no difference today: docs/09)
+  office365 file-window ubuntu|wine      the window of "Open" and "Save As": the one of Ubuntu, with the bookmarks of the file manager (default), or Wine's
   office365 log on|off          Office's own detailed log, for diagnosis
 
 Options of install:
@@ -350,7 +351,7 @@ def programs():
         shutil.copy2(src, DIR + "/data/chrome-launch")
     if not os.path.exists(CHROME):
         write(CHROME, read(DIR + "/data/chrome-launch"), 0o755)
-    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so")))
+    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so", "/data/file-dialog")))
 
 
 def size(*paths):
@@ -1411,6 +1412,18 @@ def log(which):
     say("RESULT: %s. The files are in %s/drive_c/users/*/AppData/Local/Temp/Diagnostics (they may contain your data; do not publish them)" % ("MISSING" if missing else "ok", P.replace(H, "~")))
 
 
+def file_window(which):
+    """begin.sh and the command wine look for this file."""
+    if which not in ("ubuntu", "wine"):
+        die("use: office365 file-window ubuntu|wine")
+    off = os.path.dirname(CONF) + "/file-window-wine"
+    if which == "wine":
+        write(off, "")
+    elif os.path.exists(off):
+        os.remove(off)
+    say("RESULT: ok, files are opened and saved in the window of %s%s" % (which.capitalize(), "; it counts from the next time that Office is closed and opened" if is_open() else ""))
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
         say(__doc__ % ())
@@ -1427,7 +1440,7 @@ def main():
         ap.add_argument("--fonts", choices=("all", "windows", "none"))
         for o in ("--no-account", "--no-menu", "--no-defaults", "--accept-terms"):
             ap.add_argument(o, action="store_true")
-    elif cmd in ("fonts", "composition", "log", "soda"):
+    elif cmd in ("fonts", "composition", "log", "soda", "file-window"):
         ap.add_argument("which")
     elif cmd not in ("account", "status", "stop", "clean"):
         die("unknown command: %s\n%s" % (cmd, __doc__ % ()))
@@ -1443,10 +1456,10 @@ def main():
             die("STOP: the installation has not finished; it still needs these files")
         clean()
         space()
-    elif cmd in ("fonts", "composition", "log", "soda"):
+    elif cmd in ("fonts", "composition", "log", "soda", "file-window"):
         if not installed():
             die("STOP: Office is not installed; use: office365 install")
-        {"fonts": fonts, "composition": composition, "log": log, "soda": soda}[cmd](a.which)
+        {"fonts": fonts, "composition": composition, "log": log, "soda": soda, "file-window": file_window}[cmd](a.which)
     else:
         {"status": status, "stop": stop}[cmd]()
 

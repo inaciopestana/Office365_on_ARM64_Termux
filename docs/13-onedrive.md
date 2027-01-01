@@ -47,6 +47,9 @@ With a double click, Office opens the file **straight from the cloud** (`https:/
 keep working, and rclone does not download it. For this, Office must be signed in to the same account. Opened through the folder, like in any other program, Word
 saves by creating a new file and deleting the old one: the text is the same, but in OneDrive it is another file, without the history and the links.
 
+The same in *Open* and *Save As* inside Office: [that window](11-office-internals.md#the-window-that-opens-and-saves-files) shows the OneDrive folder in its bookmarks, and a document chosen or
+saved there goes straight to the cloud.
+
 `onedrive-folder office local` opens them through the folder; `office cloud` goes back. PDFs, pictures and everything else always go through the folder.
 
 ## Commands
