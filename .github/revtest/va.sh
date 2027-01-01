@@ -98,8 +98,9 @@ ans() { printf '%s\n' "$@" > $R/tmp/answers; chmod 666 $R/tmp/answers; }
 ans 'bad;name' 10.0.0.1 10.0.0.8 10.0.0.9; t "menu: wrong address, refused, not allowed, and then right" "$me" --window; cat $R/home/maria/.config/tab-chroot/scrcpy-address
 ans x; : > $R/tmp/cancel; t "menu: cancelled" "$me" --window; rm $R/tmp/cancel
 : > $R/tmp/fail; t "menu: scrcpy fails" "$me$o1" --window; rm $R/tmp/fail
-echo "@@ Termux:VA stops: the processor decodes"; pkill -x termux-va; rm $P/usr/tmp/termux-va/termux-va.sock; t "without the socket" "$me$o1"
-echo "@@ Termux makes its temporary folder again"; rm -rf $P/usr/tmp/termux-va; $T chroot-video; sleep 8; ls -l $P/usr/tmp/termux-va | grep sock; echo "  before: $(ls $R/tmp/termux-va | wc -l) files in Ubuntu"; $T su -c "sh $S run ls -l /tmp/termux-va" < /dev/null 2>&1 | tail -3; grep -c termux-va /proc/mounts
+look() { echo "  [$1]"; ps -eo pid,ppid,stat,lstart,blocked,ignored,args | grep -a "termux-va" | grep -v grep | cut -c1-200; ls -la $P/usr/tmp/termux-va; }
+look "before the stop"; echo "@@ Termux:VA stops: the processor decodes"; pkill -x termux-va; sleep 1; look "after the stop"; rm $P/usr/tmp/termux-va/termux-va.sock; t "without the socket" "$me$o1"
+echo "@@ Termux makes its temporary folder again"; rm -rf $P/usr/tmp/termux-va; $T chroot-video; sleep 2; look "2 s later"; sleep 8; look "10 s later"; echo "  before: $(ls $R/tmp/termux-va | wc -l) files in Ubuntu"; $T su -c "sh $S run ls -l /tmp/termux-va" < /dev/null 2>&1 | tail -3; grep -c termux-va /proc/mounts
 t "back" "$me$o1"
 for x in scrcpy adb zenity; do mv -f $R/usr/bin/$x.real $R/usr/bin/$x; done
 echo "@@ the desktop closes"; chroot $R su - maria -c 'set -a; . /tmp/e; set +a; timeout 20 xfce4-session-logout --logout' >/dev/null 2>&1; sleep 14; tail -2 /tmp/d.log; echo "mounts left: $(grep -c /data/local/ubuntu /proc/mounts); Termux:VA running: $(pgrep -c -x termux-va)"; ls $P/usr/tmp/termux-va
