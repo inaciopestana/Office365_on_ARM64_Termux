@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the sign-in bridge (if needed) and opens an Office app. Called by begin.sh / watchdog.py.
 #   launch.sh WINWORD|EXCEL|POWERPNT      opens the app
+#   launch.sh --ready                     opens no app: leaves Wine and the services of Office running (ready.sh)
 #   launch.sh --stop                      stops the bridge
 #   launch.sh --register                  only registers the sign-in return address (ms-appx-web://)
 #   launch.sh --bridge PATH               checks the bridge at that address and starts it again if it died with an app open
@@ -32,7 +33,8 @@ fi
 # --- 1) handler of ms-appx-web:// (the browser returns the result of the sign-in through it)
 HANDLER="$HOME/.local/bin/office365-signin-callback"
 ENTRY="$HOME/.local/share/applications/office365-signin-callback.desktop"
-if [ ! -x "$HANDLER" ] || [ ! -f "$ENTRY" ] || \
+if [ -n "${OFFICE365_READY:-}" ]; then :      # ready.sh already did it
+elif [ ! -x "$HANDLER" ] || [ ! -f "$ENTRY" ] || \
    [ "$(xdg-mime query default x-scheme-handler/ms-appx-web 2>/dev/null)" != "office365-signin-callback.desktop" ]; then
   mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
   cat > "$HANDLER" <<EOT
@@ -64,7 +66,7 @@ bring_up() {  # bring_up SOCKET_PATH
   PYTHONPATH="$BRIDGE" PYTHONDONTWRITEBYTECODE=1 GSK_RENDERER="${GSK_RENDERER:-gl}" GTK_A11Y=none \
     setsid python3 -m bottles.backend.identity_ui --serve --socket "$1" --context "$CTX" >> "$LOG" 2>&1 < /dev/null &
   echo $! > "$RUNDIR/bridge.pid"; echo "$1" > "$RUNDIR/bridge.path"
-  for _ in $(seq 1 100); do [ -S "$1" ] && return 0; sleep 0.1; done
+  for _ in $(seq 1 200); do [ -S "$1" ] && return 0; sleep 0.05; done
   die "the sign-in bridge did not start; see $LOG"
 }
 : "${DISPLAY:=:0}"; export DISPLAY
@@ -81,8 +83,11 @@ fi
 APP="${1:-WINWORD}"
 W="$O365_RUNNER/bin/wine"
 [ -x "$W" ] || die "runner not found: $O365_RUNNER"
-[ -f "$O365_PREFIX/drive_c/Program Files/Microsoft Office/root/Office16/$APP.EXE" ] || die "$APP.EXE not found in $O365_PREFIX"
-if alive && [ -S "$(cat "$RUNDIR/bridge.path" 2>/dev/null)" ]; then
+[ "$APP" = --ready ] || [ -f "$O365_PREFIX/drive_c/Program Files/Microsoft Office/root/Office16/$APP.EXE" ] || die "$APP.EXE not found in $O365_PREFIX"
+if [ -n "${OFFICE365_READY:-}" ]; then
+  SOCK="$OFFICE365_READY"
+  { alive && [ "$(cat "$RUNDIR/bridge.path" 2>/dev/null)" = "$SOCK" ] && [ -S "$SOCK" ]; } || bash "$0" --bridge "$SOCK" || exit 1
+elif alive && [ -S "$(cat "$RUNDIR/bridge.path" 2>/dev/null)" ]; then
   SOCK="$(cat "$RUNDIR/bridge.path")"
 else
   clean
@@ -93,17 +98,32 @@ fi
 # --- 3) the app. The wineserver is restarted so that the Office services get the new environment.
 export WINEPREFIX="$O365_PREFIX" WINEDEBUG="${WINEDEBUG:--all}" SODA_IDENTITY_BRIDGE_SOCKET="$SOCK" WINEDLLOVERRIDES="winemenubuilder=d"
 export FEX_APP_CONFIG="$O365_RUNNER/share/fex-emu/Config.json" FEX_APP_CONFIG_LOCATION="$O365_RUNNER/share/fex-emu"
-"$O365_RUNNER/bin/wineserver" -k 2>/dev/null || true
+[ -n "${OFFICE365_READY:-}" ] || "$O365_RUNNER/bin/wineserver" -k 2>/dev/null || true
 # Another Soda since the last opening: Wine brings its Windows folder up to date before anything runs in it. Here, without mscoree, so that it does not try
 # to install Mono (.NET): Office does not use it, and on the author's tablet that kept one processor core busy and never ended.
 STAMP="$(tr -d '\r\n' < "$O365_PREFIX/.update-timestamp" 2>/dev/null)"
-if [ "$STAMP" != disable ] && [ "$STAMP" != "$(stat -c %Y "$O365_RUNNER/share/wine/wine.inf" 2>/dev/null)" ]; then
+if [ -z "${OFFICE365_READY:-}" ] && [ "$STAMP" != disable ] && [ "$STAMP" != "$(stat -c %Y "$O365_RUNNER/share/wine/wine.inf" 2>/dev/null)" ]; then
   say "Bringing the Windows folder up to date for this Soda (only the first time, about a minute)"
   WINEDLLOVERRIDES="winemenubuilder=d;mscoree=d" timeout 300 "$W" cmd /c exit >/dev/null 2>&1 || true
   "$O365_RUNNER/bin/wineserver" -k 2>/dev/null || true
 fi
 T="$O365_PREFIX/drive_c/ProgramData/Microsoft/Office/ClickToRunPackageLocker"
 [ ! -e "$T" ] || chmod 0770 "$T"
+if [ "$APP" = --ready ]; then
+  OUT="$HOME/.cache/office365/ready.out"; : > "$OUT"
+  [ ! -f "$O365_DIR/data/names.so" ] || export LD_PRELOAD="$O365_DIR/data/names.so${LD_PRELOAD:+:$LD_PRELOAD}"
+  setsid "$W" "$O365_DIR/data/ready.exe" > "$OUT" 2>/dev/null < /dev/null &
+  PID=$!
+  for _ in $(seq 600); do
+    if grep -q '^ready' "$OUT"; then
+      printf '%s\n%s\n%s\n' "$PID" "$SOCK" "$O365_RUNNER $O365_LOCALE $DISPLAY" > "$HOME/.cache/office365/ready"
+      tr -d '\r' < "$OUT"; exit 0
+    fi
+    kill -0 "$PID" 2>/dev/null || die "ready.exe ended by itself"
+    sleep 0.1
+  done
+  die "ready.exe did not answer"
+fi
 mapfile -t FILES < <(printf %s "${OFFICE_FILES:-}"); unset OFFICE_FILES
 say "Opening $APP"
 [ ! -f "$O365_DIR/data/names.so" ] || export LD_PRELOAD="$O365_DIR/data/names.so${LD_PRELOAD:+:$LD_PRELOAD}"   # docs/11, the first opening

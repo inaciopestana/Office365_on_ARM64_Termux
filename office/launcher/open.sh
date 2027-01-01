@@ -23,6 +23,7 @@ for _ in $(seq 120); do
 done
 exec 9>&-
 wait "$pid"
+setsid bash "$O365_DIR/launcher/ready.sh" closed > /dev/null 2>&1 < /dev/null &
 M="$(grep -a -E '^[A-Z]+ crashed while opening [0-9]+ times|\[error\]' "$L" | tail -n 1 | sed 's/\x1b\[[0-9;]*m//g')"
 [ -n "$M" ] || exit 0
 echo "$M" >&2

@@ -12,6 +12,7 @@
   office365 stop                stops Office, Wine and the sign-in bridge of this prefix
   office365 composition 2108|new         which windows.ui is registered (makes no difference today: docs/09)
   office365 file-window ubuntu|wine      the window of "Open" and "Save As": the one of Ubuntu, with the bookmarks of the file manager (default), or Wine's
+  office365 ready on|off|status          Wine and the services of Office stay running while no app is open, so that the apps open sooner
   office365 log on|off          Office's own detailed log, for diagnosis
 
 Options of install:
@@ -499,6 +500,7 @@ def soda(which):
     close_wine()   # each Soda talks only to its own server
     runner(old if which == "previous" else "")
     close_wine()
+    ready_now()
     say("RESULT: ok. Office now opens with %s" % os.path.basename(R) + (". To return: office365 soda newest" if which == "previous" else ""))
 
 
@@ -701,6 +703,7 @@ def composition(which, only_items=False):
     save()
     close_wine()
     say("RESULT: %s, Office now uses %s" % ("MISSING" if register(items) else "ok", dll))
+    ready_now()
 
 
 def guard():
@@ -1145,11 +1148,15 @@ def interface_font():
 
 
 def interface_font_update():
-    if installed() and not is_open():
-        items = interface_font()
+    import fcntl
+    with open(CACHE + "/menu.lock", "w") as lock:       # the same as in open.sh: it waits for an app that is opening, and the next one waits for this
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        items = interface_font() if installed() and not is_open() else []
         if items:
             register(items)
             say("Segoe UI is now used in the menus too (%d styles)" % len(items))
+    if items:
+        ready_now()
 
 
 def notify(text):
@@ -1337,6 +1344,8 @@ def install(a):
     first_opening()
     if not a.no_account:
         account()
+    if not ready_off():
+        ready_login()
     for f in ("office365-setup.desktop", "office365-instalar.desktop"):  # done: the desktop does not need to open the installer again
         if all(c for _, c in RES) and os.path.exists(H + "/.config/autostart/" + f):
             os.remove(H + "/.config/autostart/" + f)
@@ -1344,6 +1353,7 @@ def install(a):
     if C["fonts"] != "none":
         say("Office's cloud fonts (%s) are downloaded by themselves after you close the first app." % ("all, about 1.5 GB" if C["fonts"] == "all" else C["fonts"]))
     clean_if_ready()
+    ready_now()
     summary()
 
 
@@ -1366,7 +1376,10 @@ def adjust(a):
             defaults()
     if not a.no_account:
         account(sign_in=False)
+    if not ready_off():
+        ready_login()
     clean_if_ready()
+    ready_now()
     summary()
 
 
@@ -1376,6 +1389,7 @@ def status():
     if not installed():
         return say("Office       not installed; use: office365 install")
     say("Office       %s, %s, language %s, scale %d%%%s" % (titles(installed()), version(), C["language"], int(C["dpi"]) * 100 // 96, ", open now" if is_open() else ""))
+    ready("status")
     say("composition  %s" % (value(r"HKLM\Software\Microsoft\WindowsRuntime\ActivatableClassId\Windows.UI.Composition.Compositor", "DllPath") or "?"))
     say("guard        %s" % ("on" if value(r"HKCU\Software\Wine\AppDefaults\%s.EXE\DllOverrides" % installed()[0][2], "version") else "off"))
     for name, text in (("opening-*.log", "openings recorded"), ("crash-*.log", "crashes while opening"), ("repair-*.txt", "openings in which the guard acted")):
@@ -1392,11 +1406,56 @@ def open_app(app, files):
     os.execvp("bash", ["bash", DIR + "/launcher/open.sh", code])
 
 
+def ready_file():
+    return H + "/.config/autostart/office365-ready.desktop"
+
+
+def ready_off():
+    """Did the person turn it off?"""
+    return os.path.exists(os.path.dirname(CONF) + "/ready-off")
+
+
+def ready_now():
+    """Wine ready for the next app (launcher/ready.sh), in the background. It does nothing with an app open, or if it was turned off."""
+    if complete() and not ready_off():
+        subprocess.Popen(["bash", DIR + "/launcher/ready.sh", "now"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def ready_login():
+    """The same, when the desktop opens"""
+    write(ready_file(), "[Desktop Entry]\nType=Application\nName=Office 365, ready to open\nComment=Word, Excel and PowerPoint open sooner. To turn it off: office365 ready off\n"
+          "Exec=bash \"%s/launcher/ready.sh\" login\nIcon=office365-suite\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n" % DIR, 0o644)
+
+
+def ready(which):
+    if which not in ("on", "off", "status"):
+        die("use: office365 ready on|off|status")
+    off = os.path.dirname(CONF) + "/ready-off"
+    there = lambda: subprocess.run(["bash", DIR + "/launcher/ready-state.sh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if which == "status":
+        return say("ready        %s%s" % ("off" if ready_off() else "on", ", waiting for an app" if there() and not is_open() else ""))
+    if which == "off":
+        write(off, "")
+        if os.path.exists(ready_file()):
+            os.remove(ready_file())
+        subprocess.run(["bash", DIR + "/launcher/ready.sh", "end"])
+        return say("RESULT: ok. Wine starts when you open an app, and ends with it")
+    if os.path.exists(off):
+        os.remove(off)
+    ready_login()
+    if is_open():
+        return say("RESULT: ok. It counts from when you close the apps that are open now")
+    say("getting ready...")
+    subprocess.run(["bash", DIR + "/launcher/ready.sh", "now"])
+    say("RESULT: ok, ready" if there() else "RESULT: MISSING: it did not start; see %s/ready.log" % CACHE.replace(H, "~"))
+
+
 def stop():
     if is_open() and sys.stdin.isatty() and input("Office is open; anything not saved will be lost. Stop it? [y/N] ").strip().lower() not in ("y", "yes"):
         die("cancelled")
     flag = CACHE + "/stopping"  # the watchdog does not treat this as a crash
     write(flag, "")
+    write(CACHE + "/stopped", "")       # ready.sh leaves it stopped, until an app or the desktop is opened
     close_wine()
     subprocess.run(["bash", DIR + "/launcher/launch.sh", "--stop"])
     time.sleep(3)
@@ -1409,6 +1468,7 @@ def log(which):
     if is_open():
         die("STOP: save and close Office first")
     missing = register([("HKCU\\" + COMMON + r"\Logging", "EnableLogging", int(which == "on"))])
+    ready_now()
     say("RESULT: %s. The files are in %s/drive_c/users/*/AppData/Local/Temp/Diagnostics (they may contain your data; do not publish them)" % ("MISSING" if missing else "ok", P.replace(H, "~")))
 
 
@@ -1440,7 +1500,7 @@ def main():
         ap.add_argument("--fonts", choices=("all", "windows", "none"))
         for o in ("--no-account", "--no-menu", "--no-defaults", "--accept-terms"):
             ap.add_argument(o, action="store_true")
-    elif cmd in ("fonts", "composition", "log", "soda", "file-window"):
+    elif cmd in ("fonts", "composition", "log", "soda", "file-window", "ready"):
         ap.add_argument("which")
     elif cmd not in ("account", "status", "stop", "clean"):
         die("unknown command: %s\n%s" % (cmd, __doc__ % ()))
@@ -1456,10 +1516,10 @@ def main():
             die("STOP: the installation has not finished; it still needs these files")
         clean()
         space()
-    elif cmd in ("fonts", "composition", "log", "soda", "file-window"):
+    elif cmd in ("fonts", "composition", "log", "soda", "file-window", "ready"):
         if not installed():
             die("STOP: Office is not installed; use: office365 install")
-        {"fonts": fonts, "composition": composition, "log": log, "soda": soda, "file-window": file_window}[cmd](a.which)
+        {"fonts": fonts, "composition": composition, "log": log, "soda": soda, "file-window": file_window, "ready": ready}[cmd](a.which)
     else:
         {"status": status, "stop": stop}[cmd]()
 
