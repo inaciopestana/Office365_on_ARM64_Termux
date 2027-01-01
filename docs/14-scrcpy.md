@@ -24,7 +24,8 @@ scrcpy                                   # the only other device that is connect
 scrcpy -s 192.168.1.20:5555 --no-audio   # a given one
 ```
 
-Android 10 and older do not send their sound; scrcpy then shows only the picture.
+The sound of the other device comes out of this one, through the [PulseAudio of Termux](06-storage-and-audio.md#audio-termux-pulseaudio); `--no-audio` leaves it there. Android 10 and older do not send
+their sound, and scrcpy then shows only the picture. Sound was not tried yet with a real device.
 
 ## Is the chip decoding?
 
@@ -42,12 +43,12 @@ If it says *software* on an Adreno GPU:
 
 | Piece | What it does |
 |---|---|
-| [`scripts/termux/install-termux-va.sh`](../scripts/termux/install-termux-va.sh) | installs Termux:VA 0.1.0 in Termux, from its own release, with the SHA-256 checked. Only on devices with an Adreno GPU |
+| [`scripts/termux/install-termux-va.sh`](../scripts/termux/install-termux-va.sh) | installs Termux:VA 0.1.0 in Termux, from the copy in [`termux-va/`](../termux-va/README.md), with the SHA-256 checked. Only on devices with an Adreno GPU |
 | [`scripts/termux/chroot-video`](../scripts/termux/chroot-video) | called by `start`: turns Termux:VA on, in the background. One that is already working is used again. It stays on after you log out, waiting; `termux-va-stop` in Termux turns it off |
 | `ubuntu-chroot.sh` | shows the folder of Termux:VA to Ubuntu as `/tmp/termux-va`. Its socket is inside |
 | the [Mesa](05-gpu-mesa-kgsl.md) of this repository | already has the other half of Termux:VA: the VA-API driver `termuxva` and the library `libtva_drm_shim_wayland.so` |
 | [`scrcpy/`](../scrcpy/README.md) | the scrcpy package, with a correction of a few lines: it accepts the GPU of a chroot, which has no `/dev/dri` |
-| [`scripts/chroot/scrcpy-launch`](../scripts/chroot/scrcpy-launch) | the command `scrcpy` (and `scrcpy-va`, the same one): turns the decoder on for scrcpy only, and leaves out the device where it runs, which `adb` may also see, as `emulator-5554` |
+| [`scripts/chroot/scrcpy-launch`](../scripts/chroot/scrcpy-launch) | the command `scrcpy` (and `scrcpy-va`, the same one): turns the decoder on for scrcpy only, sends the sound to PulseAudio, and leaves out the device where it runs, which `adb` may also see, as `emulator-5554` |
 
 The variables of Termux:VA are not set for the whole desktop. [Its guide](https://github.com/lfdevs/termux-va/blob/main/doc/user-guide.md) warns that old
 frames flash back in Chromium under Termux:X11, so Chrome stays as it was.

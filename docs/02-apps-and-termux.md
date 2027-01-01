@@ -23,7 +23,7 @@ sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulse
 - `pulseaudio`: chroot sound.
 - `unzip`: opens the Mesa build kept in `mesa/`.
 
-On devices with an Adreno GPU the installation also adds [Termux:VA](https://github.com/lfdevs/termux-va) 0.1.0 (`sh scripts/termux/install-termux-va.sh`), which decodes the video of
+On devices with an Adreno GPU the installation also adds [Termux:VA](../termux-va/README.md) 0.1.0 (`sh scripts/termux/install-termux-va.sh`), which decodes the video of
 [scrcpy](14-scrcpy.md).
 
 ## Install the scripts
