@@ -37,6 +37,7 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `oledb32` | conversion from a value passed by reference | crash when opening a OneDrive file |
 | `ole32` | a read-only storage was flushed | crash when opening a OneDrive file |
 | `shell32`, `comdlg32` | the file dialog only knew Wine's own folders | *Browse* and *Save As* showed lines without names in OneDrive |
+| `comdlg32` | the file dialog was always the one of Wine (new option `WINE_FILE_DIALOG`) | *Open* and *Save As* did not look or work like the rest of the desktop ([now](11-office-internals.md#the-window-that-opens-and-saves-files), since `soda-office365-r9`) |
 | `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (version 2105) |
 | `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
 | `dxgi` | `SetMaximumFrameLatency()` not implemented for Direct3D 10 and 11 | PowerPoint's slide show was a white screen |
@@ -140,7 +141,7 @@ Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the
 
 ### Going back
 
-An update keeps an older Soda to go back to: `soda-office365-r7`, the one before the newest, or else an older one that you had. With Office closed:
+An update keeps an older Soda to go back to: `soda-office365-r8`, the one before the newest, or else an older one that you had. With Office closed:
 
 ```sh
 office365 soda previous     # the older one
@@ -148,7 +149,7 @@ office365 soda newest       # the newest again (`office365 install` and `adjust`
 ```
 
 After an update, and in `office365 clean`, you are asked about the Sodas that were replaced: Enter deletes the ones not needed any more and keeps the one above. They can always be
-downloaded again: [`soda-office365-r7`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7), and [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3), from
+downloaded again: [`soda-office365-r8`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8), [`soda-office365-r7`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7), and [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3), from
 before the work on speed.
 
 The first opening after a change of Soda takes about a minute more: Wine brings its Windows folder up to date, and shows a small window meanwhile.
@@ -187,7 +188,7 @@ gh workflow run build-soda.yml --ref link-records-39-geometries -f architecture=
 ```
 
 `office-bundle` installs the zip on an ARM64 machine and checks the Office fixes before publishing: the empty-string and `WsReadChars` cases, the
-file dialog in a local folder and in a simulated cloud folder, the answer about window animations, the colors of a font that lists its glyphs out of order, a focus event
+file dialog in a local folder and in a simulated cloud folder, the same with the window of the desktop, the answer about window animations, the colors of a font that lists its glyphs out of order, a focus event
 in a program with two windows, the registry notification, joined shapes, a program opened while the server closes, no licence made up, and the loading of the second `windows.ui`. The checks of the fixes fail on the earlier runners, so they do detect the defects. GitHub deletes the artifact with `windows.ui.2108.dll` in March 2027; after that, the file has to be taken from
 the release.
 
@@ -201,6 +202,7 @@ In the desktop's terminal, `wine program.exe` uses this same Soda, and so do `wi
   Windows programs. After that the folder is yours: what you change in `winecfg` stays.
 - **Look again:** `WINE_LOOK=dark wine` or `WINE_LOOK=light wine` (with `WINEPREFIX=...` before it for another folder). A program that mixes its own colours with the ones of Windows can come out
   hard to read in the dark look; the light one solves it.
+- **Open and Save:** the file window of Ubuntu, as in Office ([11](11-office-internals.md#the-window-that-opens-and-saves-files)). The one of Wine for a single program: `WINE_FILE_DIALOG= wine program.exe`.
 - Wine's messages are off. To see them: `WINEDEBUG=fixme-all wine program.exe`. Another runner: `WINE_RUNNER=/folder`.
 
 Tested with Soda `soda-office365-r7` on a clean Ubuntu 26.04 ARM64: new and existing folders, winecfg, Notepad, WordPad, Registry Editor and Task Manager. Each program of yours is a test of its own.

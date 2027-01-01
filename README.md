@@ -164,8 +164,8 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 ## Verification status
 
-**Used on the author's tablet** (Galaxy Tab S9, up to 2026-12-31, the last day with Soda `soda-office365-r8`): the chroot, which unmounts itself when you log out, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
-account and licence, recent files, opening and saving OneDrive files, *Save As* and *Browse* in OneDrive folders, scrolling, menu
+**Used on the author's tablet** (Galaxy Tab S9, up to 2027-01-01): the chroot, which unmounts itself when you log out, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
+account and licence, recent files, opening and saving OneDrive files, *Open* and *Save As* in the file window of Ubuntu, with files of the tablet and of OneDrive, scrolling, menu
 animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, the wallpaper and the panel there too, sharper letters since the build `cee45fc` of Termux:X11, and a maximized Word that reaches the panel of that monitor.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
@@ -173,7 +173,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - **the installation in Termux, from the first stage to the open desktop**, with a simulated Android ([run](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/52008251658)). Pretending to be a
   device without Adreno: XFCE and OpenGL drawn by the processor. Pretending to have one: the same files and settings as before the scripts chose by themselves, without drawing, since there is no GPU there;
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r9);
 - the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
 - the wallpaper, the panel and the icons with two monitors, in the XFCE of Ubuntu 26.04 (on a PC, with two simulated monitors): plugging, unplugging, a full-screen window over the panel, changes made by hand, and a maximized window like Office's, in Wine, on monitors of different heights;
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
@@ -184,7 +184,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - R and RStudio (stable and daily): new, updated and installed by hand before, under the refusal of an Android kernel, with plots and with compiled and ready-made packages;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
-- the update from the Soda of before (`soda-office365-r7`) to the newest one, going back and returning, with a stand-in for Office;
+- the update from the Soda of before (`soda-office365-r8`) to the newest one, going back and returning, with a stand-in for Office;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
@@ -207,7 +207,7 @@ does. Word on the tablet then used the address chosen by the launcher in three o
 
 - any of this by someone other than the author;
 - Outlook, OneNote, Access and Publisher;
-- long use of the newest Soda: `soda-office365-r8` is in use since 31 December 2026;
+- long use of the newest Soda: `soda-office365-r9` is from 1 January 2027. The tablet confirmed its file window on top of `soda-office365-r8`, in use since 31 December 2026;
 - a device other than the author's: another Adreno GPU, one without Adreno, a root other than the temporary one of [step 0](#step-0--root);
 - work or school accounts, the microphone.
 

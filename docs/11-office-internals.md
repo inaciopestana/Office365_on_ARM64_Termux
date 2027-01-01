@@ -112,6 +112,8 @@ Word → comdlg32.dll (modified Soda) ⇄ data/file-dialog, a window of GTK over
 
 - Wine still does everything else: types of files, extensions, *Tools* and the other buttons that Office adds, the answer to Office. Only the window is another one.
 - A Word, Excel or PowerPoint document in the [OneDrive folder](13-onedrive.md#word-excel-and-powerpoint) is opened from the cloud and saved there; pictures, PDFs and everything else go through the folder.
+- Wine's own conversion from a path of Ubuntu to one of Windows fails inside Office (error 87), probably because Office replaces the functions that open files. That is why it is made on the Linux side
+  (`comdlg32.so`); without that, only files of the cloud could be chosen.
 - If the program is missing, fails or cannot show a folder (one of SharePoint, for example), Wine shows its own window, as before. Older programs that add their own pieces to the window get
   the one of Wine too.
 - `office365 file-window wine` goes back to Wine's window, `office365 file-window ubuntu` to this one. The [`wine` command](09-soda.md#other-windows-programs-the-wine-command) follows the same choice.
