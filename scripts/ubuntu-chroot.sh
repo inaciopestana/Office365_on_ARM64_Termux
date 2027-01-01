@@ -339,10 +339,11 @@ bind_storage() {
   return 0
 }
 
-signal_chroot_procs() { # signal_chroot_procs <signal>: sends it to every process of the chroot; fails if there is none
+signal_chroot_procs() { # signal_chroot_procs <signal> [name]: sends it to every process of the chroot, or to those with that name; fails if there is none
   found=1
   for p in /proc/[0-9]*; do
     [ "$($BB readlink "$p/root" 2>/dev/null)" = "$R" ] || continue
+    [ -z "${2:-}" ] || [ "$(cat "$p/comm" 2>/dev/null)" = "$2" ] || continue
     found=0
     kill -"$1" "${p#/proc/}" 2>/dev/null
   done
@@ -350,6 +351,11 @@ signal_chroot_procs() { # signal_chroot_procs <signal>: sends it to every proces
 }
 
 kill_chroot_procs() {
+  # Wine first, through its server: it ends all its programs and writes its registry. Without the server, some of them do not notice TERM
+  if signal_chroot_procs INT wineserver; then
+    n=0
+    while [ $n -lt 10 ] && signal_chroot_procs 0 wineserver; do sleep 0.5; n=$((n + 1)); done
+  fi
   signal_chroot_procs TERM || return 0
   # up to 15 s for them to end by themselves: Wine writes its registry to the disk when it closes
   n=0

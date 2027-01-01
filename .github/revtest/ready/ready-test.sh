@@ -8,6 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; ENVF="$HOME/.config/office365/environment
 pids() { local p; for p in $(pgrep -f '(WINWORD|EXCEL|POWERPNT|OUTLOOK|ONENOTE|MSACCESS|MSPUB)\.EXE'); do { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -xF "WINEPREFIX=$O365_PREFIX" > /dev/null && echo "$p"; done; }
 [ -z "$(pids)" ] || { echo "[stop] save and close Word, Excel and PowerPoint first"; exit 1; }
 OUT="${OUT:-/mnt/sdcard/Download/ready.txt}"; { : > "$OUT"; } 2>/dev/null || OUT="$HOME/ready.txt"; : > "$OUT" || exit 1
+up() { cut -d" " -f1 /proc/uptime; }
 say() { printf '%s\n' "$*" | tee -a "$OUT"; }
 # the new launcher goes to a folder of its own, with the same bridge and data as the one in use
 mkdir -p "$T/office365"; for d in launcher bridge data; do rm -rf "${T:?}/office365/$d"; cp -r "$O365_DIR/$d" "$T/office365/$d" || exit 1; done
@@ -26,14 +27,14 @@ shut() { # closes the app normally; nothing was typed in it
 }
 prepare() { local a; rm -f "$T/ready-off"; a=$(date +%s%3N); new bash "$NEW/ready.sh" now; : > "$T/ready-off"; new bash "$NEW/ready-state.sh" > /dev/null || { say "  it did not get ready:"; tail -n 3 "$C/ready.log" | tee -a "$OUT"; return 1; }; say "  ready in $(( $(date +%s%3N) - a )) ms"; tail -n 5 "$C/ready.log" | tr '\n' ';' >> "$OUT"; echo >> "$OUT"; }
 measure() { python3 "$HERE/watch.py" "$@" | tee -a "$OUT" | grep -v "^DETAIL\|^ROW"; }
-today() { step "$1, as today"; stop; sleep 1; setsid bash "$NOW/open.sh" "$1" > /dev/null 2>&1 < /dev/null & measure open "$1" "$O365_PREFIX" "$(date +%s%3N)" today; shut "$1"; }
-ready() { step "$1, with Wine ready"; stop; prepare || return 1; sleep "${2:-3}"; setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" "$1" > /dev/null 2>&1 < /dev/null & measure open "$1" "$O365_PREFIX" "$(date +%s%3N)" ready; [ "${3:-}" = stay ] || shut "$1"; }
+today() { step "$1, as today"; stop; sleep 1; setsid bash "$NOW/open.sh" "$1" > /dev/null 2>&1 < /dev/null & measure open "$1" "$O365_PREFIX" "$(up)" today; shut "$1"; }
+ready() { step "$1, with Wine ready"; stop; prepare || return 1; sleep "${2:-3}"; setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" "$1" > /dev/null 2>&1 < /dev/null & measure open "$1" "$O365_PREFIX" "$(up)" ready; [ "${3:-}" = stay ] || shut "$1"; }
 say "About 6 minutes. Word, Excel and PowerPoint open and close by themselves. Do not touch the screen, the keyboard or the mouse until the end."
 for a in WINWORD EXCEL POWERPNT; do [ -f "$O365_PREFIX/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE" ] || continue; today $a; ready $a; today $a; ready $a; done
 step "what it costs while it waits (30 s)"; stop; prepare && { sleep 10; python3 "$HERE/watch.py" idle "$O365_PREFIX" 30 | tee -a "$OUT" | grep -v "^DETAIL"; }
-step "Word again, right after closing it"; setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" WINWORD > /dev/null 2>&1 < /dev/null & measure open WINWORD "$O365_PREFIX" "$(date +%s%3N)" first; shut WINWORD
-setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" WINWORD > /dev/null 2>&1 < /dev/null & measure open WINWORD "$O365_PREFIX" "$(date +%s%3N)" again
-step "a second window, with Word open"; setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" WINWORD > /dev/null 2>&1 < /dev/null & measure second WINWORD "$O365_PREFIX" "$(date +%s%3N)" window; shut WINWORD
+step "Word again, right after closing it"; setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" WINWORD > /dev/null 2>&1 < /dev/null & measure open WINWORD "$O365_PREFIX" "$(up)" first; shut WINWORD
+setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" WINWORD > /dev/null 2>&1 < /dev/null & measure open WINWORD "$O365_PREFIX" "$(up)" again
+step "a second window, with Word open"; setsid env OFFICE365_CONF="$T/environment.sh" bash "$NEW/open.sh" WINWORD > /dev/null 2>&1 < /dev/null & measure second WINWORD "$O365_PREFIX" "$(up)" window; shut WINWORD
 trap - EXIT; finish
 say ""; say "[100%] done"; say ""
 python3 - "$OUT" <<'P' | tee -a "$OUT"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""watch.py open APP PREFIX START_MS LABEL     times of one opening: first window, main window, calm
+"""watch.py open APP PREFIX START LABEL     times of one opening: first window, main window, calm
 watch.py idle PREFIX SECONDS                what Wine costs while it waits
 Only names of programs and numbers are printed."""
 import ctypes as c, glob, os, re, sys, time
@@ -80,8 +80,8 @@ class X:
 
 
 def opening(app, prefix, t0, label, before=()):
-    x, t0 = X(), int(t0) / 1000
-    now = lambda: time.time() - t0
+    x, t0 = X(), float(t0)
+    now = lambda: time.clock_gettime(time.CLOCK_BOOTTIME) - t0
     old = {w for w, _, _ in x.windows(b"office365-" + app.lower().encode())} if before else set()
     first = main = calm = None
     mine, samples, rates, scan = set(), [], [], 0
@@ -110,13 +110,11 @@ def opening(app, prefix, t0, label, before=()):
     if main is None:
         print("  the window did not appear", flush=True)
         return 1
-    with open("/proc/uptime") as f:
-        boot = time.time() - float(f.read().split()[0])
     all_ = procs(prefix)
     used = {p: cpu(p) for p in all_}
     a = sum(v[0] for p, v in used.items() if all_[p].upper() == app + ".EXE")
     print("  first window %.1f s, main window %.1f s, calm %.1f s, CPU: %s %.1f s, the others %.1f s" % (first, main, calm or -1, app, a, sum(v[0] for v in used.values()) - a), flush=True)
-    print("DETAIL " + "; ".join("%s %+.1fs cpu %.1f" % (all_[p], used[p][1] + boot - t0, used[p][0]) for p in sorted(all_, key=lambda p: used[p][1])))
+    print("DETAIL " + "; ".join("%s %+.1fs cpu %.1f" % (all_[p], used[p][1] - t0, used[p][0]) for p in sorted(all_, key=lambda p: used[p][1])))
     print("ROW %s|%s|%.2f|%.2f|%.2f|%.2f" % (app, label, first, main, calm or 90, sum(v[0] for v in used.values())))
     return 0
 

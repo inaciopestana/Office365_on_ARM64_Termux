@@ -48,7 +48,7 @@ echo "== 10. dark desktop since it was prepared"; xfconf-query -c xsettings -p /
 echo "== 11. a file with spaces, from the file manager"; echo x > "$HOME/My file ç.docx"; setsid bash $D/launcher/open-file.sh WINWORD "$HOME/My file ç.docx" > /dev/null 2>&1 < /dev/null & sleep 6; seen; shut; again
 echo "== 12. commands"; $O log on; again; $O log off | tail -1; again; $O ready off; $O ready status; echo "  left: [$(all)]"; ls ~/.config/autostart; click WINWORD; shut; sleep 8; $O ready on; ls ~/.config/autostart
 echo "== 13. cost while waiting"; python3 /tmp/fo/ready/watch.py idle $P 30
-echo "== 14. logout: TERM to everything"; t=$(date +%s%3N); kill $(all | cut -d' ' -f1 | sort -u); for i in $(seq 150); do [ -z "$(all)" ] && break; sleep 0.1; done; echo "  ended after $(( $(date +%s%3N) - t )) ms: [$(all)]"; tail -c 200 $P/user.reg | wc -c
+echo "== 14. logout: TERM to everything"; t=$(date +%s%3N); kill -INT $(pgrep -x wineserver); for i in $(seq 10); do pgrep -x wineserver > /dev/null || break; sleep 0.5; done; echo "  after the server: [$(all)]"; kill $(all | cut -d' ' -f1 | sort -u); for i in $(seq 150); do [ -z "$(all)" ] && break; sleep 0.1; done; echo "  ended after $(( $(date +%s%3N) - t )) ms: [$(all)]"; tail -c 200 $P/user.reg | wc -c
 echo "== 15. login"; time bash $D/launcher/ready.sh login; $O ready status; $O stop | tail -1
 U
 chmod -R a+rX /tmp/u.sh /tmp/fo; sudo -u tab -H bash /tmp/u.sh $CASE
