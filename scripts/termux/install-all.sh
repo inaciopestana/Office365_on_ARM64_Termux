@@ -82,13 +82,14 @@ case ",$APPS," in *,all,*|*,zapfast,*) exists /usr/bin/zapfast || as_root "$V AP
 case ",$APPS," in *,all,*|*,onedrive,*) exists /usr/local/bin/onedrive-folder || as_root "$V APPS=onedrive sh $S apps" </dev/null || echo "warning: the OneDrive folder was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,audacious,*) exists /usr/bin/audacious || as_root "$V APPS=audacious sh $S apps" </dev/null || echo "warning: Audacious was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,7zip,*) exists /usr/lib/7zip/Codecs/Rar.so || as_root "$V APPS=7zip sh $S apps" </dev/null || echo "warning: 7-Zip was not installed; everything else works without it" ;; esac
+SCRCPY=5.2-0local3      # the package in scrcpy/: an older one is replaced
 # also when PdfCraft was installed by hand and its apt repository is not there
 case ",$APPS," in *,all,*|*,pdfcraft,*) { exists /usr/bin/pdfcraft && exists /etc/apt/sources.list.d/artcraft.sources; } || as_root "$V APPS=pdfcraft sh $S apps" </dev/null || echo "warning: PdfCraft was not installed; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,r,*) { exists /usr/bin/R && exists /usr/local/share/tab-chroot/r-mirror-1; } || as_root "$V APPS=r sh $S apps" </dev/null || echo "warning: R was not installed; everything else works without it" ;; esac
 # RStudio has no apt repository: an update looks for a newer stable version. Not again if it has just been installed or looked at (last hour)
 case ",$APPS," in *,all,*|*,rstudio,*) [ -n "$(as_root "find $R/usr/local/bin/rstudio -mmin -60 2>/dev/null")" ] || as_root "$V APPS=rstudio sh $S apps" </dev/null || echo "warning: RStudio was not installed or updated; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,inkscape,*) exists /usr/local/bin/inkscape || as_root "$V APPS=inkscape sh $S apps" </dev/null || echo "warning: Inkscape was not installed; everything else works without it" ;; esac
-case ",$APPS," in *,all,*|*,scrcpy,*) { exists /usr/bin/scrcpy && exists /usr/local/bin/scrcpy && exists /usr/local/bin/samsung-dex; } || as_root "$V APPS=scrcpy sh $S apps" </dev/null || echo "warning: scrcpy, or its Samsung DeX, was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,scrcpy,*) { exists /usr/local/bin/scrcpy && exists /usr/local/bin/samsung-dex && as_root "grep -A 9 '^Package: scrcpy\$' $R/var/lib/dpkg/status" </dev/null 2>/dev/null | grep -qxF "Version: $SCRCPY"; } || as_root "$V APPS=scrcpy sh $S apps" </dev/null || echo "warning: scrcpy, or its Samsung DeX, was not installed; everything else works without it" ;; esac
 # sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme, the second
 # monitor and the icons in the title bars: on the 31st
 exists /usr/local/share/tab-chroot/integration-5 || as_root "$V sh $S integration" </dev/null || echo "warning: the sound of some programs (docs/06) and the second monitor (docs/02b) were not set up; run the installation command again"

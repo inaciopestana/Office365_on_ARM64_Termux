@@ -1,0 +1,349 @@
+app: --grab-keyboard, all the keys for the device in full screen
+
+In full screen, with this option:
+ - the keyboard is grabbed, so that the desktop does not take combinations like Alt+Tab, Alt+F4 or Super;
+ - the shortcuts of scrcpy (left Alt or Super with another key, and F11) go to the device too, except left Alt+f, which leaves full screen.
+Out of full screen nothing changes. Without the option nothing changes either, except this, in the default keyboard mode (--keyboard=sdk):
+ - F1 to F12, Insert and Print Screen reach the device. They were ignored;
+ - numbers and punctuation with Ctrl, left Alt or Super reach it as keys (Ctrl+1), and not as text.
+
+diff --git a/app/src/cli.c b/app/src/cli.c
+index 4486e5c..b6132eb 100644
+--- a/app/src/cli.c
++++ b/app/src/cli.c
+@@ -93,6 +93,7 @@ enum {
+     OPT_NO_MOUSE_HOVER,
+     OPT_AUDIO_DUP,
+     OPT_GAMEPAD,
++    OPT_GRAB_KEYBOARD,
+     OPT_NEW_DISPLAY,
+     OPT_LIST_APPS,
+     OPT_START_APP,
+@@ -456,6 +457,14 @@ static const struct sc_option options[] = {
+         .shortopt = 'K',
+         .text = "Same as --keyboard=uhid, or --keyboard=aoa if --otg is set.",
+     },
++    {
++        .longopt_id = OPT_GRAB_KEYBOARD,
++        .longopt = "grab-keyboard",
++        .text = "In fullscreen, send all the keys to the device, including "
++                "those that the desktop would take (like Alt+Tab) and the "
++                "scrcpy shortcuts. Only left Alt+f is kept: it leaves "
++                "fullscreen.",
++    },
+     {
+         .longopt_id = OPT_KEEP_ACTIVE,
+         .longopt = "keep-active",
+@@ -3008,6 +3017,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
+             case OPT_NO_WINDOW_ASPECT_RATIO_LOCK:
+                 opts->window_aspect_ratio_lock = false;
+                 break;
++            case OPT_GRAB_KEYBOARD:
++                opts->grab_keyboard = true;
++                break;
+             case OPT_KEEP_ACTIVE:
+                 opts->keep_active = true;
+                 break;
+diff --git a/app/src/input_manager.c b/app/src/input_manager.c
+index fa5e715..6f15110 100644
+--- a/app/src/input_manager.c
++++ b/app/src/input_manager.c
+@@ -367,6 +367,11 @@ sc_input_manager_process_text_input(struct sc_input_manager *im,
+         return;
+     }
+ 
++    if (mod & SDL_KMOD_CTRL) {
++        // Ctrl+key is sent as a key event
++        return;
++    }
++
+     struct sc_text_event evt = {
+         .text = event->text,
+     };
+@@ -410,6 +415,28 @@ inverse_point(struct sc_point point, struct sc_size size,
+     return point;
+ }
+ 
++// With --grab-keyboard, all the keys are for the device in fullscreen
++static bool
++is_keyboard_grabbed(struct sc_input_manager *im) {
++    return im->screen->grab_keyboard && im->kp && !im->disconnected
++        && !im->screen->paused
++        && SDL_GetWindowFlags(im->screen->window) & SDL_WINDOW_FULLSCREEN;
++}
++
++// The device received the press of left Alt, but it will not receive its
++// release, which will happen out of fullscreen
++static void
++release_left_alt(struct sc_input_manager *im) {
++    struct sc_key_event evt = {
++        .action = SC_ACTION_UP,
++        .keycode = SC_KEYCODE_LALT,
++        .scancode = SC_SCANCODE_LALT,
++        .repeat = false,
++        .mods_state = 0,
++    };
++    im->kp->ops->process_key(im->kp, &evt, SC_SEQUENCE_INVALID);
++}
++
+ static void
+ sc_input_manager_process_key(struct sc_input_manager *im,
+                              const SDL_KeyboardEvent *event) {
+@@ -433,7 +460,18 @@ sc_input_manager_process_key(struct sc_input_manager *im,
+     // press/release is a modifier key.
+     // The second condition is necessary to ignore the release of the modifier
+     // key (because in this case mod is 0).
+-    uint16_t mods = im->sdl_shortcut_mods;
++    bool grabbed = is_keyboard_grabbed(im);
++    if (grabbed && sdl_keycode == SDLK_F && mod & SDL_KMOD_LALT && !ctrl
++            && !shift && !(mod & SDL_KMOD_GUI)) {
++        // The only shortcut left
++        if (down && !repeat) {
++            release_left_alt(im);
++            sc_screen_toggle_fullscreen(im->screen);
++        }
++        return;
++    }
++
++    uint16_t mods = grabbed ? 0 : im->sdl_shortcut_mods;
+     bool is_shortcut = sc_shortcut_mods_is_shortcut_mod(mods, mod)
+                     || sc_shortcut_mods_is_shortcut_key(mods, sdl_keycode);
+ 
+@@ -450,6 +488,9 @@ sc_input_manager_process_key(struct sc_input_manager *im,
+     // Shortcuts that do not involve the MOD key
+     switch (sdl_keycode) {
+         case SDLK_F11:
++            if (grabbed) {
++                break;
++            }
+             if (video && !repeat && down) {
+                 bool alt = mod & SDL_KMOD_ALT;
+                 bool super = mod & SDL_KMOD_GUI;
+diff --git a/app/src/keyboard_sdk.c b/app/src/keyboard_sdk.c
+index a248803..8c87103 100644
+--- a/app/src/keyboard_sdk.c
++++ b/app/src/keyboard_sdk.c
+@@ -28,7 +28,7 @@ convert_keycode_action(enum sc_action action) {
+ 
+ static bool
+ convert_keycode(enum sc_keycode from, enum android_keycode *to, uint16_t mod,
+-                enum sc_key_inject_mode key_inject_mode) {
++                enum sc_key_inject_mode key_inject_mode, bool combination) {
+     // Navigation keys and ENTER.
+     // Used in all modes.
+     static const struct sc_intmap_entry special_keys[] = {
+@@ -54,6 +54,20 @@ convert_keycode(enum sc_keycode from, enum android_keycode *to, uint16_t mod,
+         {SC_KEYCODE_RALT,      AKEYCODE_ALT_RIGHT},
+         {SC_KEYCODE_LGUI,      AKEYCODE_META_LEFT},
+         {SC_KEYCODE_RGUI,      AKEYCODE_META_RIGHT},
++        {SC_KEYCODE_INSERT,    AKEYCODE_INSERT},
++        {SC_KEYCODE_PRINTSCREEN, AKEYCODE_SYSRQ},
++        {SC_KEYCODE_F1,        AKEYCODE_F1},
++        {SC_KEYCODE_F2,        AKEYCODE_F2},
++        {SC_KEYCODE_F3,        AKEYCODE_F3},
++        {SC_KEYCODE_F4,        AKEYCODE_F4},
++        {SC_KEYCODE_F5,        AKEYCODE_F5},
++        {SC_KEYCODE_F6,        AKEYCODE_F6},
++        {SC_KEYCODE_F7,        AKEYCODE_F7},
++        {SC_KEYCODE_F8,        AKEYCODE_F8},
++        {SC_KEYCODE_F9,        AKEYCODE_F9},
++        {SC_KEYCODE_F10,       AKEYCODE_F10},
++        {SC_KEYCODE_F11,       AKEYCODE_F11},
++        {SC_KEYCODE_F12,       AKEYCODE_F12},
+     };
+ 
+     // Numpad navigation keys.
+@@ -182,7 +196,8 @@ convert_keycode(enum sc_keycode from, enum android_keycode *to, uint16_t mod,
+         return true;
+     }
+ 
+-    if (key_inject_mode == SC_KEY_INJECT_MODE_RAW) {
++    // Combinations like Ctrl+1 or Alt+. do not generate text events
++    if (key_inject_mode == SC_KEY_INJECT_MODE_RAW || combination) {
+         entry = SC_INTMAP_FIND_ENTRY(numbers_punct_keys, from);
+         if (entry) {
+             *to = entry->value;
+@@ -252,11 +267,12 @@ convert_meta_state(uint16_t mod) {
+ 
+ static bool
+ convert_input_key(const struct sc_key_event *event, struct sc_control_msg *msg,
+-                  enum sc_key_inject_mode key_inject_mode, uint32_t repeat) {
++                  enum sc_key_inject_mode key_inject_mode, uint32_t repeat,
++                  bool combination) {
+     msg->type = SC_CONTROL_MSG_TYPE_INJECT_KEYCODE;
+ 
+     if (!convert_keycode(event->keycode, &msg->inject_keycode.keycode,
+-                         event->mods_state, key_inject_mode)) {
++                         event->mods_state, key_inject_mode, combination)) {
+         return false;
+     }
+ 
+@@ -267,6 +283,34 @@ convert_input_key(const struct sc_key_event *event, struct sc_control_msg *msg,
+     return true;
+ }
+ 
++static bool
++is_combination(struct sc_keyboard_sdk *kb, const struct sc_key_event *event) {
++    unsigned i = 0;
++    while (i < kb->combination_count
++            && kb->combination_keys[i] != event->keycode) {
++        ++i;
++    }
++    bool found = i < kb->combination_count;
++
++    if (event->action == SC_ACTION_UP) {
++        if (found) {
++            kb->combination_keys[i] =
++                kb->combination_keys[--kb->combination_count];
++        }
++        return found;
++    }
++
++    if (!(event->mods_state & (SC_MOD_LCTRL | SC_MOD_RCTRL | SC_MOD_LALT
++                                            | SC_MOD_LGUI | SC_MOD_RGUI))) {
++        return false;
++    }
++
++    if (!found && kb->combination_count < ARRAY_LEN(kb->combination_keys)) {
++        kb->combination_keys[kb->combination_count++] = event->keycode;
++    }
++    return true;
++}
++
+ static void
+ sc_key_processor_process_key(struct sc_key_processor *kp,
+                              const struct sc_key_event *event,
+@@ -288,7 +332,9 @@ sc_key_processor_process_key(struct sc_key_processor *kp,
+     }
+ 
+     struct sc_control_msg msg;
+-    if (convert_input_key(event, &msg, kb->key_inject_mode, kb->repeat)) {
++    bool combination = is_combination(kb, event);
++    if (convert_input_key(event, &msg, kb->key_inject_mode, kb->repeat,
++                          combination)) {
+         if (!sc_controller_push_msg(kb->controller, &msg)) {
+             LOGW("Could not request 'inject keycode'");
+         }
+@@ -338,6 +384,7 @@ sc_keyboard_sdk_init(struct sc_keyboard_sdk *kb,
+     kb->forward_key_repeat = forward_key_repeat;
+ 
+     kb->repeat = 0;
++    kb->combination_count = 0;
+ 
+     static const struct sc_key_processor_ops ops = {
+         .process_key = sc_key_processor_process_key,
+diff --git a/app/src/keyboard_sdk.h b/app/src/keyboard_sdk.h
+index 700ba90..423a8c8 100644
+--- a/app/src/keyboard_sdk.h
++++ b/app/src/keyboard_sdk.h
+@@ -6,6 +6,7 @@
+ #include <stdbool.h>
+ 
+ #include "controller.h"
++#include "input_events.h"
+ #include "options.h"
+ #include "trait/key_processor.h"
+ 
+@@ -20,6 +21,11 @@ struct sc_keyboard_sdk {
+ 
+     enum sc_key_inject_mode key_inject_mode;
+     bool forward_key_repeat;
++
++    // Keys pressed while Ctrl, left Alt or Super was down: their release must
++    // be sent even if the modifier is released first
++    enum sc_keycode combination_keys[8];
++    unsigned combination_count;
+ };
+ 
+ void
+diff --git a/app/src/options.c b/app/src/options.c
+index 5b1054d..889d5f3 100644
+--- a/app/src/options.c
++++ b/app/src/options.c
+@@ -124,6 +124,7 @@ const struct scrcpy_options scrcpy_options_default = {
+     .camera_torch = false,
+     .keep_active = false,
+     .flex_display = false,
++    .grab_keyboard = false,
+     .ignore_video_encoder_constraints = false,
+     .update_terminal_title = true,
+ };
+diff --git a/app/src/options.h b/app/src/options.h
+index 54ad836..73c35b6 100644
+--- a/app/src/options.h
++++ b/app/src/options.h
+@@ -373,6 +373,7 @@ struct scrcpy_options {
+     bool camera_torch;
+     bool keep_active;
+     bool flex_display;
++    bool grab_keyboard;
+     bool ignore_video_encoder_constraints;
+     bool update_terminal_title;
+ };
+diff --git a/app/src/scrcpy.c b/app/src/scrcpy.c
+index 1055706..85af4a2 100644
+--- a/app/src/scrcpy.c
++++ b/app/src/scrcpy.c
+@@ -799,6 +799,7 @@ aoa_complete:
+             .video = options->video_playback,
+             .camera = options->video_source == SC_VIDEO_SOURCE_CAMERA,
+             .flex_display = options->flex_display,
++            .grab_keyboard = options->grab_keyboard,
+             .controller = controller,
+             .fp = fp,
+             .kp = kp,
+diff --git a/app/src/screen.c b/app/src/screen.c
+index e2fa9d2..1d18cd4 100644
+--- a/app/src/screen.c
++++ b/app/src/screen.c
+@@ -545,6 +545,12 @@ sc_screen_init(struct sc_screen *screen,
+     screen->window_aspect_ratio_lock = params->window_aspect_ratio_lock;
+     screen->render_fit = params->render_fit;
+     screen->flex_display = params->flex_display;
++    screen->grab_keyboard = params->grab_keyboard;
++    if (params->grab_keyboard
++            && !SDL_SetHint(SDL_HINT_ALLOW_ALT_TAB_WHILE_GRABBED, "0")) {
++        // SDL would minimize the window on Alt+Tab
++        LOGW("Could not disable Alt+Tab while the keyboard is grabbed");
++    }
+ 
+     screen->bg.r = (params->background_color >> 16) & 0xFF;
+     screen->bg.g = (params->background_color >> 8) & 0xFF;
+@@ -1267,10 +1273,17 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
+         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+             LOGD("Switched to fullscreen mode");
+             assert(screen->video);
++            if (screen->grab_keyboard
++                    && !SDL_SetWindowKeyboardGrab(screen->window, true)) {
++                LOGW("Could not grab the keyboard: %s", SDL_GetError());
++            }
+             return true;
+         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+             LOGD("Switched to windowed mode");
+             assert(screen->video);
++            if (screen->grab_keyboard) {
++                SDL_SetWindowKeyboardGrab(screen->window, false);
++            }
+             if (is_windowed(screen)) {
+                 apply_pending_resize(screen);
+                 sc_screen_render(screen, true);
+diff --git a/app/src/screen.h b/app/src/screen.h
+index 90bec27..27b56f0 100644
+--- a/app/src/screen.h
++++ b/app/src/screen.h
+@@ -39,6 +39,7 @@ struct sc_screen {
+     bool camera;
+     bool window_aspect_ratio_lock;
+     bool flex_display;
++    bool grab_keyboard;
+ 
+     struct sc_controller *controller;
+ 
+@@ -117,6 +118,7 @@ struct sc_screen_params {
+     bool video;
+     bool camera;
+     bool flex_display;
++    bool grab_keyboard;
+ 
+     struct sc_controller *controller;
+     struct sc_file_pusher *fp;

@@ -51,7 +51,7 @@ RSTUDIO_KNOWN="2026.12.1+304 https://dl.dailies.rstudio.com/electron/jammy/arm64
 # rclone from its own releases: Ubuntu's is too old for personal OneDrive accounts (it needs 1.75.1)
 RCLONE_VERSION=1.76.1
 RCLONE_SHA256=9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163
-SCRCPY_SHA256=64bc0fe2b287df8437a8b73ddd449bc288519f19bbac58507057502e9f3790e4      # scrcpy/SHA256SUMS of the repository
+SCRCPY_SHA256=b6c0f924023963d8ca521fa35c985b3fba6f325778e06a2d8f887252f0491c00      # scrcpy/SHA256SUMS of the repository
 
 info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
