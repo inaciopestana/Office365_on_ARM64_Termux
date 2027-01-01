@@ -22,6 +22,18 @@ cd names && sh build.sh
 
 The committed file was built with gcc 13.3 (Ubuntu 24.04, cross-compiled) and needs glibc 2.38 or newer.
 
+## `file-dialog` (the window that opens and saves files)
+
+`file-dialog/file-dialog.c` is the file window of Ubuntu for Windows programs; [docs/11](../../docs/11-office-internals.md#the-window-that-opens-and-saves-files) explains it. On an ARM64 Ubuntu, after
+`sudo apt install gcc pkg-config libgtk-3-dev libx11-dev`:
+
+```sh
+cd file-dialog && sh build.sh
+```
+
+The committed file was built on ARM64 Ubuntu 26.04 and needs glibc 2.38 or newer. It works with a Soda that has the patch
+[`comdlg32-file-dialogs-of-the-desktop`](../patches/comdlg32-file-dialogs-of-the-desktop.mypatch); others ignore it.
+
 ## `office-symbols-arm64.ttf` (check mark of the AutoSave button)
 
 `symbols/make-font.py DejaVuSans.ttf output.ttf` (needs `fonttools`): a subset of DejaVu Sans with U+E10B drawn by us. The licence of

@@ -11,8 +11,8 @@ User guide: [docs/10](../docs/10-install-office.md). How it works: [docs/11](../
 | `runner.json` | address and SHA-256 of the modified Soda |
 | `launcher/` | scripts that open the apps |
 | `bridge/` | sign-in bridge from Bottles (**GPL-3.0**), with our changes marked |
-| `data/` | our `version.dll`, its test program, `names.so` ([why](../docs/11-office-internals.md#the-first-opening)), and the symbol font |
-| `source/` | source of the DLL and of `names.so`, and generator of the font |
+| `data/` | our `version.dll`, its test program, `names.so` ([why](../docs/11-office-internals.md#the-first-opening)), `file-dialog` ([what it is](../docs/11-office-internals.md#the-window-that-opens-and-saves-files)) and the symbol font |
+| `source/` | source of the DLL, of `names.so` and of `file-dialog`, and generator of the font |
 | `patches/` | the Wine patches written for versions 2108 and 2105 of Office (LGPL-2.1-or-later, like Wine) |
 
 There are **no Microsoft files here**, and none of Office's files is modified. What was changed belongs to Wine (patches), to

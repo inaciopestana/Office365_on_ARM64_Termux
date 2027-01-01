@@ -351,7 +351,7 @@ def programs():
         shutil.copy2(src, DIR + "/data/chrome-launch")
     if not os.path.exists(CHROME):
         write(CHROME, read(DIR + "/data/chrome-launch"), 0o755)
-    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so")))
+    check("launcher, sign-in bridge and data", all(os.path.exists(DIR + x) for x in ("/launcher/watchdog.py", "/launcher/names.py", "/bridge/bottles/backend/identity.py", "/data/version.dll", "/data/names.so", "/data/file-dialog")))
 
 
 def size(*paths):

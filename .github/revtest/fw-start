@@ -1,0 +1,6 @@
+#!/bin/sh
+# only for the test: the window of this folder, with a note of the times
+D=$(dirname "$0"); C=$HOME/.cache/office365
+export PATH="$D:$PATH" FILE_DIALOG_LOG="$C/file-window.log"
+echo "$$ $(date +%s.%3N) click" >> "$FILE_DIALOG_LOG"
+exec "$D/file-dialog" 2>> "$C/file-window-errors.log"

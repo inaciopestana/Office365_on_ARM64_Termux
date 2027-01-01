@@ -22,6 +22,7 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 | `RES_OPTIONS=single-request-reopen timeout:1 attempts:4` | name lookups took 10 s in the Android network; now 0.4 s for 10 addresses |
 | `OFFICE365_NAMES`, and `LD_PRELOAD` in `launch.sh` | an address of Microsoft that answers: [the first opening](#the-first-opening) |
 | `SteamAppId=office365-winword` (or `-excel`, `-powerpnt`) | Soda comes from Valve's Wine, which gives every window the class `steam_proton`: the taskbar showed a gear and mixed the three apps. With this the class is `steam_app_office365-winword`, the one in the launchers' `StartupWMClass`. It has nothing to do with Steam |
+| `WINE_FILE_DIALOG=…/data/file-dialog` | *Open* and *Save As* are [a window of Ubuntu](#the-window-that-opens-and-saves-files) |
 | `LC_ALL`, `LANG` | the Windows side takes its language and formats from here |
 
 ## Signing in
@@ -98,6 +99,26 @@ At the end of the installation Word also opens once by itself, to store the list
   Papirus, Adwaita and the others keep their own files, and changing the theme does not lose the icons.
 - An empty file (0 bytes) keeps the blank icon: Linux looks at the size before the name.
 - `office365 adjust` does it again, for example after installing another icon theme.
+
+### The window that opens and saves files
+
+*Browse*, *Save As*, *Insert picture* and the like open the file window of Ubuntu (GTK), the one that the programs of XFCE use, with the bookmarks of the file manager,
+in the place of the one of Wine. The file manager itself cannot do this: Thunar has no way to choose a file for another program.
+
+```text
+Word → comdlg32.dll (modified Soda) ⇄ data/file-dialog, a window of GTK over the one of Word
+                                        └→ onedrive-folder cloud | url: the address of a folder or document in the cloud
+```
+
+- Wine still does everything else: types of files, extensions, *Tools* and the other buttons that Office adds, the answer to Office. Only the window is another one.
+- A Word, Excel or PowerPoint document in the [OneDrive folder](13-onedrive.md#word-excel-and-powerpoint) is opened from the cloud and saved there; pictures, PDFs and everything else go through the folder.
+- If the program is missing, fails or cannot show a folder (one of SharePoint, for example), Wine shows its own window, as before. Older programs that add their own pieces to the window get
+  the one of Wine too.
+- `office365 file-window wine` goes back to Wine's window, `office365 file-window ubuntu` to this one. The [`wine` command](09-soda.md#other-windows-programs-the-wine-command) follows the same choice.
+- The size, the order and the columns that you choose stay in `~/.config/glib-2.0/settings/keyfile`.
+- `FILE_DIALOG_LOG=/path/of/a/file` notes the time of each step, without names of files.
+
+Source: [`office/source/file-dialog`](../office/source/README.md#file-dialog-the-window-that-opens-and-saves-files); the lines that the two exchange are at the top of the C file.
 
 ### The crash guard (`version.dll`)
 
