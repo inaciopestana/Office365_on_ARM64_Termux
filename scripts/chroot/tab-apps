@@ -12,7 +12,7 @@
 # Environment variables (to run without questions):
 #   TAB_USER      desktop user (filled in by ubuntu-chroot.sh)
 #   APPS          all (default) | none | comma-separated list of:
-#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,r,rstudio,inkscape,onedrive
+#                 glmark2,screenshooter,mousepad,taskmanager,thunar,docklike,fileroller,papirus,chrome,claude,xclip,zapfast,audacious,7zip,pdfcraft,r,rstudio,inkscape,scrcpy,onedrive
 #   KB            keyboard: br (default, ABNT2) | us | us-intl | pt | es | de | fr | it | gb | "model layout [variant]"
 #   CHROME_LANG   language of Chrome's interface (default pt-BR; e.g. en-US, es, fr, de...)
 #   XFCE_DPI      XFCE's DPI for 'xfce-config' (default 144 = 150%)
@@ -51,6 +51,7 @@ RSTUDIO_KNOWN="2026.12.1+304 https://dl.dailies.rstudio.com/electron/jammy/arm64
 # rclone from its own releases: Ubuntu's is too old for personal OneDrive accounts (it needs 1.75.1)
 RCLONE_VERSION=1.76.1
 RCLONE_SHA256=9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163
+SCRCPY_SHA256=64bc0fe2b287df8437a8b73ddd449bc288519f19bbac58507057502e9f3790e4      # scrcpy/SHA256SUMS of the repository
 
 info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
@@ -191,6 +192,7 @@ pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, ke
 r|R, set to install its packages already compiled (signed apt repository of CRAN, key checked)
 rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
 inkscape|Inkscape (drawings and SVG), with text and icons at the same scale, 160% on the tablet
+scrcpy|scrcpy (shows and controls another Android device); on Adreno GPUs the chip decodes the video
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -523,6 +525,29 @@ item_inkscape() {
   install -m 755 "$share/inkscape-launch" /usr/local/bin/inkscape && ln -sfn inkscape /usr/local/bin/inkscape-scale
 }
 
+# scrcpy 5.2, which Ubuntu does not have for ARM64 in this version: the package of the folder scrcpy/ of the repository. Opened through our command,
+# which turns on the decoder of the chip and asks for the device (scripts/chroot/scrcpy-launch; docs/14)
+item_scrcpy() {
+  local share=/usr/local/share/tab-chroot a=/usr/local/share/applications v new x
+  v=$(dpkg-query -W -f='${Version}' scrcpy 2>/dev/null); new=$(dpkg-deb -f "$share/scrcpy.deb" Version 2>/dev/null)
+  if installed scrcpy && { [ -z "$new" ] || dpkg --compare-versions "$v" ge "$new"; }; then
+    info "scrcpy already installed: $v"
+  else
+    echo "$SCRCPY_SHA256  $share/scrcpy.deb" | sha256sum -c --quiet || { warn "the scrcpy package is not the expected one; not installed"; return 1; }
+    apt_up
+    apt-get -y install "$share/scrcpy.deb" || return 1
+  fi
+  apt_missing adb zenity || return 1
+  for x in scrcpy scrcpy-va; do own_command "$x" || { warn "/usr/local/bin/$x is not from here; left as it is"; return 0; }; done
+  install -m 755 "$share/scrcpy-launch" /usr/local/bin/scrcpy && ln -sfn scrcpy /usr/local/bin/scrcpy-va || return 1
+  # one entry in the menu, which asks for the device in a window; the other one of the package opens a terminal
+  mkdir -p "$a"
+  for x in scrcpy scrcpy-console; do { [ ! -e "$a/$x.desktop" ] || grep -q tab-chroot "$a/$x.desktop"; } || return 0; done
+  printf '%s\n' '[Desktop Entry]' '# written by tab-chroot' 'Type=Application' 'Name=scrcpy' 'GenericName=Android Remote Control' 'Comment=Shows and controls another Android device' \
+    'Exec=/usr/local/bin/scrcpy --window' 'Icon=scrcpy' 'Terminal=false' 'StartupNotify=false' 'StartupWMClass=scrcpy' 'Categories=Utility;RemoteAccess;' 'Keywords=adb;android;screen;mirroring;phone;' > "$a/scrcpy.desktop"
+  printf '%s\n' '[Desktop Entry]' '# written by tab-chroot: not in the menu (delete this file to have it back)' 'Type=Application' 'Name=scrcpy (console)' 'Exec=scrcpy' 'NoDisplay=true' > "$a/scrcpy-console.desktop"
+}
+
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.
 item_onedrive() {
   local v d
@@ -600,6 +625,7 @@ cmd_apps() {
       r) item_r || failed="$failed $x" ;;
       rstudio) item_rstudio || failed="$failed $x" ;;
       inkscape) item_inkscape || failed="$failed $x" ;;
+      scrcpy) item_scrcpy || failed="$failed $x" ;;
       onedrive) item_onedrive || failed="$failed $x" ;;
       *)       # shellcheck disable=SC2046
                apt_missing $(packages_of "$x") || failed="$failed $x" ;;

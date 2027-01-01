@@ -42,6 +42,8 @@ sh "$D/install.sh" </dev/null || stop "install.sh"
 [ -n "$(as_root 'pm path com.termux.x11' 2>/dev/null)" ] || stop "the Termux:X11 app is not installed. Run again with ASK=1 and choose one in item 6"
 [ "$X11_CHOICE" != normal ] || as_root "sh $S x11-prefs" || echo "warning: the recommended settings of Termux:X11 could not be written; see docs/02b"
 sed -i 's/X11_CHOICE:=[a-z-]*/X11_CHOICE:=skip/' "$ANSWERS"      # next time: it is already there
+# scrcpy: on an Adreno GPU the chip decodes the video, through Termux:VA; 'start' turns it on
+case ",$APPS," in *,all,*|*,scrcpy,*) graphics; [ "$GPU" != adreno ] || sh "$D/install-termux-va.sh" </dev/null || echo "warning: without Termux:VA the processor decodes the video in scrcpy; everything else works without it" ;; esac
 
 stage "3/7 Ubuntu 26.04 and the graphics driver (Mesa)" "about 1 minute, plus a small download"
 if ubuntu_ready; then echo "already installed"
@@ -86,6 +88,7 @@ case ",$APPS," in *,all,*|*,r,*) { exists /usr/bin/R && exists /usr/local/share/
 # RStudio has no apt repository: an update looks for a newer stable version. Not again if it has just been installed or looked at (last hour)
 case ",$APPS," in *,all,*|*,rstudio,*) [ -n "$(as_root "find $R/usr/local/bin/rstudio -mmin -60 2>/dev/null")" ] || as_root "$V APPS=rstudio sh $S apps" </dev/null || echo "warning: RStudio was not installed or updated; everything else works without it" ;; esac
 case ",$APPS," in *,all,*|*,inkscape,*) exists /usr/local/bin/inkscape || as_root "$V APPS=inkscape sh $S apps" </dev/null || echo "warning: Inkscape was not installed; everything else works without it" ;; esac
+case ",$APPS," in *,all,*|*,scrcpy,*) { exists /usr/bin/scrcpy && exists /usr/local/bin/scrcpy; } || as_root "$V APPS=scrcpy sh $S apps" </dev/null || echo "warning: scrcpy was not installed; everything else works without it" ;; esac
 # sound for ALSA programs, Thunar's hidden files and the wine command: added on 26 December 2026; programs that follow the theme, the second
 # monitor and the icons in the title bars: on the 31st
 exists /usr/local/share/tab-chroot/integration-5 || as_root "$V sh $S integration" </dev/null || echo "warning: the sound of some programs (docs/06) and the second monitor (docs/02b) were not set up; run the installation command again"

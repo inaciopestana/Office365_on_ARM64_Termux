@@ -184,6 +184,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - R and RStudio (stable and daily): new, updated and installed by hand before, under the refusal of an Android kernel, with plots and with compiled and ready-made packages;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
+- the file window of Ubuntu in Windows programs, with the published Soda and a program that imitates Office: open, save and replace in folders of Ubuntu, in Portuguese, and the one of Wine when it is chosen;
 - the update from the Soda of before (`soda-office365-r8`) to the newest one, going back and returning, with a stand-in for Office;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English

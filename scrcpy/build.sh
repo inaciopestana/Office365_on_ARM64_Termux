@@ -12,9 +12,9 @@ git -C "$w/src" apply "$here/vaapi-device.patch"
 curl -fsSL --retry 3 -o "$w/server" "https://github.com/Genymobile/scrcpy/releases/download/v$VERSION/scrcpy-server-v$VERSION"
 echo "$SERVER_SHA256  $w/server" | sha256sum -c --quiet
 cd "$w/src"
-meson setup "$w/build" --prefix=/usr --buildtype=release --strip -Db_lto=true -Dprebuilt_server="$w/server" > "$w/log" || { cat "$w/log"; exit 1; }
-ninja -C "$w/build" >> "$w/log" || { tail -n 40 "$w/log"; exit 1; }
-DESTDIR="$w/pkg" meson install -C "$w/build" >> "$w/log"
+meson setup build --prefix=/usr --buildtype=release --strip -Db_lto=true -Dprebuilt_server="$w/server" > "$w/log" || { cat "$w/log"; exit 1; }
+ninja -C build >> "$w/log" || { tail -n 40 "$w/log"; exit 1; }
+DESTDIR="$w/pkg" meson install -C build >> "$w/log"
 mkdir -p "$w/pkg/usr/share/doc/scrcpy" "$w/pkg/DEBIAN" "$w/debian"
 cp LICENSE "$w/pkg/usr/share/doc/scrcpy/copyright"
 [ ! -f "$w/pkg/usr/share/man/man1/scrcpy.1" ] || gzip -9n "$w/pkg/usr/share/man/man1/scrcpy.1"

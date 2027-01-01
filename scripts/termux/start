@@ -8,13 +8,15 @@
 # KEEP_MOUNTED=1 start  -> does not unmount Ubuntu when the desktop closes (optional; the default is to unmount)
 #
 # Before any subcommand (except stop/status/perf) it starts Termux's PulseAudio,
-# if the chroot-audio script exists. Nothing needs to be opened when Termux starts.
+# if the chroot-audio script exists, and Termux:VA (video decoded by the chip, docs/14), if it is
+# installed. Nothing needs to be opened when Termux starts.
 S=$HOME/ubuntu-chroot.sh
 sub=${1:-desktop}
 [ $# -gt 0 ] && shift
 case "$sub" in
   stop|status|perf) ;;
-  *) command -v chroot-audio >/dev/null 2>&1 && chroot-audio ;;
+  *) command -v chroot-audio >/dev/null 2>&1 && chroot-audio
+     command -v chroot-video >/dev/null 2>&1 && chroot-video ;;
 esac
 if [ "$sub" = desktop ] && [ "${WAKE:-0}" = 1 ]; then
   termux-wake-lock

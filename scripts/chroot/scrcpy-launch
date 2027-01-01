@@ -1,0 +1,83 @@
+#!/bin/bash
+# scrcpy of tab-chroot: shows and controls another Android device (docs/14). It is /usr/local/bin/scrcpy, before the one of the package.
+#   scrcpy [options of scrcpy]   the same as always, with two things done before:
+#     - the chip decodes the video, through Termux:VA, if it is running (Adreno GPU). Otherwise the processor does it, as in any computer
+#     - without -s or another choice of device, the device where this runs is left out: adb may see it too, as emulator-5554
+#   scrcpy --window              the one of the menu: asks for the device in a window
+set -u
+REAL=/usr/bin/scrcpy
+DIR=/tmp/termux-va
+SHIM=/usr/lib/aarch64-linux-gnu/libtva_drm_shim_wayland.so
+LAST=$HOME/.config/tab-chroot/scrcpy-address
+
+hardware() {
+  local i
+  [ -e /dev/kgsl-3d0 ] && [ -e "$SHIM" ] && [ -e /etc/profile.d/10-kgsl.sh ] && [ -z "${LIBGL_ALWAYS_SOFTWARE:-}" ] && [ -d "$DIR" ] || return 1
+  for i in 1 2 3; do [ -S "$DIR/termux-va.sock" ] && return 0; sleep 1; done      # 'start' may have just been typed
+  return 1
+}
+this_one() { # this_one <serial>: is it the device where this runs? Same start of the same kernel
+  local out boot
+  out=$(timeout 5 adb -s "$1" shell 'cat /proc/sys/kernel/random/boot_id 2>/dev/null; uname -r' 2>/dev/null < /dev/null | tr -d '\r')
+  boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+  [ -z "$boot" ] || [ "${out%%$'\n'*}" != "$boot" ] || return 0
+  case $1 in emulator-*) [ "${out##*$'\n'}" = "$(uname -r)" ] ;; *) return 1 ;; esac
+}
+connected() { adb devices 2>/dev/null < /dev/null | while read -r s state _; do [ "$state" != device ] || echo "$s"; done; }
+others() { local s; connected | while read -r s; do this_one "$s" || echo "$s"; done; }
+name_of() { timeout 5 adb -s "$1" shell getprop ro.product.model 2>/dev/null < /dev/null | tr -d '\r'; }
+
+ask() { # leaves the chosen device in ANDROID_SERIAL
+  local list s a out t
+  adb start-server >/dev/null 2>&1 < /dev/null
+  list=$(others)
+  while [ -z "$list" ]; do
+    a=$(zenity --entry --title=scrcpy --width=460 --entry-text="$(cat "$LAST" 2>/dev/null)" \
+      --text="Address of the other Android device, for example 192.168.1.20:5555\n\nIts debugging over the network has to be on, in its developer options.") || exit 0
+    a=$(printf %s "$a" | tr -d '[:space:]')
+    case $a in ''|-*|*[!][A-Za-z0-9.:_%-]*) continue ;; *:*) ;; *) a=$a:5555 ;; esac
+    out=$(timeout 20 adb connect "$a" 2>&1 < /dev/null) || out=${out:-"no answer from $a"}
+    case $out in
+      connected*|already*)
+        mkdir -p "${LAST%/*}" && echo "$a" > "$LAST"
+        sleep 1; list=$(others); t="$a is connected, but there is nothing to show yet. Look at its screen: if it asks whether it allows the debugging, allow it and try again." ;;
+      *) t=$out ;;
+    esac
+    [ -n "$list" ] || zenity --error --title=scrcpy --no-markup --width=420 --text="$t"
+  done
+  s=$list
+  if [ "$(printf '%s\n' "$list" | wc -l)" -gt 1 ]; then
+    s=$(for s in $list; do echo "$s"; name_of "$s" | grep . || echo "?"; done |
+      zenity --list --title=scrcpy --text="Which device?" --column=Address --column=Model --width=460 --height=300) || exit 0
+  fi
+  [ -n "$s" ] || exit 0
+  export ANDROID_SERIAL=$s
+}
+
+chosen=${ANDROID_SERIAL:-} window=
+[ "${1:-}" != --window ] || { window=1; shift; }
+for x in "$@"; do
+  case $x in -s*|--serial*|-d|--select-usb|-e|--select-tcpip|--tcpip*|--otg|-h|--help|-v|--version) chosen=1 ;; esac
+done
+if [ -n "$window" ]; then ask
+elif [ -z "$chosen" ] && command -v adb >/dev/null; then
+  list=$(others)
+  if [ -n "$list" ]; then
+    [ "$(printf '%s\n' "$list" | wc -l)" != 1 ] || export ANDROID_SERIAL=$list      # several: scrcpy itself lists them and asks for -s
+  elif self=$(connected) && [ -n "$self" ]; then
+    echo "scrcpy: only this device itself is connected (${self%%$'\n'*}). Connect the other one: adb connect 192.168.1.20:5555" >&2
+    exit 1
+  fi
+fi
+
+if hardware; then
+  export TERMUX_VA_BRIDGE=1 TERMUX_VA_GPU_BACKEND=kgsl TERMUX_VA_X11_DRI3=1 LIBVA_DRIVER_NAME=termuxva MESA_LOADER_DRIVER_OVERRIDE=kgsl
+  export SCRCPY_VAAPI_DEVICE=/dev/kgsl-3d0
+  case ":${LD_PRELOAD:-}:" in *":$SHIM:"*) ;; *) export LD_PRELOAD="$SHIM${LD_PRELOAD:+:$LD_PRELOAD}" ;; esac
+fi
+[ -n "$window" ] || exec "$REAL" "$@"
+log=$(mktemp) || exec "$REAL" "$@"
+trap 'rm -f "${log:?}"' EXIT
+"$REAL" "$@" > "$log" 2>&1 && exit 0
+t=$(grep -E 'ERROR|WARN' "$log" | tail -n 8)
+zenity --error --title=scrcpy --no-markup --width=560 --text="${t:-scrcpy closed with an error}"

@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: ["scr"]
+        script: ["scr", "va new", "va old", "upd old"]
     timeout-minutes: 25
     container:
       image: ubuntu:26.04
