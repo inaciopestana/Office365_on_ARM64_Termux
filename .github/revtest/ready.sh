@@ -5,7 +5,7 @@ bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-i
 mkdir -p /tmp/fo; tar -C /tmp/fo -xJf .github/revtest/fake-office.tar.xz; cp -r .github/revtest/ready /tmp/fo/ready; cp -r office /home/tab/office
 git config --global --add safe.directory "$PWD"; git fetch -q --depth 1 origin main; mkdir -p /home/tab/published; git archive FETCH_HEAD office | tar -x -C /home/tab/published; echo "published: $(git rev-parse --short FETCH_HEAD)"
 mkdir -p /tmp/fo/ready/files/launcher; cp office/launcher/*.{sh,py} /tmp/fo/ready/files/launcher/; cp office/data/ready.exe /tmp/fo/ready/files/
-cp scripts/chroot/chrome-launch /home/tab/chrome-launch; chmod -R a+rX /tmp/fo; chown -R tab: /home/tab
+cp scripts/chroot/chrome-launch /home/tab/chrome-launch; cp scripts/chroot/chrome-launch /home/tab/published/chrome-launch; chmod -R a+rX /tmp/fo; chown -R tab: /home/tab
 cat > /tmp/u.sh <<'U'
 cd ~; export XDG_CURRENT_DESKTOP=XFCE DISPLAY=:9 XDG_RUNTIME_DIR=$HOME/run LANG=C.UTF-8 CASE=$1; mkdir -p -m 700 run
 (Xvfb :9 -screen 0 1280x800x24 >/dev/null 2>&1 &); sleep 2
@@ -16,11 +16,12 @@ python3 - <<'Q'
 t=open("/tmp/fo/system.reg").read(); f="/home/tab/.wine-office365/system.reg"; s=open(f,encoding="utf-8",errors="surrogateescape").read()
 open(f,"w",encoding="utf-8",errors="surrogateescape").write(s.rstrip("\n")+"\n\n"+t[t.index("["):])
 Q
+cp /tmp/fo/ready/svc.exe $P/drive_c/; W sc create ClickToRunSvc binPath= 'C:\svc.exe' start= auto | tail -1; WINEPREFIX=$P $R/bin/wineserver -k; WINEPREFIX=$P $R/bin/wineserver -w
 mkdir -p .config/office365; printf '{"prefix": "%s", "runner": "%s", "language": "pt-BR", "dpi": 144, "apps": ["word","excel","powerpoint"], "composition": "2108", "fonts": "none"}' "$P" "$R" > .config/office365/config.json
 SRC=office; [ $CASE != tablet ] || SRC=published/office
 dbus-run-session -- python3 $SRC/office365.py adjust --no-account --fonts none 2>&1 | tail -22
-for a in WINWORD EXCEL POWERPNT; do cp /tmp/fo/ready/app.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE"; done; cp /tmp/fo/ready/svc.exe $P/drive_c/; W sc create ClickToRunSvc binPath= 'C:\svc.exe' start= auto | tail -1; WINEPREFIX=$P $R/bin/wineserver -k; WINEPREFIX=$P $R/bin/wineserver -w
-dbus-run-session -- bash /tmp/fo/ready/$CASE.sh 2>&1 | grep -v "Gtk-\|dconf\|^$\|WARNING"
+for a in WINWORD EXCEL POWERPNT; do cp /tmp/fo/ready/app.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE"; done; sleep 8
+dbus-run-session -- bash /tmp/fo/ready/$CASE.sh 2>&1 | grep -av "Gtk-\|dconf\|^$\|WARNING\|defunct"
 U
 cat > /tmp/fo/ready/tablet.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; find ~/.local/share/office365 ~/.config/office365 -type f -not -path "*/runners/*" | sort | xargs md5sum > before
@@ -30,7 +31,7 @@ U
 cat > /tmp/fo/ready/cycle.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; D=~/.local/share/office365; C=~/.cache/office365; P=~/.wine-office365; R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); O=.local/bin/office365; export OFFICE365_READY_WAIT=3 OFFICE365_EARLY=2
 W() { WINEPREFIX=$P WINEDEBUG=-all FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu timeout 60 $R/bin/wine "$@" 2>/dev/null | tr -d '\r'; }
-all() { for p in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' '\n' 2>/dev/null < /proc/$p/environ | grep -qxF "WINEPREFIX=$P" && [ -s /proc/$p/cmdline ] && echo "$p $(tr '\0' ' ' < /proc/$p/cmdline | cut -c1-70)"; done; pgrep -af "wineserver|identity_ui --serve" | cut -c1-60; }
+all() { for p in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' '\n' 2>/dev/null < /proc/$p/environ | grep -qxF "WINEPREFIX=$P" && [ -s /proc/$p/cmdline ] && echo "$p $(tr '\0' ' ' < /proc/$p/cmdline | cut -c1-70)"; done; pgrep -af "wineserver|identity_ui --serve" | grep -v defunct | cut -c1-60; }
 seen() { tail -n ${1:-1} $P/drive_c/seen.txt | tr -d '\r'; }
 click() { local t0=$(date +%s%3N); setsid bash $D/launcher/open.sh $1 > /dev/null 2>&1 < /dev/null & for i in $(seq 800); do xdotool search --onlyvisible --class "steam_app_office365-${1,,}" > /tmp/win 2>/dev/null; [ -s /tmp/win ] && break; sleep 0.05; done; t0=$(( $(date +%s%3N) - t0 )); sleep 0.4; echo "  $1: window $t0 ms after the click; $(seen)"; }
 shut() { sleep 2.5; for a in WINWORD EXCEL POWERPNT; do pgrep -f "Office16.$a" > /dev/null && W taskkill /IM $a.EXE > /dev/null; done; for i in $(seq 100); do pgrep -f "Office16.[A-Z]+\.EXE" > /dev/null || return; sleep 0.1; done; echo "  did not close"; }
@@ -48,6 +49,6 @@ echo "== 11. a file with spaces, from the file manager"; echo x > "$HOME/My file
 echo "== 12. commands"; $O log on; again; $O log off | tail -1; again; $O ready off; $O ready status; echo "  left: [$(all)]"; ls ~/.config/autostart; click WINWORD; shut; sleep 8; $O ready on; ls ~/.config/autostart
 echo "== 13. cost while waiting"; python3 /tmp/fo/ready/watch.py idle $P 30
 echo "== 14. logout: TERM to everything"; t=$(date +%s%3N); kill $(all | cut -d' ' -f1 | sort -u); for i in $(seq 150); do [ -z "$(all)" ] && break; sleep 0.1; done; echo "  ended after $(( $(date +%s%3N) - t )) ms: [$(all)]"; tail -c 200 $P/user.reg | wc -c
-echo "== 15. login"; time bash $D/launcher/ready.sh login; $O ready status; $O status | head -5 2>/dev/null; $O stop | tail -1
+echo "== 15. login"; time bash $D/launcher/ready.sh login; $O ready status; $O stop | tail -1
 U
 chmod -R a+rX /tmp/u.sh /tmp/fo; sudo -u tab -H bash /tmp/u.sh $CASE
