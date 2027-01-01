@@ -5,5 +5,6 @@
 command -v termux-va-start >/dev/null 2>&1 || exit 0
 # the folder has to be there before Ubuntu is mounted; the socket appears inside it a few seconds later, so 'start' does not wait
 mkdir -p "${TMPDIR:-$PREFIX/tmp}/termux-va" || exit 0
-pgrep -f termux-va-start >/dev/null 2>&1 && exit 0
+# another 'start' is already turning it on (one that has ended and is still listed, Z, does not count)
+for p in $(pgrep -f termux-va-start 2>/dev/null); do grep -q '^State:.*Z' "/proc/$p/status" 2>/dev/null || exit 0; done
 (trap '' INT HUP; exec termux-va-start) >/dev/null 2>&1 </dev/null &

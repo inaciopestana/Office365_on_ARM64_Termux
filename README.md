@@ -120,7 +120,7 @@ This repository has the scripts and the step-by-step guides to repeat it.
 
 | Part | Content | Guides |
 |---|---|---|
-| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast/PdfCraft/RStudio/Inkscape | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md) |
+| **1** | Root → Termux → Ubuntu 26.04 chroot → XFCE → GPU → Chrome/Claude/ZapFast/PdfCraft/RStudio/Inkscape/scrcpy | [01](docs/01-temporary-root-dfroot.md)–[08](docs/08-keyring.md), [14](docs/14-scrcpy.md) |
 | **2** | Modified Soda (Wine) → Office 365 (ARM64 hybrid, version 2108) → Microsoft account → OneDrive | [09](docs/09-soda.md)–[11](docs/11-office-internals.md), [13](docs/13-onedrive.md) |
 | | Everything by hand, options, updates | [12](docs/12-stage-by-stage.md) |
 
@@ -148,17 +148,19 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`docs/11-office-internals.md`](docs/11-office-internals.md) | How the launcher, the sign-in and each adjustment work |
 | [`docs/12-stage-by-stage.md`](docs/12-stage-by-stage.md) | The same installation by hand, answers without questions, updating, time and space measured |
 | [`docs/13-onedrive.md`](docs/13-onedrive.md) | OneDrive as a folder in Thunar: files are only downloaded when you open them |
+| [`docs/14-scrcpy.md`](docs/14-scrcpy.md) | scrcpy: another Android device in a window, with the video decoded by the chip (Termux:VA) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common messages and what to do |
 | [`apk/`](apk/) | APKs of the Termux:X11 fork (universal = the one in use, and sharedUid; `-defaults` = the recommended build, the others an older one) with SHA-256 |
 | [`patches/`](patches/) | The three patches of the Termux:X11 fork, on upstream `dc56088`: `termux-x11-no-touchpad-pinch.patch`, `termux-x11-defaults-author-settings.patch` (12 preference defaults) and `termux-x11-second-monitor.patch` |
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
+| [`scrcpy/`](scrcpy/README.md) | scrcpy 5.2 for Ubuntu 26.04 ARM64, its patch, SHA-256 and how to build it |
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
 | [`config/audacious/`](config/audacious/README.md) | The author's Audacious settings, for a new installation |
 | [`docs/img/`](docs/img/) | Screenshots (Termux:X11 settings, XFCE shortcut dialog, log out) |
 | [`scripts/ubuntu-chroot.sh`](scripts/ubuntu-chroot.sh) | Chroot manager (runs as root via `su`) |
-| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used; with `--sign-in`, what `network-check.py` finds about the first sign-in) |
-| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `tab-second-screen` (wallpaper, panel and room for maximized windows on the second monitor), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `electron-empty-write` (lets RStudio open on Android's kernels), `inkscape-launch` and `inkscape-scale` (one scale for all of Inkscape), `xfwm4-icons` (whole icons in the title bars), `gpu-info.sh` |
+| [`scripts/termux/`](scripts/termux/) | `start`, `chroot-audio`, `chroot-video` (Termux:VA), installers (`install-all.sh` = everything, `install.sh`, `install-x11.sh`, `install-termux-va.sh`, `install-via-adb.sh`), `bootstrap-termux.sh`, `device-info.sh`, `install-report.sh` (time of each stage and space used; with `--sign-in`, what `network-check.py` finds about the first sign-in) |
+| [`scripts/chroot/`](scripts/chroot/) | Run **inside** the chroot: `tab-apps` (apps menu, keyboard, Chrome language, XFCE config), `tab-session-init` (first-session shortcut), `chrome-launch`, `onedrive-folder`, `wine-soda` (the `wine` command), `tab-theme` (light or dark, like the theme of XFCE), `tab-second-screen` (wallpaper, panel and room for maximized windows on the second monitor), `thunar-hidden` (hides the files that Windows creates by itself), `audacious-tray` (play/pause button, songs open in the tray), `electron-empty-write` (lets RStudio open on Android's kernels), `inkscape-launch` and `inkscape-scale` (one scale for all of Inkscape), `scrcpy-launch` (the `scrcpy` command), `xfwm4-icons` (whole icons in the title bars), `gpu-info.sh` |
 | [`.github/`](.github/) | `office-rehearsal`: installs Office from scratch on a clean Ubuntu 26.04 ARM64 machine and opens the three apps |
 | [`LICENSE`](LICENSE) | GPL-3.0 ([exceptions](#licences)) |
 
@@ -166,7 +168,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2027-01-01): the chroot, which unmounts itself when you log out, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Open* and *Save As* in the file window of Ubuntu, with files of the tablet and of OneDrive, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, the wallpaper and the panel there too, sharper letters since the build `cee45fc` of Termux:X11, and a maximized Word that reaches the panel of that monitor.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, scrcpy showing another device with the video decoded by the chip (with Termux:VA started by hand), RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, the wallpaper and the panel there too, sharper letters since the build `cee45fc` of Termux:X11, and a maximized Word that reaches the panel of that monitor.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
@@ -182,6 +184,8 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - Inkscape, with screenshots of its toolbars, menus, panels and preferences at 100%, 125%, 150% and 200%, and the scale it chooses on the tablet and on an external display (on a PC, with simulated monitors);
 - the icons in the title bars, with the real RStudio;
 - R and RStudio (stable and daily): new, updated and installed by hand before, under the refusal of an Android kernel, with plots and with compiled and ready-made packages;
+- scrcpy and Termux:VA in a simulated Termux, new and on top of an installation where both were put by hand: `start` turns Termux:VA on and Ubuntu reaches it, scrcpy chooses the device, and everything is
+  unmounted at the end. Without a real decoder nor a second device;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
 - the file window of Ubuntu in Windows programs, with the published Soda and a program that imitates Office: open, save and replace in folders of Ubuntu, in Portuguese, and the one of Wine when it is chosen;
@@ -218,6 +222,7 @@ If you try it, please open an issue saying what worked.
 
 - Mesa with KGSL for containers: [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container).
 - Termux:X11: [termux/termux-x11](https://github.com/termux/termux-x11).
+- Video decoded by the chip: [Termux:VA](https://github.com/lfdevs/termux-va), by lfdevs (GPL-3.0), downloaded from its own release. [scrcpy](https://github.com/Genymobile/scrcpy), by Romain Vimont (Genymobile).
 - Temporary root: [DFRoot](https://github.com/diabl0w/DFRoot) and [KernelSU for Samsung](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), both by diabl0w; a related tool is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy);
   third-party list: [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
 - **[Bottles](https://usebottles.com)** ([Soda](https://github.com/bottlesdevs/wine), the identity bridge and the recipe of Office
@@ -231,7 +236,7 @@ If you try it, please open an issue saying what worked.
 This repository is licensed under the **[GNU General Public License v3.0](LICENSE)**, except for the third-party parts below, which keep their own licences:
 
 - `office/bridge/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/data/office-symbols-arm64.ttf`:
-  Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11).
+  Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11). `scrcpy/`: Apache-2.0 (Genymobile and Romain Vimont).
 - **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription. The icons of Word, Excel and PowerPoint, and those of
   their files, come from your own installation; the one of the *Office 365* menu is downloaded from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Microsoft_365_(2022).svg) (public domain there, a
   trademark of Microsoft).

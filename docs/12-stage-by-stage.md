@@ -52,7 +52,8 @@ ln -sfn "$PREFIX/etc/termux/mirrors/default" "$PREFIX/etc/termux/chosen_mirrors"
 pkg --check-mirror upgrade -y -o Dpkg::Options::=--force-confold && pkg install -y git
 git clone https://github.com/inaciopestana/Office365_on_ARM64_Termux && cd Office365_on_ARM64_Termux
 sh scripts/termux/bootstrap-termux.sh        # curl, tar, busybox, pulseaudio, unzip
-sh scripts/termux/install.sh                 # asks which Termux:X11, installs it and ~/ubuntu-chroot.sh, start and chroot-audio
+sh scripts/termux/install.sh                 # asks which Termux:X11, installs it and ~/ubuntu-chroot.sh, start, chroot-audio and chroot-video
+sh scripts/termux/install-termux-va.sh       # only with an Adreno GPU: decodes the video of scrcpy (docs/14)
 sh scripts/termux/device-info.sh             # check build/kernel
 sh ~/ubuntu-chroot.sh fetch                  # Ubuntu 26.04 rootfs and KGSL Mesa (for the Mesa used with Office, see mesa/README.md; without an Adreno GPU: MESA_TARBALL=none before sh)
 

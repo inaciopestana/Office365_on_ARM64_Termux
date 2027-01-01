@@ -23,6 +23,9 @@ sh scripts/termux/bootstrap-termux.sh     # = pkg install curl tar busybox pulse
 - `pulseaudio`: chroot sound.
 - `unzip`: opens the Mesa build kept in `mesa/`.
 
+On devices with an Adreno GPU the installation also adds [Termux:VA](https://github.com/lfdevs/termux-va) 0.1.0 (`sh scripts/termux/install-termux-va.sh`), which decodes the video of
+[scrcpy](14-scrcpy.md).
+
 ## Install the scripts
 
 ```sh
@@ -33,7 +36,7 @@ It **starts by** running `install-x11.sh`: it gets the Termux permissions it nee
 asks which **Termux:X11** you want — the official nightly or the author's build — and installs the APK.
 Details in [02b](02b-termux-x11-no-pinch.md). Skip that step with `SKIP_X11=1 sh scripts/termux/install.sh`.
 
-Installs `~/ubuntu-chroot.sh`, `$PREFIX/bin/start` and `$PREFIX/bin/chroot-audio` (with `.bak` copies of old ones).
+Installs `~/ubuntu-chroot.sh`, `$PREFIX/bin/start`, `$PREFIX/bin/chroot-audio` and `$PREFIX/bin/chroot-video` (with `.bak` copies of old ones).
 It also copies `scripts/chroot/`, `config/xfce/` and `office/` to `~/tab-chroot-files`, which the `apps`, `keyboard`, `chrome-language`, `xfce-config` and
 `office` commands need.
 
