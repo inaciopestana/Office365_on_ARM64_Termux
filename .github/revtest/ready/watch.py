@@ -84,7 +84,7 @@ def opening(app, prefix, t0, label, before=()):
     now = lambda: time.time() - t0
     old = {w for w, _, _ in x.windows(b"office365-" + app.lower().encode())} if before else set()
     first = main = calm = None
-    mine, samples, scan = set(), [], 0
+    mine, samples, rates, scan = set(), [], [], 0
     while now() < 90:
         for w, a, b in x.windows(b"office365-" + app.lower().encode()):
             if w in old:
@@ -98,12 +98,15 @@ def opening(app, prefix, t0, label, before=()):
             mine = {p for p in os.listdir("/proc") if p.isdigit() and p not in OLD and name(p).upper() == app + ".EXE"}
         samples.append((now(), sum(cpu(p)[0] for p in mine)))
         if main is not None:
-            s = [q for q in samples if q[0] >= main]
-            late = [q for q in s if q[0] <= s[-1][0] - 1.5]
-            if late and (s[-1][1] - late[-1][1]) < 0.25 * (s[-1][0] - late[-1][0]):
-                calm = late[-1][0]
-                break
+            late = next((q for q in reversed(samples) if q[0] <= samples[-1][0] - 1.5 and q[0] >= main), None)
+            if late:
+                rates.append((late[0], (samples[-1][1] - late[1]) / (samples[-1][0] - late[0])))
+                if rates[-1][1] < 0.25 or now() > main + 20:
+                    break
         time.sleep(0.03)
+    if rates:       # calm: as calm as it gets in this time (some apps never stop completely)
+        least = min(q[1] for q in rates)
+        calm = next(q[0] for q in rates if q[1] <= least + 0.2)
     if main is None:
         print("  the window did not appear", flush=True)
         return 1

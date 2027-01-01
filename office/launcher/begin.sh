@@ -56,10 +56,11 @@ if [ "$APP" != --ready ] && [ "${OFFICE365_ATTEMPT:-1}" = 1 ] && S="$(bash "$HER
   rm -f "$R"
   exec python3 "$HERE/watchdog.py" "$APP"
 fi
-rm -f "$MARK"
+OLD="$(sed -n 1p "$MARK" 2>/dev/null)"; rm -f "$MARK"
 bash "$HERE/launch.sh" --stop >/dev/null
 # animations: Office downloads a list of experiments that turns them off the next time it opens; here the list is forgotten
 bash "$HERE/stop.sh" >/dev/null 2>&1
+[ -z "$OLD" ] || ! grep -qa 'ready\.exe' "/proc/$OLD/cmdline" 2>/dev/null || kill "$OLD"      # only if its Wine had died before it
 python3 "$HERE/experiments.py" "$O365_PREFIX/user.reg"
 # Office with the theme "Use system setting" asks Windows whether it is dark: the answer is the theme of the desktop now
 python3 "$HERE/theme.py" "$O365_PREFIX/user.reg"

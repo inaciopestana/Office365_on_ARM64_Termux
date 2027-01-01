@@ -7,4 +7,7 @@ case "$PID" in ''|*[!0-9]*) exit 1 ;; esac
 E="$(tr '\0' '\n' 2>/dev/null < "/proc/$PID/environ")" || exit 1
 grep -qxF "WINEPREFIX=$O365_PREFIX" <<< "$E" && grep -qxF "SODA_IDENTITY_BRIDGE_SOCKET=$SOCK" <<< "$E" || exit 1
 tr '\0' ' ' 2>/dev/null < "/proc/$PID/cmdline" | grep -q 'ready\.exe' || exit 1
-echo "$SOCK"
+# the programs outlive a wineserver that was killed alone: is the one of this prefix there? It works in a folder named after the prefix
+K="/tmp/.wine-$(id -u)/server-$(stat -L -c %D "$O365_PREFIX")-$(printf %x "$(stat -L -c %i "$O365_PREFIX")")"
+for p in $(pgrep -u "$(id -u)" -x wineserver); do [ "$(readlink "/proc/$p/cwd")" != "$K" ] || { echo "$SOCK"; exit 0; }; done
+exit 1
