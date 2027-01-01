@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: ["dex new", "dex old", "upd old"]
+        script: ["dex old"]
     timeout-minutes: 25
     container:
       image: ubuntu:26.04

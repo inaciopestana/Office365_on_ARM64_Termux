@@ -534,7 +534,9 @@ def window(options):
             self.stop("leave"); return True      # the phone goes back to how it was first
 
     GLib.set_prgname("samsung-dex"); Gdk.set_program_class("samsung-dex")
-    w = Win(); GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: w.closing() or False); Gtk.main()
+    try: gi.require_version("GLibUnix", "2.0"); from gi.repository import GLibUnix; on_signal = GLibUnix.signal_add
+    except (ImportError, AttributeError, ValueError): on_signal = GLib.unix_signal_add      # its name before PyGObject 3.52
+    w = Win(); on_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: w.closing() or False); Gtk.main()
 
 
 if __name__ == "__main__":
