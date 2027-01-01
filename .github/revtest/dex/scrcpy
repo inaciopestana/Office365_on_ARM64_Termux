@@ -1,2 +1,3 @@
 #!/bin/bash
-echo "scrcpy $*" >> $B/calls; exec sleep $(cat $B/secs)
+[ "$1" != --help ] || { cat $B/help; exit 0; }
+echo "scrcpy $*" >> $B/calls; case "$*" in *--new-display=*) echo "[server] INFO: New display: 1920x1200/160 (id=7)" ;; esac; exec sleep $(cat $B/secs)

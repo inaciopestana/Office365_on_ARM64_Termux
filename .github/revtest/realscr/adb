@@ -1,0 +1,6 @@
+#!/bin/bash
+[ "$1" = -s ] && { S=$2; shift 2; }
+case "$1" in start-server|push) ;; devices) printf 'List of devices attached\n10.0.0.9:5555 device product:x model:SM_S931B device:x transport_id:1\n\n' ;;
+ reverse) [ "$2" = --remove ] || echo "${3#tcp:}" > $B/port.rev ;;
+ shell) shift; case "$*" in *com.genymobile.scrcpy.Server*) exec python3 $B/phone.py ${*#*Server} ;; *) echo "$*" >> $B/shell.log ;; esac ;;
+esac

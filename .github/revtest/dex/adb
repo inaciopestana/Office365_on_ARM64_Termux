@@ -9,6 +9,12 @@ case "$1" in devices) echo "List of devices attached"; cat $B/adb 2>/dev/null; e
 c=$2; case "$c" in "su "*) echo "$c" | cut -c1-40 >> $B/root ;; esac; case "$c" in "echo ok") if [ -s $B/unauth ]; then echo "error: device unauthorized." >&2; exit 1; fi; echo ok ;; *"id -u"*) cat $B/uid ;;
  *"getprop"*) cat $B/version ;;
  *dexforpc*) cat $B/feature ;;
+ *"settings get global overlay"*) if [ -s $B/overlay ]; then cat $B/overlay; else echo null; fi ;;
+ *setsid*) echo "$c" >> $B/calls; echo "$c" > $B/guard ;;
+ *"settings put global overlay"*) echo "$c" >> $B/calls; v=${c#*overlay_display_devices }; v=${v%%;*}; echo "${v//\'/}" > $B/overlay ;;
+ *"settings delete global overlay"*) echo "$c" >> $B/calls; : > $B/overlay ;;
+ *set-display-windowing-mode*|"cmd display"*) echo "$c" >> $B/calls ;;
+ "dumpsys display") printf '  mDisplayId=0\n  DisplayInfo{"Tela integrada", displayId 0, uniqueId "local:1"}\n  mDisplayId=3\n'; if [ -s $B/overlay ] && [ ! -s $B/nooverlay ]; then printf '  mDisplayId=8\n  DisplayInfo{"other", displayId 8, uniqueId "virtual:x"}\n  mDisplayId=9\n  mBaseDisplayInfo=DisplayInfo{"Sobreposição n.º 1", displayId 9, real 1920 x 1200, uniqueId "overlay:1", x}\n'; fi ;;
  "input keyevent 224") echo "$c" >> $B/calls ;;
  *"dumpsys trust"*) n=$(cat $B/locked); [ "$n" -gt 0 ] && echo $((n-1)) > $B/locked; printf 'Trust manager state:\n User "Work" (id=150, flags=0x1): trusted=0, deviceLocked=1\n User "x" (id=0, flags=0x4c13) (current): trustState=UNTRUSTED, trustManaged=1, deviceLocked=%s, strongAuthRequired=0x0\n' $([ "$n" -gt 0 ] && echo 1 || echo 0) ;;
  *"display 21"*) echo "$c" >> $B/calls; python3 $B/source.py $B/state $(cat $B/mode) > $B/source.log 2>&1 < /dev/null & echo "Result: Parcel(00000000    '....')" ;;
