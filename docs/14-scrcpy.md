@@ -56,7 +56,7 @@ For each saved phone you choose, there or with the pencil:
 | **A click opens** | *Samsung DeX*, or *The screen of the phone, mirrored*, in a window. Mirroring works with any Android device, without root |
 | **DeX opens with** | *Virtual display* or *DeX for PC*, according to the version of the phone (below) |
 | **Programs of DeX** | *In floating windows* (the default), which can be moved and resized, or each one filling the screen. Only with the virtual display: DeX for PC always has windows |
-| **Screen of the phone** | turns it off while it is open here, as Alt+O does in scrcpy, and on again at the end. If DeX freezes in your phone with this, turn the option off |
+| **Screen of the phone** | turns it off while it is open here, as Alt+O does in scrcpy, and on again at the end. Only the panel goes dark: the phone stays awake and unlocked. If DeX freezes in your phone with this, turn the option off |
 
 | DeX opens with | Phone | Root | How it is known to work |
 |---|---|---|---|

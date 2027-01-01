@@ -6,7 +6,7 @@
         --mirror                      shows the screen of the phone, in a window, and not DeX
         --dex=virtual or --dex=pc     how DeX opens (below). Without this option: as saved for the phone, or else what its version of Android needs
         --apps=floating or --apps=full   how the programs open in a virtual display. Without this option: as saved, or else in floating windows
-        --screen-off                  turns the screen of the phone off while it is open here
+        --screen-off                  turns the screen of the phone off while it is open here, as Alt+O does in scrcpy: the phone stays awake and unlocked
         --windowed                    DeX in a window, not in full screen (left Alt+F changes it at any time)
         --size=2560x1600              the size of DeX; without this option, 1920x1200. --size=2560x1600/240 also makes things bigger (160 is the
                                       usual value), and --size=screen takes the size of the screen where this runs
@@ -343,9 +343,9 @@ def judge(code, text):
 def phone(command, timeout=20): return adb(command, timeout, root=False).strip()
 
 
-def show(options, report, windows=None, later=None):
-    """scrcpy alone, until its window is closed. windows: the windowing mode for the new display (5 floating, 1 full screen). later: done once, when the picture is there."""
-    texts, seen = {}, ""
+def show(options, report, windows=None):
+    """scrcpy alone, until its window is closed. windows: the windowing mode for the new display (5 floating, 1 full screen)."""
+    texts = {}
     with tempfile.TemporaryFile("w+") as f:
         scr = scrcpy(f, *options); t = time.time()
         try:
@@ -353,8 +353,7 @@ def show(options, report, windows=None, later=None):
                 time.sleep(0.3); passed = time.time() - t
                 if windows:
                     m = re.search(r"New display: .*\(id=(\d+)\)", os.pread(f.fileno(), 1 << 16, 0).decode("utf-8", "replace"))
-                    if m: log("windows of the display %s: %s" % (m[1], phone("wm set-display-windowing-mode -d %s %d" % (m[1], windows)))); seen, windows = m[1], None
-                if later and passed > 4: later(); later = None
+                    if m: log("windows of the display %s: %s" % (m[1], phone("wm set-display-windowing-mode -d %s %d" % (m[1], windows)))); windows = None
                 if report and not texts and passed > 7:
                     texts = {"displays.txt": phone("dumpsys display"), "activities.txt": phone("dumpsys activity activities"), "windows.txt": phone("dumpsys window displays")}
         finally:
@@ -373,6 +372,7 @@ class Simulated:
 
     def open(self):
         """The number of the display, or None."""
+        phone("cmd display power-reset 0")      # this program used "power-off 0" on 1 January 2027, and it can leave the screen in a fixed state
         was = phone("settings get global " + self.NAME); ours = was.endswith(",hdmi")
         self.back = "settings delete global " + self.NAME if ours or not re.fullmatch(r"[\w/,;|.-]*\d+x\d+[\w/,;|.-]*", was) else "settings put global %s '%s'" % (self.NAME, was)
         if ours: phone(self.back); time.sleep(1)      # left by a session that lost its connection
@@ -384,15 +384,16 @@ class Simulated:
         else: return None
         time.sleep(0.4); new = self.ids(r'displayId (\d+)[^\n]*"overlay:') & new or new
         # if the connection is lost, nobody here can put the phone back: a small loop in the phone does it when scrcpy is not there any more
-        phone("echo %s > %s; setsid sh -c 'sleep 20; while [ \"$(cat %s)\" = %s ]; do pgrep -f \"[c]om.genymobile.scrcpy.Server\" || { %s; cmd display power-on 0; rm -f %s; exit; }; sleep 5; done' > /dev/null 2>&1 < /dev/null &"
-              % (own, self.MARK, self.MARK, own, self.back.replace("'", '"'), self.MARK))
+        phone("echo %s > %s; setsid sh -c 'sleep 20; while [ \"$(cat %s)\" = %s ]; do pgrep -f \"[c]om.genymobile.scrcpy.Server\" || { sleep 3; [ \"$(cat %s)\" = %s ] && { %s; rm -f %s; }; exit; }; sleep 5; done' > /dev/null 2>&1 < /dev/null &"
+              % (own, self.MARK, self.MARK, own, self.MARK, own, self.back.replace("'", '"'), self.MARK))
         return min(new)
 
     def ids(self, what=r"mDisplayId\s*=\s*(\d+)"): return {int(x) for x in re.findall(what, phone("dumpsys display"))} - {0}
 
     def close(self):
         before = [signal.signal(g, signal.SIG_IGN) for g in (signal.SIGINT, signal.SIGTERM)]
-        if self.back: log("simulated display, closed: " + phone("rm -f %s; %s%s" % (self.MARK, self.back, "; cmd display power-on 0" if self.dark else "")))
+        if self.dark: time.sleep(1.5)      # scrcpy turns the screen on again, and for that it needs this display
+        if self.back: log("simulated display, closed: " + phone("rm -f %s; %s" % (self.MARK, self.back)))
         for g, h in zip((signal.SIGINT, signal.SIGTERM), before): signal.signal(g, h)
 
 
@@ -402,20 +403,19 @@ def virtual(want, full_screen, options, report, sdk, ui, floating, dark):
         if not re.search(r"\(current\):[^\n]*deviceLocked=1", phone("dumpsys trust")): break
         if not n: step(2, "Unlock the phone")
         time.sleep(1)
-    common = ["--max-fps=60", "-b20M" if want[0] > 1920 else "-b12M", "--keep-active", "--mouse-bind=++++", "--window-title=Samsung DeX", *full_screen, *options]
+    common = ["--max-fps=60", "-b20M" if want[0] > 1920 else "-b12M", "--keep-active", "--mouse-bind=++++", "--window-title=Samsung DeX", *(["--turn-screen-off"] if dark else []), *full_screen, *options]
     if floating and sdk == 36 and ui >= 80500:
         step(3, "Making a display in the phone"); display = Simulated(want, dark)
         try:
             n = display.open(); log("simulated display: %s" % n)
             if n:
                 step(5, "DeX is open in %dx%d. Close its window to leave" % want[:2])
-                # --turn-screen-off would turn off that display, and not the screen of the phone
-                return show(["--display-id=%d" % n, *common], report, later=(lambda: log("screen off: " + phone("cmd display power-off 0"))) if dark else None)
+                return show(["--display-id=%d" % n, *common], report)
         finally: display.close()
         log("The phone did not make the display. Using the one of scrcpy", True)
     step(5, "DeX is open in %dx%d. Close its window to leave" % want[:2])
     # from Android 17 on, without the desktop mode the programs of DeX do not open. What is open in DeX goes to the phone at the end, and is not lost
-    show(["--new-display=%dx%d/%d" % want, *(["--vd-desktop-mode"] if sdk >= 37 else []), "--no-vd-destroy-content", *(["--turn-screen-off"] if dark else []), *common], report,
+    show(["--new-display=%dx%d/%d" % want, *(["--vd-desktop-mode"] if sdk >= 37 else []), "--no-vd-destroy-content", *common], report,
          5 if floating and sdk == 36 else 1 if not floating and sdk >= 37 else None)
 
 
