@@ -1,0 +1,21 @@
+#!/bin/bash
+# a pretend phone: one address answers, the one in $B/port
+IP=192.168.77.5; P=$(cat $B/port)
+case "$1" in devices) echo "List of devices attached"; cat $B/adb 2>/dev/null; exit ;; disconnect) : > $B/adb; exit ;;
+ connect) echo "connect $2" >> $B/calls; if [ "$2" = "$IP:$P" ]; then printf '%s\tdevice\n' "$2" > $B/adb; echo "connected to $2"; else echo "failed to connect to $2"; fi; exit ;; esac
+[ "$1" = -s ] && { S=$2; shift 2; }
+[ "$1" = shell ] || exit 0
+[ "$S" = "$IP:$P" ] && grep -q "$S" $B/adb || { echo "error: device '$S' not found" >&2; exit 1; }
+c=$2; case "$c" in "echo ok") if [ -s $B/unauth ]; then echo "error: device unauthorized." >&2; exit 1; fi; echo ok ;; *"id -u"*) cat $B/uid ;;
+ *"getprop"*) cat $B/version ;;
+ *"display 21"*) echo "$c" >> $B/calls; python3 $B/source.py $B/state $(cat $B/mode) > $B/source.log 2>&1 < /dev/null & echo "Result: Parcel(00000000    '....')" ;;
+ *"display 22"*) echo "display 22" >> $B/calls; : > $B/state; echo "Result: Parcel(00000000    '....')" ;;
+ *"dumpsys desktopmode"*) if [ -s $B/state ]; then echo "  mDesktopDisplayId=2 "; echo " mDualModeEnabled=true "; echo "    mConnectedDisplay=DisplayInfo(id=2, DEX_ON_PC, (1920x1080), ROTATION_0) "; else echo " mDesktopDisplayId=-1 "; echo " mDualModeEnabled=false"; echo "mConnectedDisplay=null"; fi ;;
+ *"settings get"*) if [ -s $B/set ]; then cat $B/set; else echo null; fi ;;
+ *"settings put"*) echo "$c" >> $B/calls; v=${c##* }; echo "${v%\'}" > $B/set ;;
+ *"settings delete"*) echo "$c" >> $B/calls; : > $B/set ;;
+ *"input 55"*) echo "$c" >> $B/calls ;;
+ *"wm size"*) echo "Physical size: 1920x1080"; [ ! -s $B/size ] || { read z y < $B/size; echo "Override size: $z"; }; echo "Physical density: 160"; [ ! -s $B/size ] || echo "Override density: $y" ;;
+ *dex-resolution*) echo "$c" >> $B/calls; v=${c%\'}; set -- $v; echo "${@: -2}" > $B/size ;;
+ *SurfaceFlinger*) printf "+ BufferLayer (Wallpaper#0)\n  flags=0x00000002\n+ BufferQueueLayer (Sprite#0)\n      layerStack=   2, z=1, flags=0x00000003, tr=\n" ;;
+ *) echo "x" ;; esac

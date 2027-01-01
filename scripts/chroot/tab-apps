@@ -192,7 +192,7 @@ pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, ke
 r|R, set to install its packages already compiled (signed apt repository of CRAN, key checked)
 rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
 inkscape|Inkscape (drawings and SVG), with text and icons at the same scale, 160% on the tablet
-scrcpy|scrcpy (shows and controls another Android device); on Adreno GPUs the chip decodes the video
+scrcpy|scrcpy (shows and controls another Android device), and Samsung DeX of a Galaxy with it; on Adreno GPUs the chip decodes the video
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -540,12 +540,25 @@ item_scrcpy() {
   apt_missing adb zenity || return 1
   for x in scrcpy scrcpy-va; do own_command "$x" || { warn "/usr/local/bin/$x is not from here; left as it is"; return 0; }; done
   install -m 755 "$share/scrcpy-launch" /usr/local/bin/scrcpy && ln -sfn scrcpy /usr/local/bin/scrcpy-va || return 1
+  samsung_dex || warn "Samsung DeX was not installed; scrcpy works without it"
   # one entry in the menu, which asks for the device in a window; the other one of the package opens a terminal
   mkdir -p "$a"
   for x in scrcpy scrcpy-console; do { [ ! -e "$a/$x.desktop" ] || grep -q tab-chroot "$a/$x.desktop"; } || return 0; done
   printf '%s\n' '[Desktop Entry]' '# written by tab-chroot' 'Type=Application' 'Name=scrcpy' 'GenericName=Android Remote Control' 'Comment=Shows and controls another Android device' \
     'Exec=/usr/local/bin/scrcpy --window' 'Icon=scrcpy' 'Terminal=false' 'StartupNotify=false' 'StartupWMClass=scrcpy' 'Categories=Utility;RemoteAccess;' 'Keywords=adb;android;screen;mirroring;phone;' > "$a/scrcpy.desktop"
   printf '%s\n' '[Desktop Entry]' '# written by tab-chroot: not in the menu (delete this file to have it back)' 'Type=Application' 'Name=scrcpy (console)' 'Exec=scrcpy' 'NoDisplay=true' > "$a/scrcpy-console.desktop"
+}
+
+# DeX of a rooted Galaxy with One UI 2.5, shown by scrcpy without an HDMI adapter (scripts/chroot/samsung-dex; docs/14)
+samsung_dex() {
+  local share=/usr/local/share/tab-chroot a=/usr/local/share/applications
+  [ -f "$share/samsung-dex" ] || return 1
+  apt_missing python3-gi gir1.2-gtk-3.0 || return 1
+  own_command samsung-dex || { warn "/usr/local/bin/samsung-dex is not from here; left as it is"; return 0; }
+  install -m 755 "$share/samsung-dex" /usr/local/bin/samsung-dex || return 1
+  mkdir -p "$a"; { [ ! -e "$a/samsung-dex.desktop" ] || grep -q tab-chroot "$a/samsung-dex.desktop"; } || return 0
+  printf '%s\n' '[Desktop Entry]' '# written by tab-chroot' 'Type=Application' 'Name=Samsung DeX' 'GenericName=Android Desktop' 'Comment=Opens the DeX of a Samsung phone in this device' \
+    'Exec=/usr/local/bin/samsung-dex' "Icon=$share/samsung-dex.svg" 'Terminal=false' 'StartupNotify=false' 'StartupWMClass=samsung-dex' 'Categories=Utility;RemoteAccess;' 'Keywords=adb;android;phone;galaxy;desktop;scrcpy;' > "$a/samsung-dex.desktop"
 }
 
 # OneDrive in ~/OneDrive (docs/13): rclone, the program and the bookmark. The person signs in later, when opening it.

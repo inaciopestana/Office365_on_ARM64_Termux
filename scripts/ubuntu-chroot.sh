@@ -787,7 +787,7 @@ cmd_desktop_install() {
 
 install_helpers() {
   guard_path
-  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/tab-second-screen chroot/inkscape-launch chroot/scrcpy-launch chroot/scrcpy.deb chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so chroot/electron-empty-write.so chroot/inkscape-scale.so chroot/xfwm4-icons.so; do
+  for f in chroot/tab-apps chroot/tab-session-init chroot/chrome-launch chroot/onedrive-folder chroot/wine-soda chroot/tab-theme chroot/tab-second-screen chroot/inkscape-launch chroot/scrcpy-launch chroot/scrcpy.deb chroot/samsung-dex chroot/samsung-dex.svg chroot/thunar-hidden.so chroot/thunar-hidden.list chroot/audacious-tray.so chroot/electron-empty-write.so chroot/inkscape-scale.so chroot/xfwm4-icons.so; do
     [ -f "$FILES/$f" ] || { echo "ERROR: missing $FILES/$f (run sh scripts/termux/install.sh from the repository)" >&2; return 1; }
   done
   [ -f "$FILES/xfce/xsettings.xml" ] || { echo "ERROR: missing $FILES/xfce (run install.sh)" >&2; return 1; }
@@ -813,7 +813,8 @@ install_helpers() {
   if [ -f "$R/usr/local/bin/scrcpy" ] && grep -q tab-chroot "$R/usr/local/bin/scrcpy"; then
     cp "$R/usr/local/share/tab-chroot/scrcpy-launch" "$R/usr/local/bin/scrcpy.new" && chmod 755 "$R/usr/local/bin/scrcpy.new" && mv -f "$R/usr/local/bin/scrcpy.new" "$R/usr/local/bin/scrcpy"
   fi
-  for f in tab-theme tab-second-screen; do
+  tr -d '\r' < "$FILES/chroot/samsung-dex.svg" > "$R/usr/local/share/tab-chroot/samsung-dex.svg"
+  for f in tab-theme tab-second-screen samsung-dex; do
     tr -d '\r' < "$FILES/chroot/$f" > "$R/usr/local/share/tab-chroot/$f"
     # already installed: gets the new version
     if [ -f "$R/usr/local/bin/$f" ]; then

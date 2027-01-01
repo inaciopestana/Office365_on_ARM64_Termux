@@ -1,0 +1,73 @@
+#!/bin/bash
+# Test only: Samsung DeX, installed with scrcpy, in a simulated Termux with root and a simulated Adreno. "$1": new | old = the published version first, with scrcpy and Termux:VA put there by hand
+set -u; export DEBIAN_FRONTEND=noninteractive; CASE=$1; W=$PWD
+apt-get -y -qq install --no-install-recommends curl tar unzip busybox-static mksh xvfb x11-utils sudo procps kmod dbus-x11 xz-utils python3 >/dev/null 2>&1
+mknod -m 666 /dev/kgsl-3d0 c 1 3; sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+P=/data/data/com.termux/files; mkdir -p $P/usr/bin $P/usr/tmp $P/home /system/bin /data/local /data/media/0 /storage/emulated/0
+useradd -M -d $P/home -s /bin/bash termux; echo 'termux ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/termux
+ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln -s /bin/mksh /system/bin/sh; ln -s /bin/dash $P/usr/bin/sh
+f() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
+f $P/usr/bin/su '[ "$1" = -c ] && shift; exec sudo -n env -u TAB_NAME -u TMPDIR PATH=/system/bin:/usr/sbin:/usr/bin:/sbin:/bin /system/bin/sh -c "$1"'
+f $P/usr/bin/pulseaudio 'exit 0'; f $P/usr/bin/curl 'case "$*" in *lfdevs/termux-va*) echo "$*" >> /tmp/asked; exit 22 ;; esac; exec /usr/bin/curl "$@"'; f /system/bin/getprop 'case $1 in ro.product.model) echo SM-X710 ;; persist.sys.timezone) echo America/Sao_Paulo ;; esac'
+f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'echo "Broadcast completed: result=2, data=Done"'; f /system/bin/wm 'echo "Physical size: 1600x2560"'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
+f /system/bin/app_process 'mkdir -p /tmp/.X11-unix; mount --bind "$TMPDIR/.X11-unix" /tmp/.X11-unix; exec Xvfb :0 -ac -screen 0 1600x1000x24'
+# Termux's dpkg: the real package is opened, and its two programs for Android are replaced by pretend ones
+cat > $P/usr/bin/dpkg <<'D'
+#!/bin/sh
+case $1 in
+  -i) t=$(mktemp -d); /usr/bin/dpkg-deb -x "$2" "$t" || exit 1; cp "$t"/data/data/com.termux/files/usr/bin/* /data/data/com.termux/files/usr/bin/
+      cp /tmp/fake-va /data/data/com.termux/files/usr/bin/termux-va; cp /tmp/fake-probe /data/data/com.termux/files/usr/bin/tva-probe; /usr/bin/dpkg-deb -f "$2" Version > /data/data/com.termux/files/home/.va-version; echo "$(date +%T) dpkg -i $2" >> /tmp/dpkg.log ;;
+  *) exec /usr/bin/dpkg "$@" ;;
+esac
+D
+f $P/usr/bin/dpkg-query 'case "$*" in *termux-va*) cat /data/data/com.termux/files/home/.va-version 2>/dev/null ;; *) exec /usr/bin/dpkg-query "$@" ;; esac'
+cat > /tmp/fake-va <<'D'
+#!/usr/bin/python3
+import os, socket, time
+d = os.environ["TMPDIR"] + "/termux-va"; time.sleep(4); os.chmod(d, 0o1777); p = d + "/termux-va.sock"
+if os.path.exists(p): os.unlink(p)
+s = socket.socket(socket.AF_UNIX); s.bind(p); os.chmod(p, 0o666); s.listen(5)
+while True: c, _ = s.accept(); c.sendall(b"decoder"); c.close()
+D
+cat > /tmp/fake-probe <<'D'
+#!/usr/bin/python3
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(sys.argv[1]); sys.exit(s.recv(9) != b"decoder")
+D
+chmod 755 /tmp/fake-va /tmp/fake-probe $P/usr/bin/dpkg
+git config --global --add safe.directory "$W"
+put() { rm -rf "${P:?}/home/repo"; mkdir -p $P/home/repo; if [ "$1" = old ]; then git fetch -q --depth 1 origin main; git archive FETCH_HEAD | tar -x -C $P/home/repo; echo "main is $(git rev-parse --short FETCH_HEAD)"; else for d in office scripts docs config README.md setup.sh mesa apk patches scrcpy termux-va; do cp -r "$W/$d" $P/home/repo/; done; fi; chown -R termux $P; }
+R=/data/local/ubuntu/rootfs; S=$P/home/ubuntu-chroot.sh
+T="sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm"
+inst() { $T UBUNTU_USER=maria UBUNTU_PASS=segredo OFFICE_APPS=none APPS=$1 OFFICE_LANG=en-US KB=us LOOK=plain NO_START=1 sh $P/home/repo/scripts/termux/install-all.sh < /dev/null > /tmp/inst.log 2>&1; echo "install-all exit $? $(date +%T)"
+  grep -aE "^####|Termux:VA|scrcpy|DeX|Graphics|STOPPED|ERROR|WARN|warning:|^E:|^W:" /tmp/inst.log | grep -v "update-alternatives\|internal storage" | cut -c1-200; }
+look() { ls -l $R/usr/local/bin $R/usr/local/share/applications $R/usr/local/share/tab-chroot | grep -E "samsung|scrcpy"; }
+if [ $CASE = old ]; then echo "@@ the published version"; put old; inst xclip,scrcpy; look; fi
+echo "@@ this version"; put new; inst xclip,scrcpy; look; echo "@@ again: nothing to do"; inst xclip,scrcpy | grep -v "^##"; grep -ac "scrcpy already installed" /tmp/inst.log
+echo "@@ refresh puts the new version in place"; echo "# changed" >> $P/home/repo/scripts/chroot/samsung-dex; inst xclip,scrcpy | grep -v "^##"; tail -1 $R/usr/local/bin/samsung-dex; put new; inst xclip,scrcpy | grep -v "^##"; cmp $R/usr/local/bin/samsung-dex $W/scripts/chroot/samsung-dex && echo same
+chroot $R dpkg-query -W python3-gi gir1.2-gtk-3.0 python3
+echo "@@ start"; $T $P/usr/bin/start < /dev/null > /tmp/d.log 2>&1 & sleep 36
+chroot $R apt-get -y -qq install --no-install-recommends imagemagick xdotool >/dev/null 2>&1
+python3 - <<'Y'
+import socket,struct,fcntl
+fcntl.ioctl(socket.socket(socket.AF_INET,socket.SOCK_DGRAM),0x8916,struct.pack('16sHH4s8s',b'lo:1',socket.AF_INET,0,socket.inet_aton('192.168.77.5'),b''))
+Y
+F=$R/tmp/fake; mkdir -p $F/bin; cp $W/.github/revtest/dex/*.py $F/; cp $W/.github/revtest/dex/adb $W/.github/revtest/dex/scrcpy $F/bin/; chmod 755 $F/bin/*
+echo 5555 > $F/port; echo 0 > $F/uid; printf '29\n110500\ndexforpc\n' > $F/version; echo 5 > $F/secs; for x in mode adb unauth calls state set size faded; do : > $F/$x; done
+printf 'IP do SM-G9600\nlocal=192.168.77.5' > $F/topic-user; printf 'KeepADB\n{"method":"wlan-adb","active":true,"endpoint":"192.168.77.5:37123"}' > $F/topic-keep; chmod -R a+rwX $F
+cat > $R/tmp/in.sh <<'L'
+export B=/tmp/fake; p=$(pgrep -n -u maria -x xfce4-panel); tr '\0' '\n' < /proc/$p/environ | grep -E "^(DISPLAY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]*|LANG|PATH|MESA[A-Z_]*)=" | sed 's/=\(.*\)/="\1"/' > /tmp/e; set -a; . /tmp/e; set +a
+python3 - <<'Y'
+import gi; gi.require_version("Gio","2.0"); from gi.repository import Gio
+for n in ("samsung-dex","scrcpy"):
+    a=Gio.DesktopAppInfo.new(n+".desktop"); print("  menu:", n, a and (a.get_name(), a.get_commandline(), a.should_show(), a.get_icon().to_string()))
+Y
+python3 $B/serve.py $B > $B/serve.log 2>&1 & sleep 1; export PATH=$B/bin:/usr/local/bin:$PATH
+fresh() { for f in calls state set size adb; do : > $B/$f; done; }
+go() { fresh; echo "=== $*"; timeout 90 samsung-dex "$@"; echo "code $?"; grep -v "display 21" $B/calls | sed 's/^/    /'; }
+go 192.168.77.5; go http://192.168.77.5:8099/user; echo 37123 > $B/port; sleep 0.5; go http://192.168.77.5:8099/keep --size=2560x1600/213; go 192.168.77.5; echo 5555 > $B/port; sleep 0.5
+echo "@@ the window, from the menu"; fresh; mkdir -p ~/.config/tab-chroot; echo '{"last": "192.168.77.5:5555", "saved": [{"name": "My S9", "address": "http://192.168.77.5:8099/user"}]}' > ~/.config/tab-chroot/samsung-dex.json
+python3 -c 'import gi; from gi.repository import Gio; Gio.DesktopAppInfo.new("samsung-dex.desktop").launch([], None)'; sleep 5; w=$(xdotool search --onlyvisible --class samsung-dex | tail -1); xdotool getwindowname $w; xprop -id $w WM_CLASS; import -window root /tmp/w1.png; xdotool windowfocus --sync $w; xdotool key Return; sleep 1.2; import -window root /tmp/w2.png; sleep 4; echo "  while DeX is open, its window: $(xdotool search --onlyvisible --class samsung-dex | wc -l)"; sleep 8; grep -v "display 21" $B/calls; pgrep -af bin/samsung-dex || echo "  closed"
+ls -l ~/.config/tab-chroot ~/.cache/tab-chroot; convert /tmp/w1.png /tmp/w2.png +append -resize 1600x -colors 48 /tmp/w.png
+L
+chroot $R su - maria -c "bash /tmp/in.sh" 2>&1; echo "IMG $(base64 -w0 $R/tmp/w.png)"; true
