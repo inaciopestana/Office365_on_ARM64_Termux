@@ -154,6 +154,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 | [`patches/`](patches/) | The three patches of the Termux:X11 fork, on upstream `dc56088`: `termux-x11-no-touchpad-pinch.patch`, `termux-x11-defaults-author-settings.patch` (12 preference defaults) and `termux-x11-second-monitor.patch` |
 | [`mesa/`](mesa/) | The exact Mesa 27.0.0-devel (Turnip/KGSL) build the author runs, its two patches, SHA-256 and how to use it (`MESA_TARBALL`) |
 | [`scrcpy/`](scrcpy/README.md) | scrcpy 5.2 for Ubuntu 26.04 ARM64, its patch, SHA-256 and how to build it |
+| [`termux-va/`](termux-va/README.md) | Termux:VA 0.1.0, which decodes the video of scrcpy with the chip: its package, its source and SHA-256 |
 | [`office/`](office/) | Office installer and launcher, sign-in bridge (from Bottles), crash guard, symbol font, Wine patches |
 | [`config/xfce/`](config/xfce/) | The author's XFCE configuration (panel, Docklike, clock, wallpaper, 150% DPI, xfwm4, Thunar), applied by default |
 | [`config/audacious/`](config/audacious/README.md) | The author's Audacious settings, for a new installation |
@@ -168,7 +169,7 @@ What was really tested, and what was not, is in [Verification status](#verificat
 
 **Used on the author's tablet** (Galaxy Tab S9, up to 2027-01-01): the chroot, which unmounts itself when you log out, XFCE, GPU, sound, Chrome and Claude; Office 365 (ARM64 hybrid, version 2108) with a personal
 account and licence, recent files, opening and saving OneDrive files, *Open* and *Save As* in the file window of Ubuntu, with files of the tablet and of OneDrive, scrolling, menu
-animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, scrcpy showing another device with the video decoded by the chip (with Termux:VA started by hand), RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, the wallpaper and the panel there too, sharper letters since the build `cee45fc` of Termux:X11, and a maximized Word that reaches the panel of that monitor.
+animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Excel's animations, the ribbon icons with all their colors, Office's icons on files, no black frame over the other programs, the OneDrive folder in Thunar, scrcpy showing another device (Android 10, without sound), chosen by itself, with the video decoded by the chip, RStudio (opened with the correction, on a daily build of 2027.01), Inkscape with all of it enlarged, whole icons in the title bars, and a wireless TV as a second monitor (connected before or after the desktop is open), with the slides of PowerPoint on it and the presenter view on the tablet, everything there at 100% while the tablet stays at 150%, the wallpaper and the panel there too, sharper letters since the build `cee45fc` of Termux:X11, and a maximized Word that reaches the panel of that monitor.
 
 **Checked on clean ARM64 machines at GitHub (no tablet, no GPU, no Microsoft account):**
 
@@ -222,7 +223,7 @@ If you try it, please open an issue saying what worked.
 
 - Mesa with KGSL for containers: [lfdevs/mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container).
 - Termux:X11: [termux/termux-x11](https://github.com/termux/termux-x11).
-- Video decoded by the chip: [Termux:VA](https://github.com/lfdevs/termux-va), by lfdevs (GPL-3.0), downloaded from its own release. [scrcpy](https://github.com/Genymobile/scrcpy), by Romain Vimont (Genymobile).
+- Video decoded by the chip: [Termux:VA](https://github.com/lfdevs/termux-va), by lfdevs (GPL-3.0). [scrcpy](https://github.com/Genymobile/scrcpy), by Romain Vimont (Genymobile).
 - Temporary root: [DFRoot](https://github.com/diabl0w/DFRoot) and [KernelSU for Samsung](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), both by diabl0w; a related tool is [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy);
   third-party list: [awesome-temporary-root](https://github.com/fynks/awesome-temporary-root).
 - **[Bottles](https://usebottles.com)** ([Soda](https://github.com/bottlesdevs/wine), the identity bridge and the recipe of Office
@@ -236,7 +237,7 @@ If you try it, please open an issue saying what worked.
 This repository is licensed under the **[GNU General Public License v3.0](LICENSE)**, except for the third-party parts below, which keep their own licences:
 
 - `office/bridge/`: GPL-3.0 (from Bottles). `office/patches/`: LGPL-2.1-or-later (Wine). `mesa/`: MIT (Mesa). `office/data/office-symbols-arm64.ttf`:
-  Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11). `scrcpy/`: Apache-2.0 (Genymobile and Romain Vimont).
+  Bitstream Vera/DejaVu licence. `apk/` and its patches: GPL-3.0 (Termux:X11). `scrcpy/`: Apache-2.0 (Genymobile and Romain Vimont). `termux-va/`: GPL-3.0 (lfdevs).
 - **No Microsoft software is distributed here.** Office is downloaded from Microsoft by Microsoft's own installer and needs your subscription. The icons of Word, Excel and PowerPoint, and those of
   their files, come from your own installation; the one of the *Office 365* menu is downloaded from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Microsoft_365_(2022).svg) (public domain there, a
   trademark of Microsoft).

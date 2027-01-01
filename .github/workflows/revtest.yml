@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: ["va new", "va old"]
+        script: ["sdl", "va new", "va old"]
     timeout-minutes: 25
     container:
       image: ubuntu:26.04

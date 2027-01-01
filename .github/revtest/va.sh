@@ -8,7 +8,7 @@ useradd -M -d $P/home -s /bin/bash termux; echo 'termux ALL=(ALL) NOPASSWD: ALL'
 ln -s /usr/bin/busybox $P/usr/bin/busybox; ln -s /usr/bin/tar $P/usr/bin/tar; ln -s /bin/mksh /system/bin/sh; ln -s /bin/dash $P/usr/bin/sh
 f() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
 f $P/usr/bin/su '[ "$1" = -c ] && shift; exec sudo -n env -u TAB_NAME -u TMPDIR PATH=/system/bin:/usr/sbin:/usr/bin:/sbin:/bin /system/bin/sh -c "$1"'
-f $P/usr/bin/pulseaudio 'exit 0'; f /system/bin/getprop 'case $1 in ro.product.model) echo SM-X710 ;; persist.sys.timezone) echo America/Sao_Paulo ;; esac'
+f $P/usr/bin/pulseaudio 'exit 0'; f $P/usr/bin/curl 'case "$*" in *lfdevs/termux-va*) echo "$*" >> /tmp/asked; exit 22 ;; esac; exec /usr/bin/curl "$@"'; f /system/bin/getprop 'case $1 in ro.product.model) echo SM-X710 ;; persist.sys.timezone) echo America/Sao_Paulo ;; esac'
 f /system/bin/pm 'echo package:/data/app/x11.apk'; f /system/bin/am 'echo "Broadcast completed: result=2, data=Done"'; f /system/bin/wm 'echo "Physical size: 1600x2560"'; f /system/bin/getenforce 'echo Permissive'; f /system/bin/appops 'exit 0'; f /system/bin/settings 'exit 0'
 f /system/bin/app_process 'mkdir -p /tmp/.X11-unix; mount --bind "$TMPDIR/.X11-unix" /tmp/.X11-unix; exec Xvfb :0 -ac -screen 0 1600x1000x24'
 # Termux's dpkg: the real package is opened, and its two programs for Android are replaced by pretend ones
@@ -36,7 +36,7 @@ s = socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(sys.argv[1]); sys.
 D
 chmod 755 /tmp/fake-va /tmp/fake-probe $P/usr/bin/dpkg
 git config --global --add safe.directory "$W"
-put() { rm -rf "${P:?}/home/repo"; mkdir -p $P/home/repo; if [ "$1" = old ]; then git fetch -q --depth 1 origin main; git archive FETCH_HEAD | tar -x -C $P/home/repo; echo "main is $(git rev-parse --short FETCH_HEAD)"; else for d in office scripts docs config README.md setup.sh mesa apk patches scrcpy; do cp -r "$W/$d" $P/home/repo/; done; fi; chown -R termux $P; }
+put() { rm -rf "${P:?}/home/repo"; mkdir -p $P/home/repo; if [ "$1" = old ]; then git fetch -q --depth 1 origin main; git archive FETCH_HEAD | tar -x -C $P/home/repo; echo "main is $(git rev-parse --short FETCH_HEAD)"; else for d in office scripts docs config README.md setup.sh mesa apk patches scrcpy termux-va; do cp -r "$W/$d" $P/home/repo/; done; fi; chown -R termux $P; }
 R=/data/local/ubuntu/rootfs; S=$P/home/ubuntu-chroot.sh
 T="sudo -u termux -H env -i HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/usr/bin:/bin TERM=xterm"
 inst() { $T UBUNTU_USER=maria UBUNTU_PASS=segredo OFFICE_APPS=none APPS=$1 OFFICE_LANG=en-US KB=us LOOK=plain NO_START=1 sh $P/home/repo/scripts/termux/install-all.sh < /dev/null > /tmp/inst.log 2>&1; echo "install-all exit $? $(date +%T)"
@@ -50,6 +50,7 @@ echo "@@ this version"; put new; inst xclip,scrcpy; cat /tmp/dpkg.log 2>/dev/nul
 echo "@@ again: nothing to do"; inst xclip,scrcpy | grep -v "^##"; cat /tmp/dpkg.log 2>/dev/null
 ls -l $R/usr/local/bin | grep scrcpy; ls -l $R/usr/local/share/applications $R/usr/local/share/tab-chroot | grep scrcpy; chroot $R dpkg-query -W scrcpy adb zenity; chroot $R apt-cache policy scrcpy | head -12
 chroot $R dpkg -V scrcpy; echo "verified"
+echo "  asked GitHub for Termux:VA: $(cat /tmp/asked 2>/dev/null | wc -l) times"
 echo "@@ start"
 cat > /tmp/in.sh <<'L'
 echo "  socket seen in Ubuntu: $(ls -l /tmp/termux-va/ | grep sock)"
@@ -69,7 +70,7 @@ echo "@@ the command, with pretend devices"
 mv $R/usr/bin/scrcpy $R/usr/bin/scrcpy.real; mv $R/usr/bin/adb $R/usr/bin/adb.real; mv $R/usr/bin/zenity $R/usr/bin/zenity.real
 cat > $R/usr/bin/scrcpy <<'D'
 #!/bin/sh
-echo "    scrcpy [$*] ANDROID_SERIAL=${ANDROID_SERIAL:-} $(env | grep -E '^(TERMUX_VA|LIBVA|MESA_LOADER|SCRCPY_V|LD_PRELOAD)' | sort | paste -sd' ')" | tee -a /tmp/scrcpy.calls
+echo "    scrcpy [$*] ANDROID_SERIAL=${ANDROID_SERIAL:-} $(env | grep -E '^(SDL_|TERMUX_VA|LIBVA|MESA_LOADER|SCRCPY_V|LD_PRELOAD)' | sort | paste -sd' ')" | tee -a /tmp/scrcpy.calls
 [ ! -e /tmp/fail ] || { echo "INFO: x"; echo "ERROR: Could not find any ADB device"; exit 1; }
 D
 cat > $R/usr/bin/adb <<'D'
