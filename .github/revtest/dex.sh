@@ -53,7 +53,7 @@ import socket,struct,fcntl
 fcntl.ioctl(socket.socket(socket.AF_INET,socket.SOCK_DGRAM),0x8916,struct.pack('16sHH4s8s',b'lo:1',socket.AF_INET,0,socket.inet_aton('192.168.77.5'),b''))
 Y
 F=$R/tmp/fake; mkdir -p $F/bin; cp $W/.github/revtest/dex/*.py $F/; cp $W/.github/revtest/dex/adb $W/.github/revtest/dex/scrcpy $F/bin/; chmod 755 $F/bin/*
-echo 5555 > $F/port; echo 0 > $F/uid; printf '29\n110500\ndexforpc\n' > $F/version; echo 5 > $F/secs; for x in mode adb unauth calls state set size faded; do : > $F/$x; done
+echo 5555 > $F/port; echo 0 > $F/uid; printf '29\n110500\n\n10\n' > $F/version; echo dexforpc > $F/feature; echo 0 > $F/locked; : > $F/root; echo 5 > $F/secs; for x in mode adb unauth calls state set size faded; do : > $F/$x; done
 printf 'IP do SM-G9600\nlocal=192.168.77.5' > $F/topic-user; printf 'KeepADB\n{"method":"wlan-adb","active":true,"endpoint":"192.168.77.5:37123"}' > $F/topic-keep; chmod -R a+rwX $F
 cat > $R/tmp/in.sh <<'L'
 export B=/tmp/fake; p=$(pgrep -n -u maria -x xfce4-panel); tr '\0' '\n' < /proc/$p/environ | grep -E "^(DISPLAY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]*|LANG|PATH|MESA[A-Z_]*)=" | sed 's/=\(.*\)/="\1"/' > /tmp/e; set -a; . /tmp/e; set +a
@@ -66,8 +66,14 @@ python3 $B/serve.py $B > $B/serve.log 2>&1 & sleep 1; export PATH=$B/bin:/usr/lo
 fresh() { for f in calls state set size adb; do : > $B/$f; done; }
 go() { fresh; echo "=== $*"; timeout 90 samsung-dex "$@"; echo "code $?"; grep -v "display 21" $B/calls | sed 's/^/    /'; }
 go 192.168.77.5; go http://192.168.77.5:8099/user; echo 37123 > $B/port; sleep 0.5; go http://192.168.77.5:8099/keep --size=2560x1600/213; go 192.168.77.5; echo 5555 > $B/port; sleep 0.5
+echo "@@ a pretend S25: no root"; echo "su: not found" > $B/uid; : > $B/root; mkdir -p ~/.config/tab-chroot
+echo '{"last": "", "saved": [{"name": "S25", "address": "http://192.168.77.5:8099/user", "open": "dex", "root": false, "dex": "virtual"}, {"name": "screen", "address": "192.168.77.5:5555", "open": "mirror", "root": false, "dex": "virtual"}]}' > ~/.config/tab-chroot/samsung-dex.json
+printf '37\n170000\n90000\n17\n' > $B/version; go S25; go screen; printf '36\n160500\n80500\n16\n' > $B/version; echo 2 > $B/locked; go S25; go S25 --dex=pc; echo "used root $(wc -l < $B/root) times"
+# the real scrcpy knows these options (without a phone it stops later, for another reason)
+/usr/bin/scrcpy --new-display=1920x1200/160 --vd-desktop-mode --no-vd-destroy-content --keep-active --mouse-bind=++++ --fullscreen -s 192.168.77.9:5555 2>&1 | head -6
+printf '29\n110500\n\n10\n' > $B/version; echo 0 > $B/uid
 echo "@@ the window, from the menu"; fresh; mkdir -p ~/.config/tab-chroot; echo '{"last": "192.168.77.5:5555", "saved": [{"name": "My S9", "address": "http://192.168.77.5:8099/user"}]}' > ~/.config/tab-chroot/samsung-dex.json
-python3 -c 'import gi; from gi.repository import Gio; Gio.DesktopAppInfo.new("samsung-dex.desktop").launch([], None)'; sleep 5; w=$(xdotool search --onlyvisible --class samsung-dex | tail -1); xdotool getwindowname $w; xprop -id $w WM_CLASS; import -window root /tmp/w1.png; xdotool windowfocus --sync $w; xdotool key Return; sleep 1.2; import -window root /tmp/w2.png; sleep 4; echo "  while DeX is open, its window: $(xdotool search --onlyvisible --class samsung-dex | wc -l)"; sleep 8; grep -v "display 21" $B/calls; pgrep -af bin/samsung-dex || echo "  closed"
-ls -l ~/.config/tab-chroot ~/.cache/tab-chroot; convert /tmp/w1.png /tmp/w2.png +append -resize 1600x -colors 48 /tmp/w.png
+python3 -c 'import gi; from gi.repository import Gio; Gio.DesktopAppInfo.new("samsung-dex.desktop").launch([], None)'; sleep 5; w=$(xdotool search --onlyvisible --class samsung-dex | tail -1); xdotool getwindowname $w; xprop -id $w WM_CLASS; import -window root /tmp/w1.png; eval $(xdotool getwindowgeometry --shell $w); xdotool mousemove $((X+372)) $((Y+84)) click 1; sleep 1.5; import -window root /tmp/w3.png; xdotool key Escape; sleep 0.7; xdotool windowfocus --sync $w; xdotool mousemove $((X+100)) $((Y+20)) click 1; sleep 0.3; xdotool key Return; sleep 1.2; import -window root /tmp/w2.png; sleep 4; echo "  while DeX is open, its window: $(xdotool search --onlyvisible --class samsung-dex | wc -l)"; sleep 8; grep -v "display 21" $B/calls; pgrep -af bin/samsung-dex || echo "  closed"
+ls -l ~/.config/tab-chroot ~/.cache/tab-chroot; convert /tmp/w1.png /tmp/w3.png +append -resize 1600x -colors 48 /tmp/w.png
 L
 chroot $R su - maria -c "bash /tmp/in.sh" 2>&1; echo "IMG $(base64 -w0 $R/tmp/w.png)"; true

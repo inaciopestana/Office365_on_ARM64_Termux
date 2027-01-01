@@ -6,8 +6,11 @@ case "$1" in devices) echo "List of devices attached"; cat $B/adb 2>/dev/null; e
 [ "$1" = -s ] && { S=$2; shift 2; }
 [ "$1" = shell ] || exit 0
 [ "$S" = "$IP:$P" ] && grep -q "$S" $B/adb || { echo "error: device '$S' not found" >&2; exit 1; }
-c=$2; case "$c" in "echo ok") if [ -s $B/unauth ]; then echo "error: device unauthorized." >&2; exit 1; fi; echo ok ;; *"id -u"*) cat $B/uid ;;
+c=$2; case "$c" in "su "*) echo "$c" | cut -c1-40 >> $B/root ;; esac; case "$c" in "echo ok") if [ -s $B/unauth ]; then echo "error: device unauthorized." >&2; exit 1; fi; echo ok ;; *"id -u"*) cat $B/uid ;;
  *"getprop"*) cat $B/version ;;
+ *dexforpc*) cat $B/feature ;;
+ "input keyevent 224") echo "$c" >> $B/calls ;;
+ *"dumpsys trust"*) n=$(cat $B/locked); [ "$n" -gt 0 ] && echo $((n-1)) > $B/locked; printf 'Trust manager state:\n User "Work" (id=150, flags=0x1): trusted=0, deviceLocked=1\n User "x" (id=0, flags=0x4c13) (current): trustState=UNTRUSTED, trustManaged=1, deviceLocked=%s, strongAuthRequired=0x0\n' $([ "$n" -gt 0 ] && echo 1 || echo 0) ;;
  *"display 21"*) echo "$c" >> $B/calls; python3 $B/source.py $B/state $(cat $B/mode) > $B/source.log 2>&1 < /dev/null & echo "Result: Parcel(00000000    '....')" ;;
  *"display 22"*) echo "display 22" >> $B/calls; : > $B/state; echo "Result: Parcel(00000000    '....')" ;;
  *"dumpsys desktopmode"*) if [ -s $B/state ]; then echo "  mDesktopDisplayId=2 "; echo " mDualModeEnabled=true "; echo "    mConnectedDisplay=DisplayInfo(id=2, DEX_ON_PC, (1920x1080), ROTATION_0) "; else echo " mDesktopDisplayId=-1 "; echo " mDualModeEnabled=false"; echo "mConnectedDisplay=null"; fi ;;

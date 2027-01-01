@@ -192,7 +192,7 @@ pdfcraft|PdfCraft (reads, edits, signs and joins PDFs; signed apt repository, ke
 r|R, set to install its packages already compiled (signed apt repository of CRAN, key checked)
 rstudio|RStudio, the newest stable version for ARM64 (290 MB; brings R)
 inkscape|Inkscape (drawings and SVG), with text and icons at the same scale, 160% on the tablet
-scrcpy|scrcpy (shows and controls another Android device), and Samsung DeX of a Galaxy with it; on Adreno GPUs the chip decodes the video
+scrcpy|scrcpy (shows and controls another Android device), and Samsung DeX of a phone with it; on Adreno GPUs the chip decodes the video
 onedrive|OneDrive as a folder and a bookmark in Thunar, on demand (rclone; you sign in when you first open it)'
 
 packages_of() {
@@ -549,7 +549,7 @@ item_scrcpy() {
   printf '%s\n' '[Desktop Entry]' '# written by tab-chroot: not in the menu (delete this file to have it back)' 'Type=Application' 'Name=scrcpy (console)' 'Exec=scrcpy' 'NoDisplay=true' > "$a/scrcpy-console.desktop"
 }
 
-# DeX of a rooted Galaxy with One UI 2.5, shown by scrcpy without an HDMI adapter (scripts/chroot/samsung-dex; docs/14)
+# DeX of a Samsung phone, or its screen, shown by scrcpy without an HDMI adapter (scripts/chroot/samsung-dex; docs/14)
 samsung_dex() {
   local share=/usr/local/share/tab-chroot a=/usr/local/share/applications
   [ -f "$share/samsung-dex" ] || return 1
@@ -557,7 +557,7 @@ samsung_dex() {
   own_command samsung-dex || { warn "/usr/local/bin/samsung-dex is not from here; left as it is"; return 0; }
   install -m 755 "$share/samsung-dex" /usr/local/bin/samsung-dex || return 1
   mkdir -p "$a"; { [ ! -e "$a/samsung-dex.desktop" ] || grep -q tab-chroot "$a/samsung-dex.desktop"; } || return 0
-  printf '%s\n' '[Desktop Entry]' '# written by tab-chroot' 'Type=Application' 'Name=Samsung DeX' 'GenericName=Android Desktop' 'Comment=Opens the DeX of a Samsung phone in this device' \
+  printf '%s\n' '[Desktop Entry]' '# written by tab-chroot' 'Type=Application' 'Name=Samsung DeX' 'GenericName=Android Desktop' 'Comment=Opens the DeX of a Samsung phone, or its screen, in this device' \
     'Exec=/usr/local/bin/samsung-dex' "Icon=$share/samsung-dex.svg" 'Terminal=false' 'StartupNotify=false' 'StartupWMClass=samsung-dex' 'Categories=Utility;RemoteAccess;' 'Keywords=adb;android;phone;galaxy;desktop;scrcpy;' > "$a/samsung-dex.desktop"
 }
 
