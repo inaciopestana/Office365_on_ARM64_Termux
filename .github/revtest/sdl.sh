@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test only: where the sound of SDL 3, the one of scrcpy, goes: as before and with our variable, with and without the PulseAudio of Termux
 export DEBIAN_FRONTEND=noninteractive
-apt-get install -y -qq --no-install-recommends "$PWD/scrcpy/scrcpy_5.2_ubuntu26.04_arm64.deb" pulseaudio pulseaudio-utils python3 libasound2-plugins >/dev/null 2>&1
+apt-get install -y -qq --no-install-recommends "$PWD/scrcpy/scrcpy_5.2_ubuntu26.04_arm64.deb" pulseaudio pulseaudio-utils libpipewire-0.3-0t64 python3 libasound2-plugins >/dev/null 2>&1
 dpkg-query -W 'libsdl3-0' 'libpipewire*' pulseaudio; L=$(grep -o 'pulseaudio,dummy' scripts/chroot/scrcpy-launch | head -1); echo "in our command: $L"
 mkdir -p /etc/pulse/client.conf.d; echo 'default-server = 127.0.0.1' > /etc/pulse/client.conf.d/10-termux.conf
 printf '%s\n' 'pcm.!default { type pulse }' 'ctl.!default { type pulse }' > /etc/asound.conf
@@ -21,6 +21,6 @@ if st:
     v = struct.unpack("<%dh" % (len(r) // 2), r[:len(r) // 2 * 2]); print("   loudest sample heard by PulseAudio:", max(map(abs, v)) if v else "nothing")
 P
 chmod 644 /tmp/s.py; run() { echo "-- $1"; shift; su tab -c "env $* timeout 30 python3 /tmp/s.py" 2>&1 | cut -c1-200; }
-su tab -c 'pulseaudio --start --exit-idle-time=-1 --load="module-null-sink sink_name=null" --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1"' 2>&1 | tail -2; sleep 2
+su tab -c 'PULSE_CLIENTCONFIG=/dev/null pulseaudio --start --exit-idle-time=-1 --load="module-null-sink sink_name=null" --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1"' 2>&1 | tail -2; sleep 2; su tab -c "pactl info" | grep -E "^Server (String|Name)|Default Sink"
 run "as before"; run "with our variable" SDL_AUDIO_DRIVER=$L
-su tab -c 'pulseaudio --kill'; sleep 1; echo "== without PulseAudio"; run "as before"; run "only pulseaudio" SDL_AUDIO_DRIVER=pulseaudio; run "with our variable" SDL_AUDIO_DRIVER=$L; true
+su tab -c 'PULSE_CLIENTCONFIG=/dev/null pulseaudio --kill'; sleep 1; echo "== without PulseAudio"; run "as before"; run "only pulseaudio" SDL_AUDIO_DRIVER=pulseaudio; run "with our variable" SDL_AUDIO_DRIVER=$L; true
