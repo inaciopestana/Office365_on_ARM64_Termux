@@ -16,6 +16,7 @@
  * as when a document is opened from Thunar. "onedrive-folder cloud" says where the folder is and its address.
  */
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -88,6 +89,16 @@ static char *unescape(char *v)
     *out = 0;
     return v;
 }
+/* FILE_DIALOG_LOG=/path/of/a/file notes when each thing happens, and if it was in the cloud, without any name */
+static void note(const char *who, const char *what, gboolean cloud)
+{
+    static FILE *file;
+    const char *path = getenv("FILE_DIALOG_LOG");
+    gint64 t = g_get_real_time() / 1000;
+    if (!path || (!file && !(file = fopen(path, "ae")))) return;
+    fprintf(file, "%d %lld.%03d %s %.*s%s\n", (int)getpid(), (long long)(t / 1000), (int)(t % 1000), who, (int)strcspn(what, "\t"), what, cloud ? " cloud" : "");
+    fflush(file);
+}
 static void sendv(const char *first, va_list args)
 {
     GString *s = g_string_new(first);
@@ -95,6 +106,7 @@ static void sendv(const char *first, va_list args)
     gsize at = 0;
 
     while ((v = va_arg(args, const char *))) { g_string_append_c(s, '\t'); escape(s, v); }
+    note("window:", first, strstr(s->str, "\t::{12F0008F-") != NULL);
     g_string_append_c(s, '\n');
     while (at < s->len)
     {
@@ -691,6 +703,12 @@ static void set_name(void)
         g_free(p);
     }
 }
+static gboolean on_first_draw(GtkWidget *w, cairo_t *cr, gpointer unused)
+{
+    note("window:", "drawn", FALSE);
+    g_signal_handlers_disconnect_by_func(w, on_first_draw, unused);
+    return FALSE;
+}
 static void show(void)
 {
     GdkWindow *parent = NULL;
@@ -715,6 +733,7 @@ static void show(void)
                         CLAMP(p.y + (p.height - h) / 2, area.y, MAX(area.y, area.y + area.height - h - 40)));
     }
     gdk_window_set_modal_hint(gtk_widget_get_window(dialog), TRUE);
+    g_signal_connect_after(dialog, "draw", G_CALLBACK(on_first_draw), NULL);
     gtk_window_present_with_time(GTK_WINDOW(dialog), gdk_x11_get_server_time(gtk_widget_get_window(dialog)));
     opt.shown = TRUE;
 }
@@ -765,6 +784,7 @@ static void on_line(char *line)
     }
     if (!n) { g_strfreev(f); return; }
     for (int i = 0; i < n; i++) unescape(f[i]);
+    note("program:", f[0], !strcmp(f[0], "folder") && n > 2 && *f[2]);
     if (!strcmp(f[0], "mode") && n > 1) opt.mode = !strcmp(f[1], "save") ? SAVE : !strcmp(f[1], "folder") ? FOLDER : OPEN;
     else if (!strcmp(f[0], "multiple")) opt.multiple = TRUE;
     else if (!strcmp(f[0], "hidden")) opt.hidden = TRUE;
@@ -822,6 +842,7 @@ int main(int argc, char **argv)
 {
     GInputStream *in;
 
+    note("window:", "started", FALSE);
     /* the choices of this window (size, order, columns) in a file, without the dconf service; and never through the desktop portal */
     g_setenv("GSETTINGS_BACKEND", "keyfile", TRUE);
     g_setenv("GTK_USE_PORTAL", "0", TRUE);
