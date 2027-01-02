@@ -22,7 +22,7 @@ SRC=office; [ $CASE != tablet ] || SRC=published/office
 [ $CASE = tablet ] || { echo "== the published version first"; dbus-run-session -- python3 published/office/office365.py adjust --no-account --fonts none 2>&1 | tail -1; ls .config/autostart 2>/dev/null; echo "== then this one over it"; }
 dbus-run-session -- python3 $SRC/office365.py adjust --no-account --fonts none 2>&1 | tail -22
 for a in WINWORD EXCEL POWERPNT; do cp /tmp/fo/ready/app.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE"; done; sleep 8
-dbus-run-session -- bash /tmp/fo/ready/$CASE.sh 2>&1 | grep -av "Gtk-\|dconf\|^$\|WARNING\|defunct"
+timeout -k 5 420 dbus-run-session -- bash /tmp/fo/ready/$CASE.sh 2>&1 | grep --line-buffered -av "Gtk-\|dconf\|^$\|WARNING\|defunct"
 U
 cat > /tmp/fo/ready/tablet.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; find ~/.local/share/office365 ~/.config/office365 -type f -not -path "*/runners/*" | sort | xargs md5sum > before
@@ -39,14 +39,14 @@ st; cp ~/.config/mimeapps.list m0
 for c in "double-click off" "scale 125" "smooth-letters off" "controllers on" "log on" "file-window wine" "ready off" "cloud-fonts none"; do t=$(date +%s%3N); echo "$c: $($O $c 2>&1 | tail -1 | cut -c1-90) ($(( $(date +%s%3N) - t )) ms)"; done; st; grep -c office365 ~/.config/mimeapps.list
 echo "== an update keeps the choices"; python3 office/office365.py adjust --no-account 2>&1 | tail -3; st
 for c in "double-click on" "scale 150" "smooth-letters on" "controllers off" "log off" "file-window ubuntu" "ready on" "cloud-fonts all"; do echo "$c: $($O $c 2>&1 | tail -1 | cut -c1-90)"; done; st; diff m0 ~/.config/mimeapps.list && echo "same file associations as in the beginning"
-echo "== the window"; python3 $D/launcher/settings.py > set.log 2>&1 & sleep 5; X=$(xdotool search --name "Configura" | tail -1); xdotool getwindowgeometry $X; xprop -id $X WM_CLASS; cat set.log
-import -window $X a.png; echo "== click: controllers"; eval $(xdotool getwindowgeometry --shell $X); echo $WIDTH x $HEIGHT
+echo "== the window"; date +%T; python3 $D/launcher/settings.py > set.log 2>&1 & sleep 5; X=$(xdotool search --name "Configura" | tail -1); echo "window: [$X]"; ps aux | grep settings.py | head -3; xdotool getwindowgeometry $X; timeout 5 xprop -id $X WM_CLASS; cat set.log
+timeout 10 import -window "${X:-none}" a.png; echo "== click: controllers"; eval $(xdotool getwindowgeometry --shell $X); echo $WIDTH x $HEIGHT
 python3 - <<'Q'
 import gi
 gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; print("GTK", Gtk.get_major_version(), Gtk.get_minor_version())
 Q
-xdotool windowfocus $X; xdotool key Tab; sleep 0.3; xdotool key space; sleep 8; st; import -window $X b.png; xdotool key space; sleep 9; st; convert a.png b.png +append -resize 1400x -colors 32 ab.png; echo "IMGBEGIN"; base64 -w 200 ab.png | sed 's/^/IMG /'; echo IMGEND
-setsid bash $D/launcher/open.sh WINWORD > /dev/null 2>&1 < /dev/null & sleep 4; import -window $X c.png; $O scale 200; W taskkill /IM WINWORD.EXE > /dev/null; sleep 6; pkill -f launcher/settings.py; $O stop | tail -1
+xdotool windowfocus $X; xdotool key Tab; sleep 0.3; xdotool key space; sleep 8; st; timeout 10 import -window "${X:-none}" b.png; xdotool key space; sleep 9; st; convert a.png b.png +append -resize 1400x -colors 32 ab.png; echo "IMGBEGIN"; base64 -w 200 ab.png | sed 's/^/IMG /'; echo IMGEND
+setsid bash $D/launcher/open.sh WINWORD > /dev/null 2>&1 < /dev/null & sleep 4; timeout 10 import -window "${X:-none}" c.png; $O scale 200; W taskkill /IM WINWORD.EXE > /dev/null; sleep 6; pkill -f launcher/settings.py; $O stop | tail -1
 U
 cat > /tmp/fo/ready/cycle.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; D=~/.local/share/office365; C=~/.cache/office365; P=~/.wine-office365; R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); O=.local/bin/office365; export OFFICE365_READY_WAIT=3 OFFICE365_EARLY=2
