@@ -116,7 +116,7 @@ if [ "$APP" = --ready ]; then
   PID=$!
   for _ in $(seq 600); do
     if grep -q '^ready' "$OUT"; then
-      printf '%s\n%s\n%s\n' "$PID" "$SOCK" "$O365_RUNNER $O365_LOCALE $DISPLAY" > "$HOME/.cache/office365/ready"
+      printf '%s\n%s\n%s\n' "$PID" "$SOCK" "$(bash "$O365_DIR/launcher/ready-state.sh" --what)" > "$HOME/.cache/office365/ready"
       tr -d '\r' < "$OUT"; exit 0
     fi
     kill -0 "$PID" 2>/dev/null || die "ready.exe ended by itself"

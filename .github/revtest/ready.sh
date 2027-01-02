@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test only: Wine ready before Office is opened, with the published Soda, a pretend Word and a pretend Click-to-Run service. "$1": tablet = the test for the tablet over the published version | cycle = the new version
 set -u; export DEBIAN_FRONTEND=noninteractive; CASE=$1
-bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xfce4-settings xfwm4 xfconf zenity xdotool gnome-themes-extra gir1.2-gtk-3.0 dconf-gsettings-backend gsettings-desktop-schemas xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils libx11-6 >/dev/null 2>&1
+bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xfce4-settings xfwm4 xfconf zenity xdotool x11-xserver-utils gnome-themes-extra gir1.2-gtk-3.0 dconf-gsettings-backend gsettings-desktop-schemas xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils libx11-6 >/dev/null 2>&1
 mkdir -p /tmp/fo; tar -C /tmp/fo -xJf .github/revtest/fake-office.tar.xz; cp -r .github/revtest/ready /tmp/fo/ready; cp -r office /home/tab/office
 git config --global --add safe.directory "$PWD"; git fetch -q --depth 1 origin main; mkdir -p /home/tab/published; git archive FETCH_HEAD office | tar -x -C /home/tab/published; echo "published: $(git rev-parse --short FETCH_HEAD)"
 mkdir -p /tmp/fo/ready/files/launcher; cp office/launcher/*.{sh,py} /tmp/fo/ready/files/launcher/; cp office/data/ready.exe /tmp/fo/ready/files/
@@ -19,6 +19,7 @@ Q
 cp /tmp/fo/ready/svc.exe $P/drive_c/; W sc create ClickToRunSvc binPath= 'C:\svc.exe' start= auto | tail -1; WINEPREFIX=$P $R/bin/wineserver -k; WINEPREFIX=$P $R/bin/wineserver -w
 mkdir -p .config/office365; printf '{"prefix": "%s", "runner": "%s", "language": "pt-BR", "dpi": 144, "apps": ["word","excel","powerpoint"], "composition": "2108", "fonts": "none"}' "$P" "$R" > .config/office365/config.json
 SRC=office; [ $CASE != tablet ] || SRC=published/office
+[ $CASE = tablet ] || { echo "== the published version first"; dbus-run-session -- python3 published/office/office365.py adjust --no-account --fonts none 2>&1 | tail -1; ls .config/autostart 2>/dev/null; echo "== then this one over it"; }
 dbus-run-session -- python3 $SRC/office365.py adjust --no-account --fonts none 2>&1 | tail -22
 for a in WINWORD EXCEL POWERPNT; do cp /tmp/fo/ready/app.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/$a.EXE"; done; sleep 8
 dbus-run-session -- bash /tmp/fo/ready/$CASE.sh 2>&1 | grep -av "Gtk-\|dconf\|^$\|WARNING\|defunct"
@@ -47,7 +48,9 @@ echo "== 9. two clicks together"; (click EXCEL &); sleep 0.05; click WINWORD; sl
 echo "== 10. dark desktop since it was prepared"; xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s Adwaita-dark; sleep 1; python3 $D/launcher/theme.py; click WINWORD; shut; again
 echo "== 11. a file with spaces, from the file manager"; echo x > "$HOME/My file ç.docx"; setsid bash $D/launcher/open-file.sh WINWORD "$HOME/My file ç.docx" > /dev/null 2>&1 < /dev/null & sleep 6; seen; shut; again
 echo "== 12. commands"; $O log on; again; $O log off | tail -1; again; $O ready off; $O ready status; echo "  left: [$(all)]"; ls ~/.config/autostart; click WINWORD; shut; sleep 8; $O ready on; ls ~/.config/autostart
-echo "== 13. cost while waiting"; python3 /tmp/fo/ready/watch.py idle $P 30
+echo "== 13. cost while waiting"; python3 /tmp/fo/ready/watch.py idle $P 30 | grep "winedevice\|waiting"
+echo "== 13b. the same, looking for game controllers as before"; $O stop | tail -1; K='HKLM\System\ControlSet001\Services\winebus'; W reg query "$K" | grep -i "sdl\|Disable"; for v in "Enable SDL" DisableInput DisableHidraw; do W reg delete "$K" /v "$v" /f > /dev/null; done; WINEPREFIX=$P $R/bin/wineserver -k; $O ready on; python3 /tmp/fo/ready/watch.py idle $P 30 | grep "winedevice\|waiting"; $O ready status
+echo "== 13c. a new monitor while it waits"; xrandr --setmonitor left 640/200x800/200+0+0 screen; click WINWORD; shut; again; click WINWORD; shut; again; xrandr --delmonitor left
 echo "== 14. logout: TERM to everything"; t=$(date +%s%3N); kill -INT $(pgrep -x wineserver); for i in $(seq 10); do pgrep -x wineserver > /dev/null || break; sleep 0.5; done; echo "  after the server: [$(all)]"; kill $(all | cut -d' ' -f1 | sort -u); for i in $(seq 150); do [ -z "$(all)" ] && break; sleep 0.1; done; echo "  ended after $(( $(date +%s%3N) - t )) ms: [$(all)]"; tail -c 200 $P/user.reg | wc -c
 echo "== 15. login"; time bash $D/launcher/ready.sh login; $O ready status; $O stop | tail -1
 U

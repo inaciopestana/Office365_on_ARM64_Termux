@@ -81,6 +81,7 @@ UI_CLASSES = ["Windows.UI.Composition." + x for x in (
     "CompositionEffectSourceParameter", "CompositionPath", "Compositor", "Core.CompositorController", "Interactions.CompositionConditionalValue",
     "Interactions.InteractionTracker", "Interactions.InteractionTrackerInertiaRestingValue", "Interactions.VisualInteractionSource")] + [
     "Windows.UI.ViewManagement." + x for x in ("AccessibilitySettings", "InputPane", "UISettings", "UIViewSettings")]
+GAMES = r"HKLM\System\ControlSet001\Services\winebus"
 WXPNSE = "{12F0008F-2113-482A-80B3-FD5E91C12313}"
 FONT, FONT_NAME = "office-symbols-arm64.ttf", "Office Symbols ARM64"
 GECKO = ("wine-gecko-2.47.4-x86_64.msi", "https://dl.winehq.org/wine/wine-gecko/2.47.4/", "e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f")
@@ -659,6 +660,8 @@ def settings():
              (r"HKCU\Software\Wine\WineBrowser", "Browsers", CHROME),
              # menus and boxes: antialiased text like the rest of Office, without the color fringes of old ClearType (docs/11)
              (r"HKCU\Software\Wine\Fonts", "SmoothText", "Y"),
+             # game controllers: Wine looks for them many times per second, all the time, and Office has no use for them
+             (GAMES, "Enable SDL", 0), (GAMES, "DisableInput", 1), (GAMES, "DisableHidraw", 1),
              ("HKCU\\" + COMMON + r"\LanguageResources", "PreferredEditingLanguage", C["language"]),
              ("HKCU\\" + COMMON + r"\LanguageResources", "PreviousPreferredEditingLanguage", C["language"])]
     # cloud folders extension: without this entry Office does not save to OneDrive
@@ -680,6 +683,8 @@ def settings():
     check("scale, language and links in Chrome", not any(n.startswith("HKCU") and "Fonts" not in n for n in names), "%d%%, %s" % (int(C["dpi"]) * 100 // 96, C["language"]))
     check("OneDrive folders when saving (WXPNSE)", bool(dlls) and not any(WXPNSE in n for n in names))
     check("AutoSave symbol", not any("Fonts" in n for n in names))
+    if GAMES in names:
+        say("  note: Wine still looks for game controllers; it only costs a little battery")
     check("window composition", not any("WindowsRuntime" in n for n in names), "windows.ui " + ("validated with 2108" if ui and "2108" in ui[0][2] else "of the runner"))
     guard()
 
@@ -1433,7 +1438,12 @@ def ready(which):
     off = os.path.dirname(CONF) + "/ready-off"
     there = lambda: subprocess.run(["bash", DIR + "/launcher/ready-state.sh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     if which == "status":
-        return say("ready        %s%s" % ("off" if ready_off() else "on", ", waiting for an app" if there() and not is_open() else ""))
+        try:
+            last = read(CACHE + "/ready.log").strip().split("\n")[-1]
+        except OSError:
+            last = ""
+        now = ", waiting for an app" if there() and not is_open() else ", " + last if last.startswith("not now") and not is_open() else ""
+        return say("ready        " + ("off" if ready_off() else "on" + now))
     if which == "off":
         write(off, "")
         if os.path.exists(ready_file()):

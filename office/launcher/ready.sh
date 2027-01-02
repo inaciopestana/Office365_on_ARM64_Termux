@@ -39,10 +39,13 @@ if [ "$MODE" = end ]; then
   [ -e "$M" ] || exit 0
   rm -f "$M"; bash "$HERE/stop.sh" > /dev/null 2>&1 8>&-; bash "$HERE/launch.sh" --stop > /dev/null 2>&1 8>&-; exit 0
 fi
+! command -v xrandr > /dev/null || timeout 5 xrandr --listmonitors > /dev/null 2>&1 || exit 0      # no screen: the desktop is not open
 # office365.py works with this Wine now, and calls ready.sh when it finishes
 busy() { pgrep -u "$(id -u)" -f 'office365\.py (install|adjust|soda|composition|log)|install-odt\.sh' > /dev/null; }
 [ "$MODE" != now ] || for _ in $(seq 40); do busy || break; sleep 0.5; done
 ! busy || exit 0
 rm -f "$D/stopped"
 if [ "$MODE" != now ] && bash "$HERE/ready-state.sh" > /dev/null && [ "$(sed -n 4p "$M")" != used ]; then exit 0; fi      # it is ready, and nobody used it
+# it keeps about 350 MB: not when the device is short of memory
+if awk '/^MemAvailable:/ {exit !($2 < 1000000)}' /proc/meminfo; then echo "not now: less than 1 GB of memory is free" > "$L"; exit 0; fi
 bash "$HERE/begin.sh" --ready > "$L" 2>&1 < /dev/null 8>&-

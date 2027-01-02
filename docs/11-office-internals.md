@@ -6,10 +6,13 @@ Read this if something breaks or if you want to adapt it. The guide for using it
 
 ```text
 menu / file  →  open.sh / open-file.sh  one app at a time (lock), errors in a window
-             →  begin.sh                environment; if an app is already open, opens the new one beside it
+             →  begin.sh                environment; if an app is already open, opens the new one beside it;
+                                        uses the Wine that is waiting, if there is one (below)
              →  watchdog.py             reads the files beforehand, records, reopens after a crash while opening;
                                         when the app closes, downloads the cloud fonts once (10, step 4)
              →  launch.sh               sign-in bridge, then Wine
+desktop opens, or
+the last app closes  →  ready.sh        leaves a new Wine waiting for the next app
 ```
 
 `open-file.sh` gives Office the Windows path of the file (`Z:\…`), or, for a file of the [OneDrive folder](13-onedrive.md#word-excel-and-powerpoint), its address in the cloud.
@@ -24,6 +27,25 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 | `SteamAppId=office365-winword` (or `-excel`, `-powerpnt`) | Soda comes from Valve's Wine, which gives every window the class `steam_proton`: the taskbar showed a gear and mixed the three apps. With this the class is `steam_app_office365-winword`, the one in the launchers' `StartupWMClass`. It has nothing to do with Steam |
 | `WINE_FILE_DIALOG=…/data/file-dialog` | *Open* and *Save As* are [a window of Ubuntu](#the-window-that-opens-and-saves-files) |
 | `LC_ALL`, `LANG` | the Windows side takes its language and formats from here |
+
+### Wine waiting for the next app
+
+Before an app shows anything, Wine has to start its server, its services, Office's own service (Click-to-Run) and the sign-in bridge. `ready.sh` does that beforehand: 8 seconds after the desktop
+opens, and 6 seconds after the last app closes. The click then only has to open the app. Average of two openings of each, on the author's tablet, from the click:
+
+| | main window before | main window now |
+|---|---|---|
+| Word | 9.1 s | **5.8 s** |
+| Excel | 7.4 s | **5.3 s** |
+| PowerPoint | 11.1 s | **8.9 s** |
+
+The rest is the app itself. While it waits it takes about 330 MB of memory, which Android gets back when Ubuntu is closed. `office365 ready off` turns it off, `office365 ready on` turns it on again.
+
+- Wine ends its services 3 seconds after the last program. `data/ready.exe` ([source](../office/source/README.md#readyexe-keeps-wine-waiting)) is a program without a window that starts the services and then does nothing but be there.
+- After each use the Wine that was waiting is replaced by a new one, so an app never starts in a Wine that has been through a long session. Another app opened in those 6 seconds uses the one that is there.
+- `ready-state.sh` decides whether the one waiting is good: same Soda, language, screen and monitors, and its server and its bridge alive. Otherwise, and after a crash while opening, the app opens as it did
+  before, with everything new.
+- It does nothing while an app is open, while `office365` is installing or adjusting, with less than 1 GB of memory free, or after `office365 stop` (until the next app, or the next time the desktop opens).
 
 ## Signing in
 
@@ -63,6 +85,7 @@ signing in again.**
 | `SmoothText` in `HKCU\Software\Wine\Fonts` | menus and boxes are drawn with GDI: smooth letters without the color fringes of old ClearType, like the rest of Office ([09](09-soda.md#smooth-letters-and-shapes)) |
 | Segoe UI copied from Office's cloud fonts to `Windows/Fonts` | menus only know the fonts of Windows. With another one, the letters go down and their lower part is cut. It is copied by itself, inside this prefix, when the cloud fonts are ready |
 | `version.dll` for the three apps | guard against a rare crash while opening, below |
+| `Enable SDL` = 0, `DisableInput` = 1 and `DisableHidraw` = 1 in the service `winebus` | Wine looked for game controllers many times per second, all the time, also while it only waits |
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
 | `AppsUseLightTheme`, `SystemUsesLightTheme`, written before each opening (`launcher/theme.py`) | Office asks Windows whether it is dark, and Wine does not know the theme of the desktop: without them it answers light. The theme is the one chosen in XFCE, judged by the background colour in its file or, if it is not there, by its name; in other desktops, the setting `color-scheme` comes first |
 | `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening; when another app is already open, only the lists of the app being opened | Office downloads a list of experiments that turned menu animations off from the second opening on. Word, Excel and PowerPoint each have their own list |

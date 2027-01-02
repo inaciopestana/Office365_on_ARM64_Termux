@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: ["ready tablet", "ready cycle", "upd new"]
+        script: ["ready cycle", "upd old", "theme", "open-file", "office-file-window"]
     timeout-minutes: 25
     container:
       image: ubuntu:26.04

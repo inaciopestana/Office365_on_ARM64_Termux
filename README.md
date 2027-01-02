@@ -191,6 +191,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - Samsung DeX with pretend phones, one that talks as the real Galaxy S9 did and one with Android 16 and 17: its window, the list of phones and the choices of each one, ntfy links, both ports, the virtual display, the display that the phone simulates for floating windows, the mirror, root never used where it is off, and the setting of the phone going back in every way out;
 - the OneDrive folder in Thunar, with the `sudo` of the chroot and a stand-in for Microsoft's servers: listing and thumbnails download nothing, changes made in the cloud, uploads,
   crash, lost connection, expired sign-in, and the lists being ready when the desktop opens;
+- Wine waiting for the next Office app, with the published Soda and a stand-in for Office: opening, closing, two apps, a click while it is getting ready, a crash, a dead bridge, a change of theme, logging out and in, and the update from the version of before;
 - the file window of Ubuntu in Windows programs, with the published Soda and a program that imitates Office: open, save and replace in folders of Ubuntu, in Portuguese, and the one of Wine when it is chosen;
 - the update from the Soda of before (`soda-office365-r8`) to the newest one, going back and returning, with a stand-in for Office;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in

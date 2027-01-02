@@ -73,6 +73,7 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 account` | checks the account and signs in again if needed |
 | `office365 adjust` | redoes the adjustments without reinstalling |
 | `office365 stop` | ends Office, Wine and the sign-in bridge |
+| `office365 ready off` / `on` / `status` | Wine waits for the next app, so that it opens sooner: on by default. It takes about 330 MB of memory ([11](11-office-internals.md#wine-waiting-for-the-next-app)) |
 | `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
 | `office365 soda previous` / `newest` | goes back to the older Soda that was kept, or to the newest one ([09](09-soda.md#going-back)) |
 | `office365 file-window wine` / `ubuntu` | *Open* and *Save As* in the window of Wine, or again in the one of Ubuntu, the default ([11](11-office-internals.md#the-window-that-opens-and-saves-files)) |
@@ -107,7 +108,7 @@ Things on the external display have the size of 100%, while the tablet keeps its
   with AutoSave and versions.
 - **Light or dark:** with *File → Account → Office Theme → Use system setting*, Office follows the theme of the desktop: black if it is dark, white if it is light. It looks
   at the theme each time you open an app. With the black theme the page of Word is dark too; *View → Dark Mode → Switch Modes* makes only the page white. Any other theme that you choose there stays, whatever the desktop is.
-- The first opening after a reboot is slower: the launcher reads the program's files beforehand.
+- The first opening after a reboot is slower if you click in the first seconds of the desktop: the program's files are being read and Wine is starting ([why](11-office-internals.md#wine-waiting-for-the-next-app)).
 - If an app crashes while opening, the launcher records it and opens it again by itself (up to 3 times).
 - Fonts: the ones downloaded by `office365 fonts` are for use inside Office. Do not copy Windows' own font files here unless your licence allows it.
 
