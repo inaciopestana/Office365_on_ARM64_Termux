@@ -32,17 +32,21 @@ case "$MODE" in
     ! open_now "$APPS" || exit 0
     for _ in $(seq 60); do open_now || break; sleep 2; done ;;      # helpers of Office that are still working
 esac
-exec 8> "$D/menu.lock"        # the same lock as open.sh: an app that is opening, or another ready.sh, goes first
-if [ "$MODE" = end ]; then flock -w 90 8; else flock -n 8 || exit 0; fi
+# office365.py is installing or adjusting, and calls ready.sh when it finishes
+busy() { pgrep -u "$(id -u)" -f 'office365\.py (install|adjust)|install-odt\.sh' > /dev/null; }
+[ "$MODE" != now ] || for _ in $(seq 40); do busy || break; sleep 0.5; done
+exec 8> "$D/menu.lock"        # the same lock as open.sh and office365.py: an app that is opening, an option that is changing or another ready.sh go first
+case "$MODE" in
+  end) flock -w 90 8 ;;
+  now) flock -w 30 8 || exit 0 ;;      # an option was changed while another ready.sh was still working
+  *) flock -n 8 || exit 0 ;;
+esac
 ! open_now || exit 0
 if [ "$MODE" = end ]; then
   [ -e "$M" ] || exit 0
   rm -f "$M"; bash "$HERE/stop.sh" > /dev/null 2>&1 8>&-; bash "$HERE/launch.sh" --stop > /dev/null 2>&1 8>&-; exit 0
 fi
 ! command -v xrandr > /dev/null || timeout 5 xrandr --listmonitors > /dev/null 2>&1 || exit 0      # no screen: the desktop is not open
-# office365.py works with this Wine now, and calls ready.sh when it finishes
-busy() { pgrep -u "$(id -u)" -f 'office365\.py (install|adjust|soda|composition|log)|install-odt\.sh' > /dev/null; }
-[ "$MODE" != now ] || for _ in $(seq 40); do busy || break; sleep 0.5; done
 ! busy || exit 0
 rm -f "$D/stopped"
 if [ "$MODE" != now ] && bash "$HERE/ready-state.sh" > /dev/null && [ "$(sed -n 4p "$M")" != used ]; then exit 0; fi      # it is ready, and nobody used it

@@ -47,6 +47,12 @@ The rest is the app itself. While it waits it takes about 330 MB of memory, whic
   before, with everything new.
 - It does nothing while an app is open, while `office365` is installing or adjusting, with less than 1 GB of memory free, or after `office365 stop` (until the next app, or the next time the desktop opens).
 
+### Office settings
+
+`launcher/settings.py` is only a window: each option is a command of `office365.py` ([list](10-install-office.md#daily-use)), and what it shows is what is in use, whoever changed it. The choices are kept in
+`~/.config/office365` and in the registry of the prefix, and `office365 adjust` respects them. An option of the registry waits for an app that is opening, or for the Wine that is being prepared, and makes them wait
+for it (`menu.lock`).
+
 ## Signing in
 
 Office does not talk to Microsoft by itself for this. It asks Windows' account manager (WAM). In Soda, that part of Wine
@@ -85,7 +91,7 @@ signing in again.**
 | `SmoothText` in `HKCU\Software\Wine\Fonts` | menus and boxes are drawn with GDI: smooth letters without the color fringes of old ClearType, like the rest of Office ([09](09-soda.md#smooth-letters-and-shapes)) |
 | Segoe UI copied from Office's cloud fonts to `Windows/Fonts` | menus only know the fonts of Windows. With another one, the letters go down and their lower part is cut. It is copied by itself, inside this prefix, when the cloud fonts are ready |
 | `version.dll` for the three apps | guard against a rare crash while opening, below |
-| `Enable SDL` = 0, `DisableInput` = 1 and `DisableHidraw` = 1 in the service `winebus` | Wine looked for game controllers many times per second, all the time, also while it only waits |
+| `Enable SDL` = 0, `DisableInput` = 1 and `DisableHidraw` = 1 in the service `winebus` | Wine looked for game controllers many times per second, all the time, also while it only waits (`office365 controllers on` goes back to that) |
 | `LogPixels`, `PreferredEditingLanguage`, `WineBrowser` | scale, language, links in the right Chrome |
 | `AppsUseLightTheme`, `SystemUsesLightTheme`, written before each opening (`launcher/theme.py`) | Office asks Windows whether it is dark, and Wine does not know the theme of the desktop: without them it answers light. The theme is the one chosen in XFCE, judged by the background colour in its file or, if it is not there, by its name; in other desktops, the setting `color-scheme` comes first |
 | `ExperimentConfigs`, `ExperimentEcs`, `ExperimentTas` removed before each opening; when another app is already open, only the lists of the app being opened | Office downloads a list of experiments that turned menu animations off from the second opening on. Word, Excel and PowerPoint each have their own list |
