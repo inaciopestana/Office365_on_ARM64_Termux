@@ -34,6 +34,14 @@ cp -r .github/revtest/pal /tmp/fo/pal
 cp -r .github/revtest/svc /tmp/fo/svc
 cp -r .github/revtest/fold /tmp/fo/fold
 cp -r .github/revtest/op /tmp/fo/op
+cat > /tmp/fo/ready/ask.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"; D=~/.local/share/office365; C=~/.cache/office365
+for a in WINWORD EXCEL; do cp /tmp/fo/op/word-x86_64.exe "$O/$a.EXE"; done; cp /tmp/fo/op/ppt-x86_64.exe "$O/POWERPNT.EXE"; cp /tmp/fo/op/lib-x86_64.dll "$O/AppvIsvSubsystems64.dll"
+ready() { for i in $(seq 60); do [ -s $C/ready ] && bash $D/launcher/ready-state.sh > /dev/null && [ "$(sed -n 4p $C/ready)" != used ] && break; sleep 1; done; }
+one() { t=$(cut -d" " -f1 /proc/uptime); setsid bash $D/launcher/open.sh $1 > /dev/null 2>&1 < /dev/null & python3 /tmp/fo/op/office-opening/files/watch.py open $1 $P $t x | grep "first window"; sleep 5; WINEPREFIX=$P WINEDEBUG=-all $R/bin/wine taskkill /IM $1.EXE > /dev/null 2>&1; sleep 2; }
+R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); basename $R; for a in WINWORD EXCEL POWERPNT; do ready; sleep 4; echo "$a"; one $a; done; ls "$O"; ready; .local/bin/office365 stop | tail -1
+echo "without asking:"; mv $D/data/ask.exe ask.off; bash $D/launcher/ready.sh now; for a in WINWORD POWERPNT; do ready; sleep 4; echo "$a"; one $a; done; mv ask.off $D/data/ask.exe; .local/bin/office365 stop | tail -1
+U
 cat > /tmp/fo/ready/opening.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"; mkdir -p out
 for a in WINWORD EXCEL; do cp /tmp/fo/op/word-x86_64.exe "$O/$a.EXE"; done; cp /tmp/fo/op/ppt-x86_64.exe "$O/POWERPNT.EXE"; cp /tmp/fo/op/lib-x86_64.dll "$O/AppvIsvSubsystems64.dll"; cp /tmp/fo/op/conv.exe "$O/Wordconv.exe"

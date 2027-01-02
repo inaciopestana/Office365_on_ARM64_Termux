@@ -11,16 +11,17 @@ cd guard && sh build.sh
 
 It writes `version.dll`, `AppVIsvSubsystems64.dll` and `guard-test.exe`. The committed files were built with llvm-mingw 20250709 (UCRT).
 
-## `ready.exe` (keeps Wine waiting)
+## `ready.exe` and `ask.exe` (keep Wine and the service of Office waiting)
 
 `ready/ready.c` starts the desktop of Wine, COM and the Click-to-Run service, and stays there without a window; [docs/11](../../docs/11-office-internals.md#wine-waiting-for-the-next-app) says why.
+`ready/ask.c` runs once after it: it loads `AppvIsvSubsystems64.dll` from the installed Office, as the apps do, so that the service of Office is ready for the first one.
 With llvm-mingw in the `PATH`:
 
 ```sh
 cd ready && sh build.sh
 ```
 
-The committed file (ARM64) was built with llvm-mingw 20250709 (UCRT).
+The committed files (`ready.exe` for ARM64, `ask.exe` for x64) were built with llvm-mingw 20250709 (UCRT).
 
 ## `names.so` (an address of Microsoft that answers)
 

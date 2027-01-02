@@ -176,7 +176,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - **the installation in Termux, from the first stage to the open desktop**, with a simulated Android ([run](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/52008251658)). Pretending to be a
   device without Adreno: XFCE and OpenGL drawn by the processor. Pretending to have one: the same files and settings as before the scripts chose by themselves, without drawing, since there is no GPU there;
 - the published Soda package: Soda's own tests plus the Office fixes, before
-  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r10);
+  [the release](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r11);
 - the second monitor of Termux:X11, on an Android emulator with simulated displays ([02b](docs/02b-termux-x11-no-pinch.md#second-monitor));
 - the wallpaper, the panel and the icons with two monitors, in the XFCE of Ubuntu 26.04 (on a PC, with two simulated monitors): plugging, unplugging, a full-screen window over the panel, changes made by hand, and a maximized window like Office's, in Wine, on monitors of different heights;
 - the icons in the taskbar and in the menu, and Thunar's bookmarks, in a real XFCE panel with windows of the published Soda;
@@ -194,7 +194,7 @@ animations, 150% scale, PowerPoint's slide show, smooth letters and shapes, Exce
 - the window *Office settings*: each option, also with an app open or while Wine is getting ready;
 - Wine waiting for the next Office app, with the published Soda and a stand-in for Office: opening, closing, two apps, a click while it is getting ready, a crash, a dead bridge, a change of theme, logging out and in, and the update from the version of before;
 - the file window of Ubuntu in Windows programs, with the published Soda and a program that imitates Office: open, save and replace in folders of Ubuntu, in Portuguese, and the one of Wine when it is chosen;
-- the update from the Soda of before (`soda-office365-r9`) to the newest one, going back and returning, with a stand-in for Office;
+- the update from the Soda of before (`soda-office365-r10`) to the newest one, going back and returning, with a stand-in for Office;
 - **the installation of Office from scratch on Ubuntu 26.04 with the scripts of this repository**: dependencies, Soda, Office and the adjustments, in
   Portuguese ([1](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51470482158), [2](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472865346)) and in English
   ([3](https://github.com/inaciopestana/Office365_on_ARM64_Termux/actions/runs/51472879937)). Word, Excel and PowerPoint opened in all three. The test stops at Office's
@@ -217,7 +217,7 @@ does. Word on the tablet then used the address chosen by the launcher in three o
 
 - any of this by someone other than the author;
 - Outlook, OneNote, Access and Publisher;
-- long use of the newest Soda: `soda-office365-r10` is from 2 January 2027. Its two changes only touch the opening of the apps; the one of PowerPoint was measured on the tablet on top of `soda-office365-r9`, in use since the day before;
+- long use of the newest Soda: `soda-office365-r11` is from 2 January 2027. What it has of new, for the opening of the apps, was measured on the tablet on top of `soda-office365-r9`, in use since the day before;
 - a device other than the author's: another Adreno GPU, one without Adreno, a root other than the temporary one of [step 0](#step-0--root);
 - work or school accounts, the microphone.
 
