@@ -32,6 +32,12 @@ U
 cp -r .github/revtest/stk /tmp/fo/stk
 cp -r .github/revtest/pal /tmp/fo/pal
 cp -r .github/revtest/svc /tmp/fo/svc
+cp -r .github/revtest/fold /tmp/fo/fold
+cat > /tmp/fo/ready/folders.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"; mkdir -p out "$P/drive_c/secret folder"; : > "$P/drive_c/secret folder/my contract.docx"
+for a in WINWORD EXCEL POWERPNT; do cp /tmp/fo/fold/list-aarch64.exe "$O/$a.EXE"; done
+OUT=$HOME/out bash /tmp/fo/fold/office-folders/folders.sh; cd out; unzip -o -q folders.zip; ls -la; head -30 WINWORD-folders.txt | cut -c1-170; cat times.txt | tail -2; grep -i "contract\|secret\|private\|report" *.txt; grep -c "trace:file" ~/.cache/office365/opening-*.log; cd ..; .local/bin/office365 stop | tail -1
+U
 cat > /tmp/fo/ready/service.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"
 cp /tmp/fo/svc/word-aarch64.exe "$O/WINWORD.EXE"; cp /tmp/fo/svc/lib-x86_64.dll "$O/AppvIsvSubsystems64.dll"; mkdir -p out
