@@ -9,7 +9,7 @@ LANG_TAG="${1:-pt-BR}"; LOC="$(echo "$LANG_TAG" | tr - _)"
 echo "$LOC" | grep -Eq '^[a-z]{2,3}_[A-Z]{2}$' || { echo "ERROR: invalid language: $LANG_TAG (e.g. pt-BR, en-US)" >&2; exit 1; }
 apt-get update
 apt-get install -y --no-install-recommends \
-  python3 python3-gi python3-requests gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1 \
+  python3 python3-gi python3-requests gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1 \
   gnome-keyring libsecret-1-0 dbus-x11 dbus-daemon xdg-utils desktop-file-utils libglib2.0-bin shared-mime-info \
   cabextract curl ca-certificates unzip xz-utils procps util-linux locales fontconfig fonts-dejavu-core fonts-liberation \
   libfreetype6 libfontconfig1 libgnutls30t64 libgcrypt20 libgssapi-krb5-2 libkrb5-3 libdbus-1-3 libudev1 libusb-1.0-0 \

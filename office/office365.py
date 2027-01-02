@@ -5,6 +5,7 @@
   office365 word|excel|powerpoint [files]       (and the other apps you installed)
   office365 account             signs in to the Microsoft account (opens Chrome) and tests it
   office365 status              shows what is installed and what is missing
+  office365 settings            the window with the options below (also in the Office 365 menu)
   office365 adjust              redoes only the settings, without reinstalling Office
   office365 fonts status|windows|all     downloads Office's cloud fonts all at once
   office365 soda previous|newest         goes back to the older Soda that was kept, if it is still here, or to the newest one
@@ -13,6 +14,11 @@
   office365 composition 2108|new         which windows.ui is registered (makes no difference today: docs/09)
   office365 file-window ubuntu|wine      the window of "Open" and "Save As": the one of Ubuntu, with the bookmarks of the file manager (default), or Wine's
   office365 ready on|off|status          Wine and the services of Office stay running while no app is open, so that the apps open sooner
+  office365 double-click on|off          doc, xls and ppt files open in Office with a double click
+  office365 scale 100|125|150|175|200    size of letters and buttons in Office, in %%
+  office365 smooth-letters on|off        menus and boxes with smooth letters, or with the color fringes of old ClearType
+  office365 cloud-fonts all|windows|none which fonts are downloaded by themselves
+  office365 controllers on|off           Wine looks for game controllers all the time (off: Office has no use for them)
   office365 log on|off          Office's own detailed log, for diagnosis
 
 Options of install:
@@ -28,7 +34,7 @@ Options of install:
                         windows or none
   --accept-terms        you have already read and accept Microsoft's terms (without it, the installer asks)
 No password, ticket or e-mail address is shown on the screen. You need a Microsoft 365 subscription of your own."""
-import argparse, base64, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
+import argparse, base64, contextlib, fcntl, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.request, zipfile, zlib
 
 H = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -248,6 +254,17 @@ def close_wine():
     """Stops this prefix's Wine gently and leaves the registry written to disk."""
     wine("-k", prog="wineserver", limit=60)
     wine("-w", prog="wineserver", limit=60)
+
+
+@contextlib.contextmanager
+def alone(closed=True):
+    """The same lock as in open.sh and ready.sh: waits for an app that is opening or for a Wine that is being prepared, and they wait for this."""
+    os.makedirs(CACHE, exist_ok=True)
+    with open(CACHE + "/menu.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if closed and is_open():
+            die("STOP: save and close Office first")
+        yield
 
 
 def is_open():
@@ -493,14 +510,13 @@ def runner(asked):
 def soda(which):
     if which not in ("previous", "newest"):
         die("use: office365 soda previous|newest")
-    if is_open():
-        die("STOP: save and close Office first")
     old = backup()
     if which == "previous" and not old:
         die("STOP: the previous Soda is not here any more. It is in https://github.com/inaciopestana/soda_arm64/releases (install --runner FILE)")
-    close_wine()   # each Soda talks only to its own server
-    runner(old if which == "previous" else "")
-    close_wine()
+    with alone():
+        close_wine()   # each Soda talks only to its own server
+        runner(old if which == "previous" else "")
+        close_wine()
     ready_now()
     say("RESULT: ok. Office now opens with %s" % os.path.basename(R) + (". To return: office365 soda newest" if which == "previous" else ""))
 
@@ -654,14 +670,18 @@ def embedded_browser():
     check("embedded browser (Gecko)", ready())
 
 
+def games(on):
+    """Game controllers: Wine looks for them many times per second, all the time, and Office has no use for them"""
+    return [(GAMES, "Enable SDL", int(on)), (GAMES, "DisableInput", int(not on)), (GAMES, "DisableHidraw", int(not on))]
+
+
 def settings():
     """Everything that is registry or a file of the prefix. The reasons are in docs/11."""
     items = [(r"HKCU\Control Panel\Desktop", "LogPixels", int(C["dpi"])),
              (r"HKCU\Software\Wine\WineBrowser", "Browsers", CHROME),
              # menus and boxes: antialiased text like the rest of Office, without the color fringes of old ClearType (docs/11)
-             (r"HKCU\Software\Wine\Fonts", "SmoothText", "Y"),
-             # game controllers: Wine looks for them many times per second, all the time, and Office has no use for them
-             (GAMES, "Enable SDL", 0), (GAMES, "DisableInput", 1), (GAMES, "DisableHidraw", 1),
+             (r"HKCU\Software\Wine\Fonts", "SmoothText", "Y" if C.get("smooth", True) else "N"),
+             *games(C.get("controllers", False)),
              ("HKCU\\" + COMMON + r"\LanguageResources", "PreferredEditingLanguage", C["language"]),
              ("HKCU\\" + COMMON + r"\LanguageResources", "PreviousPreferredEditingLanguage", C["language"])]
     # cloud folders extension: without this entry Office does not save to OneDrive
@@ -702,12 +722,11 @@ def composition(which, only_items=False):
         return items
     if which not in ("2108", "new"):
         die("use: office365 composition 2108|new")
-    if is_open():
-        die("STOP: save and close Office first")
-    C["composition"] = which
-    save()
-    close_wine()
-    say("RESULT: %s, Office now uses %s" % ("MISSING" if register(items) else "ok", dll))
+    with alone():
+        C["composition"] = which
+        save()
+        close_wine()
+        say("RESULT: %s, Office now uses %s" % ("MISSING" if register(items) else "ok", dll))
     ready_now()
 
 
@@ -1050,6 +1069,11 @@ def menu():
         write(DATA + "/applications/office365-open-%s.desktop" % name, base % (title, text, DIR, "open-file.sh", app, " %F", icon)
               + "NoDisplay=true\nMimeType=%s;\n" % ";".join(TYPES[name][0] + TYPES[name][1]), 0o644)
         lines.append("            <Filename>office365-%s.desktop</Filename>" % name)
+    pt = C["language"].startswith("pt")
+    write(DATA + "/applications/office365-settings.desktop", "[Desktop Entry]\nType=Application\nVersion=1.0\nName=%s\nComment=%s\nExec=python3 \"%s/launcher/settings.py\"\n"
+          "Icon=preferences-system\nTerminal=false\nStartupNotify=true\nStartupWMClass=office365-settings\nCategories=X-Office365;\n" % (
+          "Configurações do Office" if pt else "Office settings", "Opções do Word, do Excel e do PowerPoint" if pt else "Options of Word, Excel and PowerPoint", DIR), 0o644)
+    last = "            <Filename>office365-settings.desktop</Filename>"
     write(DATA + "/desktop-directories/office365.directory", "[Desktop Entry]\nType=Directory\nVersion=1.0\nName=Office 365\nComment=%s\nIcon=%s\n" % (titles(installed()), suite_icon()), 0o644)
     write(CONFIG + "/menus/applications-merged/office365.menu", """<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
   "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
@@ -1066,7 +1090,7 @@ def menu():
         </Layout>
     </Menu>
 </Menu>
-""" % ("\n".join(lines), "\n".join(lines)), 0o644)
+""" % ("\n".join(lines + [last]), "\n".join(lines + ["            <Separator/>", last])), 0o644)
     if shutil.which("update-desktop-database"):
         subprocess.run(["update-desktop-database", DATA + "/applications"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     check("Office 365 menu", True, "applications menu > Office 365")
@@ -1097,6 +1121,31 @@ def defaults():
         shutil.copy2(f, f + ".before-office365")
     write(f, "\n".join(l for s, ls in r for l in (["[%s]" % s] if s is not None else []) + ls).strip("\n") + "\n")
     check("double click opens doc, xls and ppt", all("%s=%s" % kv in read(f) for kv in new.items()))
+
+
+def not_defaults():
+    """The opposite: these files go back to the program that opened them before Office, if there was one."""
+    f = CONFIG + "/mimeapps.list"
+    types = [t for a in APPS for t in TYPES[a[0]][0]]
+    old, section, out = {}, "", []
+    for l in read(f + ".before-office365").splitlines() if os.path.exists(f + ".before-office365") else []:
+        section = l.strip() if l.strip().startswith("[") else section
+        if section == "[Default Applications]" and l.split("=", 1)[0].strip() in types and "office365-" not in l:
+            old[l.split("=", 1)[0].strip()] = l
+    for l in read(f).splitlines() if os.path.exists(f) else []:
+        section = l.strip() if l.strip().startswith("[") else section
+        t = l.split("=", 1)[0].strip()
+        if section == "[Default Applications]" and t in types and "office365-open-" in l:
+            if t in old:
+                out.append(old[t])
+        else:
+            out.append(l)
+    write(f, "\n".join(out).strip("\n") + "\n")
+
+
+def defaults_on():
+    f = CONFIG + "/mimeapps.list"
+    return os.path.exists(f) and bool(re.search(r"(?m)^[^=\n]+=office365-open-", read(f)))
 
 
 # ------------------------------------------------------------------ cloud fonts
@@ -1153,9 +1202,7 @@ def interface_font():
 
 
 def interface_font_update():
-    import fcntl
-    with open(CACHE + "/menu.lock", "w") as lock:       # the same as in open.sh: it waits for an app that is opening, and the next one waits for this
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with alone(closed=False):
         items = interface_font() if installed() and not is_open() else []
         if items:
             register(items)
@@ -1171,7 +1218,6 @@ def notify(text):
 
 def fonts_auto():
     """Called by the watchdog when an app is closed: downloads once the fonts chosen at installation (--fonts)."""
-    import fcntl
     which, mark = C.get("fonts"), DIR + "/fonts-ready"
     if which not in ("windows", "all") or os.path.exists(mark) and read(mark).strip() in (which, "all"):
         return interface_font_update()
@@ -1326,6 +1372,8 @@ def ask_apps():
 
 def install(a):
     say("== Office 365 on Ubuntu ARM64: %s, prefix %s" % (C["language"], P.replace(H, "~")))
+    with alone(closed=False):       # a ready.sh that had already begun ends; the next ones see this program and stay away
+        pass
     C.setdefault("fonts", "all")
     folders()
     ask_apps()
@@ -1344,7 +1392,7 @@ def install(a):
     if not a.no_menu:
         menu()
         file_icons()
-        if not a.no_defaults:
+        if not a.no_defaults and C.get("double_click", True):
             defaults()
     first_opening()
     if not a.no_account:
@@ -1365,8 +1413,8 @@ def install(a):
 def adjust(a):
     if not installed():
         die("STOP: Office is not installed in %s; use: office365 install" % P)
-    if is_open():
-        die("STOP: save and close the Office apps first")
+    with alone():
+        pass
     folders()
     programs()
     runner(os.path.expanduser(a.runner) if a.runner else "")
@@ -1377,7 +1425,7 @@ def adjust(a):
     if not a.no_menu:
         menu()
         file_icons()
-        if not a.no_defaults:
+        if not a.no_defaults and C.get("double_click", True):
             defaults()
     if not a.no_account:
         account(sign_in=False)
@@ -1475,11 +1523,75 @@ def stop():
 def log(which):
     if which not in ("on", "off"):
         die("use: office365 log on|off")
-    if is_open():
-        die("STOP: save and close Office first")
-    missing = register([("HKCU\\" + COMMON + r"\Logging", "EnableLogging", int(which == "on"))])
+    with alone():
+        close_wine()
+        missing = register([("HKCU\\" + COMMON + r"\Logging", "EnableLogging", int(which == "on"))])
     ready_now()
     say("RESULT: %s. The files are in %s/drive_c/users/*/AppData/Local/Temp/Diagnostics (they may contain your data; do not publish them)" % ("MISSING" if missing else "ok", P.replace(H, "~")))
+
+
+def choice(cmd, which, values, closed=False):
+    if which not in values:
+        die("use: office365 %s %s" % (cmd, "|".join(values)))
+    if closed and is_open():
+        die("STOP: save and close Office first")
+
+
+def written(items):
+    """Options that live in the registry: with Wine stopped, and ready again afterwards"""
+    with alone():
+        close_wine()
+        save()
+        missing = register(items)
+    ready_now()
+    say("RESULT: " + ("MISSING: it was not written" if missing else "ok"))
+    sys.exit(1 if missing else 0)
+
+
+def double_click(which):
+    choice("double-click", which, ("on", "off"))
+    C["double_click"] = which == "on"
+    save()
+    defaults() if which == "on" else not_defaults()
+    say("RESULT: ok")
+
+
+def scale(which):
+    choice("scale", which, ("100", "125", "150", "175", "200"), closed=True)
+    C["dpi"] = int(which) * 96 // 100
+    written([(r"HKCU\Control Panel\Desktop", "LogPixels", C["dpi"])])
+
+
+def smooth_letters(which):
+    choice("smooth-letters", which, ("on", "off"), closed=True)
+    C["smooth"] = which == "on"
+    written([(r"HKCU\Software\Wine\Fonts", "SmoothText", "Y" if C["smooth"] else "N")])
+
+
+def controllers(which):
+    choice("controllers", which, ("on", "off"), closed=True)
+    C["controllers"] = which == "on"
+    written(games(C["controllers"]))
+
+
+def cloud_fonts(which):
+    choice("cloud-fonts", which, ("all", "windows", "none"))
+    C["fonts"] = which
+    save()
+    if which != "none":     # as the watchdog does when an app closes; it stops by itself if Office has no list of fonts yet
+        with open(CACHE + "/fonts.log", "ab") as f:
+            subprocess.Popen([sys.executable, DIR + "/office365.py", "fonts", "auto"], stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
+    say("RESULT: ok. The fonts that are already here stay" + ("" if which == "none" else "; the missing ones are downloaded in the background"))
+
+
+def state():
+    """What the settings window shows"""
+    info = json.loads(read(HERE + "/runner.json"))
+    return {"ready": not ready_off(), "file-window": not os.path.exists(os.path.dirname(CONF) + "/file-window-wine"), "double-click": defaults_on(),
+            "scale": str(int(C["dpi"]) * 100 // 96), "smooth-letters": value(r"HKCU\Software\Wine\Fonts", "SmoothText") != "N", "cloud-fonts": C.get("fonts", "none"),
+            "soda": "newest" if os.path.basename(R) == info["name"] else "previous" if os.path.basename(R) in info.get("previous", []) + info.get("backup", []) else "other",
+            "soda-there": bool(backup()),
+            "controllers": value(GAMES, "Enable SDL") != "dword:00000000", "log": value("HKCU\\" + COMMON + r"\Logging", "EnableLogging") == "dword:00000001"}
 
 
 def file_window(which):
@@ -1492,6 +1604,10 @@ def file_window(which):
     elif os.path.exists(off):
         os.remove(off)
     say("RESULT: ok, files are opened and saved in the window of %s%s" % (which.capitalize(), "; it counts from the next time that Office is closed and opened" if is_open() else ""))
+
+
+OPTIONS = {"fonts": fonts, "composition": composition, "log": log, "soda": soda, "file-window": file_window, "ready": ready, "double-click": double_click, "scale": scale,
+           "smooth-letters": smooth_letters, "cloud-fonts": cloud_fonts, "controllers": controllers}
 
 
 def main():
@@ -1510,9 +1626,9 @@ def main():
         ap.add_argument("--fonts", choices=("all", "windows", "none"))
         for o in ("--no-account", "--no-menu", "--no-defaults", "--accept-terms"):
             ap.add_argument(o, action="store_true")
-    elif cmd in ("fonts", "composition", "log", "soda", "file-window", "ready"):
+    elif cmd in OPTIONS:
         ap.add_argument("which")
-    elif cmd not in ("account", "status", "stop", "clean"):
+    elif cmd not in ("account", "status", "stop", "clean", "settings"):
         die("unknown command: %s\n%s" % (cmd, __doc__ % ()))
     a = ap.parse_args(rest)
     load(a)
@@ -1526,10 +1642,12 @@ def main():
             die("STOP: the installation has not finished; it still needs these files")
         clean()
         space()
-    elif cmd in ("fonts", "composition", "log", "soda", "file-window", "ready"):
+    elif cmd in OPTIONS:
         if not installed():
             die("STOP: Office is not installed; use: office365 install")
-        {"fonts": fonts, "composition": composition, "log": log, "soda": soda, "file-window": file_window, "ready": ready}[cmd](a.which)
+        OPTIONS[cmd](a.which)
+    elif cmd == "settings":
+        os.execv(sys.executable, [sys.executable, DIR + "/launcher/settings.py"])
     else:
         {"status": status, "stop": stop}[cmd]()
 

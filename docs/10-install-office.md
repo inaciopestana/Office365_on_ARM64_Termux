@@ -69,6 +69,7 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | Command | What it does |
 |---|---|
 | menu *Office 365*, or `office365 word` / `excel` / `powerpoint [files]` | opens the app |
+| menu *Office 365 → Office settings*, or `office365 settings` | the options below, in [one window](#office-settings) |
 | `office365 status` | what is installed, and how many crashes were recorded or avoided |
 | `office365 account` | checks the account and signs in again if needed |
 | `office365 adjust` | redoes the adjustments without reinstalling |
@@ -76,10 +77,22 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 ready off` / `on` / `status` | Wine waits for the next app, so that it opens sooner: on by default. It takes about 330 MB of memory ([11](11-office-internals.md#wine-waiting-for-the-next-app)) |
 | `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
 | `office365 soda previous` / `newest` | goes back to the older Soda that was kept, or to the newest one ([09](09-soda.md#going-back)) |
+| `office365 double-click off` / `on` | doc, xls and ppt files open in Office with a double click: on by default. Off, they go back to the program that opened them before |
+| `office365 scale 100` … `200` | size of letters and buttons in Office: 100, 125, 150 (default), 175 or 200 |
+| `office365 smooth-letters off` / `on` | menus and boxes with smooth letters: on by default ([09](09-soda.md#smooth-letters-and-shapes)) |
+| `office365 cloud-fonts all` / `windows` / `none` | which [cloud fonts](#4-fonts-automatic) are downloaded by themselves: all by default |
+| `office365 controllers on` / `off` | Wine looks for game controllers: off by default, Office has no use for them |
 | `office365 file-window wine` / `ubuntu` | *Open* and *Save As* in the window of Wine, or again in the one of Ubuntu, the default ([11](11-office-internals.md#the-window-that-opens-and-saves-files)) |
 | `office365 fonts status`, `windows` or `all` | how many cloud fonts are missing; downloads them now, without waiting for an app to close |
 | `office365 composition new` / `2108` | meant to switch `windows.ui`; it makes no difference today ([09](09-soda.md#two-copies-of-windowsuidll)) |
 | `office365 log on` / `off` | Office's own detailed log, for diagnosis (it holds personal data: do not publish it) |
+
+### Office settings
+
+![The window Office settings, with a box for each option](img/office-settings.png)
+
+*Office 365 → Office settings* in the applications menu (*Configurações do Office*, if Office is in Portuguese). Each change is applied at once. Those that need Office closed stay grey while
+Word, Excel or PowerPoint is open. The version of Soda only appears if an older one was kept. An update does not change what you chose.
 
 To update later: [12](12-stage-by-stage.md#only-soda-and-the-scripts-of-office). Office is not installed again.
 

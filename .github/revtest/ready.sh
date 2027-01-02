@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test only: Wine ready before Office is opened, with the published Soda, a pretend Word and a pretend Click-to-Run service. "$1": tablet = the test for the tablet over the published version | cycle = the new version
 set -u; export DEBIAN_FRONTEND=noninteractive; CASE=$1
-bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xfce4-settings xfwm4 xfconf zenity xdotool x11-xserver-utils gnome-themes-extra gir1.2-gtk-3.0 dconf-gsettings-backend gsettings-desktop-schemas xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils libx11-6 >/dev/null 2>&1
+bash office/dependencies.sh pt-BR >/dev/null 2>&1; apt-get install -y -qq --no-install-recommends xfce4-settings xfwm4 xfconf zenity xdotool x11-xserver-utils x11-utils imagemagick gnome-themes-extra gir1.2-gtk-3.0 dconf-gsettings-backend gsettings-desktop-schemas xvfb dbus-x11 xz-utils shared-mime-info papirus-icon-theme gnome-keyring procps desktop-file-utils libx11-6 >/dev/null 2>&1
 mkdir -p /tmp/fo; tar -C /tmp/fo -xJf .github/revtest/fake-office.tar.xz; cp -r .github/revtest/ready /tmp/fo/ready; cp -r office /home/tab/office
 git config --global --add safe.directory "$PWD"; git fetch -q --depth 1 origin main; mkdir -p /home/tab/published; git archive FETCH_HEAD office | tar -x -C /home/tab/published; echo "published: $(git rev-parse --short FETCH_HEAD)"
 mkdir -p /tmp/fo/ready/files/launcher; cp office/launcher/*.{sh,py} /tmp/fo/ready/files/launcher/; cp office/data/ready.exe /tmp/fo/ready/files/
@@ -28,6 +28,25 @@ cat > /tmp/fo/ready/tablet.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; find ~/.local/share/office365 ~/.config/office365 -type f -not -path "*/runners/*" | sort | xargs md5sum > before
 OUT=$HOME/ready.txt bash /tmp/fo/ready/ready-test.sh; echo; grep "^DETAIL" ready.txt | sed -n '1,2p;/MB/p' | cut -c1-600; grep "Click-to-Run" ready.txt | head -2
 echo "left: [$(pgrep -af 'wineserver|ready|identity' | cut -c1-80)]"; find ~/.local/share/office365 ~/.config/office365 -type f -not -path "*/runners/*" -not -path "*__pycache__*" | sort | xargs md5sum | diff - before; ls ~/office-ready-trial
+U
+cat > /tmp/fo/ready/options.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; D=~/.local/share/office365; C=~/.cache/office365; P=~/.wine-office365; O=.local/bin/office365; export OFFICE365_READY_WAIT=3 OFFICE365_EARLY=2
+R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); W() { WINEPREFIX=$P WINEDEBUG=-all FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu timeout 60 $R/bin/wine "$@" 2>/dev/null | tr -d '\r'; }
+st() { python3 -c "
+import sys; sys.path.insert(0, '$HOME/.local/share/office365'); import office365 as o; o.load(); print('   ', ' '.join('%s=%s' % x for x in o.state().items()))"; }
+echo "== menu"; cat ~/.local/share/applications/office365-settings.desktop; cat ~/.config/menus/applications-merged/office365.menu | sed -n '/Layout/,/Layout/p'; desktop-file-validate ~/.local/share/applications/office365-settings.desktop && echo valid
+st; cp ~/.config/mimeapps.list m0
+for c in "double-click off" "scale 125" "smooth-letters off" "controllers on" "log on" "file-window wine" "ready off" "cloud-fonts none"; do t=$(date +%s%3N); echo "$c: $($O $c 2>&1 | tail -1 | cut -c1-90) ($(( $(date +%s%3N) - t )) ms)"; done; st; grep -c office365 ~/.config/mimeapps.list
+echo "== an update keeps the choices"; python3 office/office365.py adjust --no-account 2>&1 | tail -3; st
+for c in "double-click on" "scale 150" "smooth-letters on" "controllers off" "log off" "file-window ubuntu" "ready on" "cloud-fonts all"; do echo "$c: $($O $c 2>&1 | tail -1 | cut -c1-90)"; done; st; diff m0 ~/.config/mimeapps.list && echo "same file associations as in the beginning"
+echo "== the window"; python3 $D/launcher/settings.py > set.log 2>&1 & sleep 5; X=$(xdotool search --name "Configura" | tail -1); xdotool getwindowgeometry $X; xprop -id $X WM_CLASS; cat set.log
+import -window $X a.png; echo "== click: controllers"; eval $(xdotool getwindowgeometry --shell $X); echo $WIDTH x $HEIGHT
+python3 - <<'Q'
+import gi
+gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; print("GTK", Gtk.get_major_version(), Gtk.get_minor_version())
+Q
+xdotool windowfocus $X; xdotool key Tab; sleep 0.3; xdotool key space; sleep 8; st; import -window $X b.png; xdotool key space; sleep 9; st; convert a.png b.png +append -resize 1400x -colors 32 ab.png; echo "IMGBEGIN"; base64 -w 200 ab.png | sed 's/^/IMG /'; echo IMGEND
+setsid bash $D/launcher/open.sh WINWORD > /dev/null 2>&1 < /dev/null & sleep 4; import -window $X c.png; $O scale 200; W taskkill /IM WINWORD.EXE > /dev/null; sleep 6; pkill -f launcher/settings.py; $O stop | tail -1
 U
 cat > /tmp/fo/ready/cycle.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; D=~/.local/share/office365; C=~/.cache/office365; P=~/.wine-office365; R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); O=.local/bin/office365; export OFFICE365_READY_WAIT=3 OFFICE365_EARLY=2
