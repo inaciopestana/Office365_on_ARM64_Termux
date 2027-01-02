@@ -109,6 +109,12 @@ if [ -z "${OFFICE365_READY:-}" ] && [ "$STAMP" != disable ] && [ "$STAMP" != "$(
 fi
 T="$O365_PREFIX/drive_c/ProgramData/Microsoft/Office/ClickToRunPackageLocker"
 [ ! -e "$T" ] || chmod 0770 "$T"
+ask() {  # the first question of an app to the service of Office takes more than a second: it is asked now (docs/11). Nothing waits for it
+  local d="$O365_PREFIX/drive_c/Program Files/Microsoft Office/root/Office16" a=office365-ask.exe       # the service only answers to programs of this folder
+  [ -d "$d" ] && [ -f "$O365_DIR/data/ask.exe" ] || return
+  cmp -s "$O365_DIR/data/ask.exe" "$d/$a" || { cp "$O365_DIR/data/ask.exe" "$d/$a.new" && mv -f "$d/$a.new" "$d/$a"; } || return
+  timeout -k 2 20 "$W" "C:\\Program Files\\Microsoft Office\\root\\Office16\\$a"
+}
 if [ "$APP" = --ready ]; then
   OUT="$HOME/.cache/office365/ready.out"; : > "$OUT"
   [ ! -f "$O365_DIR/data/names.so" ] || export LD_PRELOAD="$O365_DIR/data/names.so${LD_PRELOAD:+:$LD_PRELOAD}"
@@ -117,7 +123,8 @@ if [ "$APP" = --ready ]; then
   for _ in $(seq 600); do
     if grep -q '^ready' "$OUT"; then
       printf '%s\n%s\n%s\n' "$PID" "$SOCK" "$(bash "$O365_DIR/launcher/ready-state.sh" --what)" > "$HOME/.cache/office365/ready"
-      tr -d '\r' < "$OUT"; exit 0
+      tr -d '\r' < "$OUT"; ask < /dev/null > /dev/null 2>&1 &
+      exit 0
     fi
     kill -0 "$PID" 2>/dev/null || die "ready.exe ended by itself"
     sleep 0.1

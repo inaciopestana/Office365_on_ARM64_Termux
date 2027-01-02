@@ -31,17 +31,22 @@ All of them are in `~/.local/share/office365/launcher` and read `~/.config/offic
 ### Wine waiting for the next app
 
 Before an app shows anything, Wine has to start its server, its services, Office's own service (Click-to-Run) and the sign-in bridge. `ready.sh` does that beforehand: 8 seconds after the desktop
-opens, and 6 seconds after the last app closes. The click then only has to open the app. Average of two openings of each, on the author's tablet, from the click:
+opens, and 6 seconds after the last app closes. The click then only has to open the app. On the author's tablet, from the click:
 
-| | main window before | main window now |
-|---|---|---|
-| Word | 9.1 s | **5.8 s** |
-| Excel | 7.4 s | **5.3 s** |
-| PowerPoint | 11.1 s | **8.9 s**, and 4.8 s since [`soda-office365-r10`](09-soda.md#powerpoint-opens-in-half-the-time-since-soda-office365-r10) |
+| | main window without it | with it, on the morning of 2 January 2027 | with the service asked too and [`soda-office365-r11`](09-soda.md), that afternoon |
+|---|---|---|---|
+| Word | 9.1 s | 5.8 s | **5.3 s** |
+| Excel | 7.4 s | 5.3 s | **4.0 s** |
+| PowerPoint | 11.1 s | 8.9 s | **3.5 s** |
 
-The rest is the app itself. While it waits it takes about 330 MB of memory, which Android gets back when Ubuntu is closed. `office365 ready off` turns it off, `office365 ready on` turns it on again.
+The first two columns are the average of two openings, the last one is a single opening, with the tablet slower than in the morning.
 
-- Wine ends its services 3 seconds after the last program. `data/ready.exe` ([source](../office/source/README.md#readyexe-keeps-wine-waiting)) is a program without a window that starts the services and then does nothing but be there.
+The rest is the app itself. While it waits it takes about 360 MB of memory, which Android gets back when Ubuntu is closed. `office365 ready off` turns it off, `office365 ready on` turns it on again.
+
+- Wine ends its services 3 seconds after the last program. `data/ready.exe` ([source](../office/source/README.md#readyexe-and-askexe-keep-wine-and-the-service-of-office-waiting)) is a program without a window that starts the services and then does nothing but be there.
+- The first app that opens in a Wine asks the service of Office about the installation, and waits more than a second while the service reads the description of the whole Office. Right after `ready.exe`,
+  `data/ask.exe` asks the same question and ends; the app then gets its answer at once. The service only answers to programs that are in the folder of Office, so a copy of `ask.exe` is there,
+  `office365-ask.exe`: the only file of this project among the ones of Office.
 - After each use the Wine that was waiting is replaced by a new one, so an app never starts in a Wine that has been through a long session. Another app opened in those 6 seconds uses the one that is there.
 - `ready-state.sh` decides whether the one waiting is good: same Soda, language, screen and monitors, and its server and its bridge alive. Otherwise, and after a crash while opening, the app opens as it did
   before, with everything new.
