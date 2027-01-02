@@ -29,6 +29,11 @@ xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; find ~/.local/sha
 OUT=$HOME/ready.txt bash /tmp/fo/ready/ready-test.sh; echo; grep "^DETAIL" ready.txt | sed -n '1,2p;/MB/p' | cut -c1-600; grep "Click-to-Run" ready.txt | head -2
 echo "left: [$(pgrep -af 'wineserver|ready|identity' | cut -c1-80)]"; find ~/.local/share/office365 ~/.config/office365 -type f -not -path "*/runners/*" -not -path "*__pycache__*" | sort | xargs md5sum | diff - before; ls ~/office-ready-trial
 U
+cp -r .github/revtest/stk /tmp/fo/stk
+cat > /tmp/fo/ready/stack.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365
+cp /tmp/fo/stk/waiter.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE"; mkdir -p out; OUT=$HOME/out bash /tmp/fo/stk/office-powerpoint/ppt-wait.sh; ls -la out; cd out; unzip -o -q ppt-wait.zip; ls -la; cat ppt-1.txt ppt-1.clock soda.txt; grep -v "^M " ppt-1.stacks | cut -c1-400 | head -120; grep -c "" ppt-1.stacks word.stacks
+U
 cat > /tmp/fo/ready/options.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; D=~/.local/share/office365; C=~/.cache/office365; P=~/.wine-office365; O=.local/bin/office365; export OFFICE365_READY_WAIT=3 OFFICE365_EARLY=2
 R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); W() { WINEPREFIX=$P WINEDEBUG=-all FEX_APP_CONFIG=$R/share/fex-emu/Config.json FEX_APP_CONFIG_LOCATION=$R/share/fex-emu timeout 60 $R/bin/wine "$@" 2>/dev/null | tr -d '\r'; }
