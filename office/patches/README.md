@@ -1,7 +1,7 @@
 # Wine patches written for Office
 
 Copies of the last patches of [inaciopestana/soda_arm64](https://github.com/inaciopestana/soda_arm64/tree/link-records-39-geometries/wine-tkg-userpatches)
-(`*-office-01` to `*-office-38`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
+(`*-office-01` to `*-office-40`). They apply, in the order below, on Valve's Wine `0509a0b6` **after** all the other patches of that folder.
 Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes them; you only need them to rebuild it or to propose the fixes to Wine.
 
 | # | Patch | Tests |
@@ -44,12 +44,14 @@ Licence: LGPL-2.1-or-later, the same as Wine. The modified Soda already includes
 | 36 | `sppc-not-supported` | the licensing functions that Wine does not have return an error, and no licence or grace period is made up |
 | 37 | `winex11-restore-maximized` | a maximized window minimized and restored by its own program, 6 times, and windows of other kinds |
 | 38 | `comdlg32-file-dialogs-of-the-desktop` | `comdlg32:itemdlg` and `filedlg`, 1,564 checks: 0 failures without the program; a program like Office, with types, buttons, events, folders of Ubuntu and a simulated cloud folder, also when opening files by their Unix path fails, as it does inside Office |
+| 39 | `win32u-palette-messages` | a program that answers like PowerPoint, next to two windows that do not answer: 6.0 s → 0 to change the focus; a screen of 256 colors behaves as before |
+| 40 | `d2d1-shape-shaders-ready` | the same bytes that the compiler gives (`WINEDEBUG=+d2d` compares them), the same picture; the first Direct2D device of a program: 440 → 1 ms on a PC |
 | FEX | `fex-arm64ec-entry-l1-lookup` | applies on FEX `76adaa0f`: x64 Clang and Python with the same output as before |
 
 Patches 15–17 gave no measurable gain with Office 365 (ARM64 hybrid, version 2108); 18–21 and the one for FEX are what made it [faster](../../docs/09-soda.md#faster-since-soda-office365-r4).
 
-27–35 come from the official Soda 11.0-40 to 11.0-43 ([bottlesdevs/wine](https://github.com/bottlesdevs/wine); the number of each issue is in the patch); 34 and 35 are adapted to 14, 24 and 26. 37 and 38 are ours.
+27–35 come from the official Soda 11.0-40 to 11.0-43 ([bottlesdevs/wine](https://github.com/bottlesdevs/wine); the number of each issue is in the patch); 34 and 35 are adapted to 14, 24 and 26. 37 to 40 are ours.
 With 36, `zz-sppc-application-policies` left the fork: it came from the official Soda 39 and told Office that its licence was always in a grace period.
 
-Tests 1–8, part of 15–20, 31, 34, 35, 37 and part of 38 ran on x86-64, 9–30, 36 and 38 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9–14 and 22–26 were confirmed in use and 18–21 were
-measured; 15–17 are in use, without a gain; 27–37 are in use since 31 December 2026, and 38 since 1 January 2027; what patch 8 avoids has only been simulated.
+Tests 1–8, part of 15–20, 31, 34, 35, 37, 39, 40 and part of 38 ran on x86-64, 9–30, 36 and 38–40 on a real ARM64 machine at GitHub. On the tablet, 1–7, 9–14 and 22–26 were confirmed in use and 18–21 were
+measured; 15–17 are in use, without a gain; 27–37 are in use since 31 December 2026, and 38 since 1 January 2027; 39 was measured there on 2 January 2027, and the time that 40 takes away too; what patch 8 avoids has only been simulated.

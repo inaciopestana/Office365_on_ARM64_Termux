@@ -38,6 +38,8 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 | `ole32` | a read-only storage was flushed | crash when opening a OneDrive file |
 | `shell32`, `comdlg32` | the file dialog only knew Wine's own folders | *Browse* and *Save As* showed lines without names in OneDrive |
 | `comdlg32` | the file dialog was always the one of Wine (new option `WINE_FILE_DIALOG`) | *Open* and *Save As* did not look or work like the rest of the desktop ([now](11-office-internals.md#the-window-that-opens-and-saves-files), since `soda-office365-r9`) |
+| `win32u` | every change of focus told all the windows about the color palette, and waited for those that do not answer | PowerPoint stood still for 4 seconds while opening ([below](#powerpoint-opens-in-half-the-time-since-soda-office365-r10)) |
+| `d2d1` | its own shaders, always the same, were compiled in each program | 0.4 to 0.5 s of the main thread at every opening of Word, Excel and PowerPoint |
 | `windows.ui` | `ParentForTransform`, expression parameters and transform animations ignored | the page did not scroll (version 2105) |
 | `onlineid` | a request failed at once when the sign-in bridge's queue was full | warning triangle on the account, at random |
 | `dxgi` | `SetMaximumFrameLatency()` not implemented for Direct3D 10 and 11 | PowerPoint's slide show was a white screen |
@@ -59,6 +61,16 @@ also copied in [`office/patches/`](../office/patches/README.md), with the one fo
 Coverage is computed on the CPU, as text already was, so it does not depend on the GPU's multisampling. Horizontal and vertical edges keep the
 old, sharp way. Glyph bitmaps are now cached when the scale is not 100% (before, never), and the triangles of a shape are only made when something needs
 them. To compare with the old look, open an app with `WINE_D2D_NO_AA=1` and `WINE_DWRITE_GRID_FIT=1` in the environment.
+
+### PowerPoint opens in half the time, since `soda-office365-r10`
+
+Measured on the tablet on 2 January 2027, from the click to the main window of PowerPoint: **9.4 → 4.8 s** (average of four openings before and three after).
+
+Screens of 256 colors have a palette that the programs share, and a window that receives the focus may change it. Windows asks the window (`WM_QUERYNEWPALETTE`) and tells the others
+(`WM_PALETTEISCHANGING`) only on such a screen. Wine did it on all of them, and waited up to 2 seconds for each window. PowerPoint answers "yes" to the question, and two of its own windows do not
+answer while it opens: 4 seconds with the processor idle. Word and Excel never had this wait.
+
+The three apps gain something more in the same version: Direct2D in Wine compiled its own six shaders in each program, 0.4 to 0.5 s of the main thread. Now they are in the DLL, already compiled.
 
 ### Fixes from the newer official Soda, since `soda-office365-r8`
 
@@ -141,7 +153,7 @@ Turning on Mesa's own thread as well (`GALLIUM_THREAD=1`) changed nothing in the
 
 ### Going back
 
-An update keeps an older Soda to go back to: `soda-office365-r8`, the one before the newest, or else an older one that you had. With Office closed:
+An update keeps an older Soda to go back to: `soda-office365-r9`, the one before the newest, or else an older one that you had. With Office closed:
 
 ```sh
 office365 soda previous     # the older one
@@ -149,7 +161,7 @@ office365 soda newest       # the newest again (`office365 install` and `adjust`
 ```
 
 After an update, and in `office365 clean`, you are asked about the Sodas that were replaced: Enter deletes the ones not needed any more and keeps the one above. They can always be
-downloaded again: [`soda-office365-r8`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8), [`soda-office365-r7`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7), and [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3), from
+downloaded again: [`soda-office365-r9`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r9), [`soda-office365-r8`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r8), [`soda-office365-r7`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r7), and [`soda-office365-r3`](https://github.com/inaciopestana/soda_arm64/releases/tag/soda-office365-r3), from
 before the work on speed.
 
 The first opening after a change of Soda takes about a minute more: Wine brings its Windows folder up to date, and shows a small window meanwhile.
