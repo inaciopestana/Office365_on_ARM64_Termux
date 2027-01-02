@@ -15,7 +15,7 @@ OPTIONS = (("ready", "check", False),
 VALUES = {"file-window": ("wine", "ubuntu")}      # the others: off, on
 EN = {
     "title": "Office settings", "opening": "Opening", "files": "Files", "look": "Appearance", "advanced": "Advanced",
-    "ready": ("Keep Office ready, so that it opens sooner", "Wine stays on, waiting for the next app. It takes about 330 MB of memory."),
+    "ready": ("Keep Office ready, so that it opens sooner", "Wine and the service of Office stay on, waiting for the next app. They take about 360 MB of memory."),
     "file-window": ("Open and save in the file window of Ubuntu", "With the bookmarks of the file manager. Without this, the window of Wine."),
     "double-click": ("Open doc, xls and ppt files with Office", "The program of the double click on these files."),
     "scale": ("Size of letters and buttons", ""), "scale=": ("100%", "125%", "150%", "175%", "200%"),
@@ -30,7 +30,7 @@ EN = {
     "failed": "It did not work: %s", "none": "Office is not installed yet."}
 PT = {
     "title": "Configurações do Office", "opening": "Abertura", "files": "Arquivos", "look": "Aparência", "advanced": "Avançado",
-    "ready": ("Deixar o Office pronto, para abrir mais rápido", "O Wine fica ligado, esperando o próximo app. Usa cerca de 330 MB de memória."),
+    "ready": ("Deixar o Office pronto, para abrir mais rápido", "O Wine e o serviço do Office ficam ligados, esperando o próximo app. Usam cerca de 360 MB de memória."),
     "file-window": ("Abrir e salvar na janela de arquivos do Ubuntu", "Com os favoritos do gerenciador de arquivos. Sem isto, usa a janela do Wine."),
     "double-click": ("Abrir arquivos doc, xls e ppt com o Office", "O programa do clique duplo nesses arquivos."),
     "scale": ("Tamanho das letras e dos botões", ""), "scale=": ("100%", "125%", "150%", "175%", "200%"),

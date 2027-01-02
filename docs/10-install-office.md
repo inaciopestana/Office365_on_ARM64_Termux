@@ -74,7 +74,7 @@ folder that Office uses. They appear the next time you open Word. It happens onc
 | `office365 account` | checks the account and signs in again if needed |
 | `office365 adjust` | redoes the adjustments without reinstalling |
 | `office365 stop` | ends Office, Wine and the sign-in bridge |
-| `office365 ready off` / `on` / `status` | Wine waits for the next app, so that it opens sooner: on by default. It takes about 330 MB of memory ([11](11-office-internals.md#wine-waiting-for-the-next-app)) |
+| `office365 ready off` / `on` / `status` | Wine and the service of Office wait for the next app, so that it opens sooner: on by default. They take about 360 MB of memory ([11](11-office-internals.md#wine-waiting-for-the-next-app)) |
 | `office365 clean` | deletes what was only needed to install, offers to delete a Soda that was replaced, and shows the space that each part uses. The installation already does it at the end |
 | `office365 soda previous` / `newest` | goes back to the older Soda that was kept, or to the newest one ([09](09-soda.md#going-back)) |
 | `office365 double-click off` / `on` | doc, xls and ppt files open in Office with a double click: on by default. Off, they go back to the program that opened them before |

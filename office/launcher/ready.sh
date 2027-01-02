@@ -50,6 +50,6 @@ fi
 ! busy || exit 0
 rm -f "$D/stopped"
 if [ "$MODE" != now ] && bash "$HERE/ready-state.sh" > /dev/null && [ "$(sed -n 4p "$M")" != used ]; then exit 0; fi      # it is ready, and nobody used it
-# it keeps about 350 MB: not when the device is short of memory
+# it keeps about 360 MB: not when the device is short of memory
 if awk '/^MemAvailable:/ {exit !($2 < 1000000)}' /proc/meminfo; then echo "not now: less than 1 GB of memory is free" > "$L"; exit 0; fi
 bash "$HERE/begin.sh" --ready > "$L" 2>&1 < /dev/null 8>&-
