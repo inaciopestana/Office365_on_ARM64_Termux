@@ -37,7 +37,7 @@ opens, and 6 seconds after the last app closes. The click then only has to open 
 |---|---|---|
 | Word | 9.1 s | **5.8 s** |
 | Excel | 7.4 s | **5.3 s** |
-| PowerPoint | 11.1 s | **8.9 s** |
+| PowerPoint | 11.1 s | **8.9 s**, and 4.8 s since [`soda-office365-r10`](09-soda.md#powerpoint-opens-in-half-the-time-since-soda-office365-r10) |
 
 The rest is the app itself. While it waits it takes about 330 MB of memory, which Android gets back when Ubuntu is closed. `office365 ready off` turns it off, `office365 ready on` turns it on again.
 
