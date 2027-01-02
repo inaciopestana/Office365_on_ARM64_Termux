@@ -30,6 +30,13 @@ OUT=$HOME/ready.txt bash /tmp/fo/ready/ready-test.sh; echo; grep "^DETAIL" ready
 echo "left: [$(pgrep -af 'wineserver|ready|identity' | cut -c1-80)]"; find ~/.local/share/office365 ~/.config/office365 -type f -not -path "*/runners/*" -not -path "*__pycache__*" | sort | xargs md5sum | diff - before; ls ~/office-ready-trial
 U
 cp -r .github/revtest/stk /tmp/fo/stk
+cp -r .github/revtest/pal /tmp/fo/pal
+cat > /tmp/fo/ready/palette.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); S=$R/lib/wine/aarch64-unix/win32u.so; export OFFICE365_READY_WAIT=3
+cp /tmp/fo/pal/ppt-aarch64.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE"; sha256sum $S; ls $(dirname $S) > l0; mkdir -p out
+SVC=svc.exe OUT=$HOME/out bash /tmp/fo/pal/office-palette/palette.sh; sha256sum $S; ls $(dirname $S) | diff - l0 && echo "no file left in Soda"; cd out; unzip -o -q palette.zip; ls -la; cat soda.txt; head -c 900 word-service.stacks; echo; grep -c "^T" *.stacks; cd ..
+echo "== interrupted in the middle"; (sleep 45; pkill -INT -f pal/office-palette/palette.sh) & SVC=svc.exe OUT=$HOME/out bash /tmp/fo/pal/office-palette/palette.sh | tail -4; sha256sum $S; ls $(dirname $S) | diff - l0 && echo "no file left in Soda"; bash ~/.local/share/office365/launcher/ready-state.sh; .local/bin/office365 stop | tail -1
+U
 cat > /tmp/fo/ready/stack.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365
 cp /tmp/fo/stk/waiter.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE"; mkdir -p out; OUT=$HOME/out bash /tmp/fo/stk/office-powerpoint/ppt-wait.sh; ls -la out; cd out; unzip -o -q ppt-wait.zip; ls -la; cat ppt-1.txt ppt-1.clock soda.txt; grep -v "^M " ppt-1.stacks | cut -c1-400 | head -120; grep -c "" ppt-1.stacks word.stacks
