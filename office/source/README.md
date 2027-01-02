@@ -11,6 +11,17 @@ cd guard && sh build.sh
 
 It writes `version.dll`, `AppVIsvSubsystems64.dll` and `guard-test.exe`. The committed files were built with llvm-mingw 20250709 (UCRT).
 
+## `ready.exe` (keeps Wine waiting)
+
+`ready/ready.c` starts the desktop of Wine, COM and the Click-to-Run service, and stays there without a window; [docs/11](../../docs/11-office-internals.md#wine-waiting-for-the-next-app) says why.
+With llvm-mingw in the `PATH`:
+
+```sh
+cd ready && sh build.sh
+```
+
+The committed file (ARM64) was built with llvm-mingw 20250709 (UCRT).
+
 ## `names.so` (an address of Microsoft that answers)
 
 `names/names.c` replaces `getaddrinfo()` for one name, only in the Office processes; [docs/11](../../docs/11-office-internals.md#the-first-opening) says why. On an ARM64 Ubuntu with

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Opens an Office app, keeps a light log and opens it again if it crashes while opening. usage: watchdog.py WINWORD|EXCEL|POWERPNT"""
-import glob, os, re, subprocess, sys, time
+import glob, os, re, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.expanduser("~")
 APP = sys.argv[1]
@@ -73,7 +73,9 @@ def keep_office_log(target):
 os.makedirs(D, exist_ok=True)
 for old in sorted(glob.glob(D + "/opening-*.log"))[:-8] + sorted(glob.glob(D + "/crash-*"))[:-24]:
     os.remove(old)
-if os.environ.get("OFFICE365_NO_WARMUP") != "1":
+if os.environ.get("OFFICE365_READY"):    # ready.sh already read them: if some are not in the memory any more, they are read while the app opens
+    threading.Thread(target=warm_up, daemon=True).start()
+elif os.environ.get("OFFICE365_NO_WARMUP") != "1":
     warm_up()
 log = D + time.strftime("/opening-%Y%m%d-%H%M%S.log")
 env = dict(os.environ)
@@ -90,7 +92,9 @@ with open(log, errors="replace") as f:
 if re.search(r"\[error\]", text):
     sys.exit(re.search(r"\[error\].*", text)[0])
 asked = os.path.exists(D + "/stopping")  # 'office365 stop' closed it on purpose
-crashed = not asked and lasted < EARLY and not alive() and (rc != 0 or lasted < 12 or re.search(r"Unhandled exception code|ecdbg crash", text))
+# with everything ready, a person can open an app and close it in less than 12 s; before, only a crash was that quick
+SHORT = 4 if os.environ.get("OFFICE365_READY") else 12
+crashed = not asked and lasted < EARLY and not alive() and (rc != 0 or lasted < SHORT or re.search(r"Unhandled exception code|ecdbg crash", text))
 # guard (version.dll): records the crashes it avoided
 avoided = len(re.findall(r"guard2108: repair #", text))
 if avoided:
@@ -112,4 +116,5 @@ if N >= LIMIT:
     sys.exit("%s crashed while opening %d times in a row; logs in %s" % (APP, N, D))
 print("%s crashed while opening (code %s, %.0f s); opening again..." % (APP, rc, lasted), flush=True)
 os.environ["OFFICE365_ATTEMPT"] = str(N + 1)
+os.environ.pop("OFFICE365_READY", None)
 os.execvp("bash", ["bash", DIR + "/launcher/begin.sh", APP])

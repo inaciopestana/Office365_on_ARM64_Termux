@@ -69,6 +69,7 @@ names can appear.
 | "OneDrive – Personal" missing, or folders inaccessible | an unmodified Soda is in use: `office365 status` must show the runner of [09](09-soda.md) |
 | Black window, nothing responds | [05](05-gpu-mesa-kgsl.md): open only through the menu or `office365`, which set `GALLIUM_THREAD=0` and `WINE_UI_SERIAL=1`. Then `office365 stop` |
 | Something got worse in Office after an update | close Office and run `office365 soda previous`: it goes back to the Soda of before ([09](09-soda.md#going-back)). `office365 soda newest` returns |
+| `explorer.exe`, `OfficeClickToRun.exe` and others are running with no app open | it is Wine, [waiting for the next app](11-office-internals.md#wine-waiting-for-the-next-app), so that it opens sooner. `office365 ready off` turns it off |
 | Word closes while opening | the launcher tries again up to 3 times. If it always happens, look at `~/.cache/office365/crash-*.log` |
 | Menu animations gone | the app was opened without the launcher; close everything and open it from the menu |
 | Office says that the product is not licensed | sign in again in *File → Account*. Office needs a Microsoft 365 subscription; since `soda-office365-r8` nothing here covers for a missing one ([09](09-soda.md#fixes-from-the-newer-official-soda-since-soda-office365-r8)) |
