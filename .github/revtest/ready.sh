@@ -31,6 +31,12 @@ echo "left: [$(pgrep -af 'wineserver|ready|identity' | cut -c1-80)]"; find ~/.lo
 U
 cp -r .github/revtest/stk /tmp/fo/stk
 cp -r .github/revtest/pal /tmp/fo/pal
+cp -r .github/revtest/svc /tmp/fo/svc
+cat > /tmp/fo/ready/service.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"
+cp /tmp/fo/svc/word-aarch64.exe "$O/WINWORD.EXE"; cp /tmp/fo/svc/lib-x86_64.dll "$O/AppvIsvSubsystems64.dll"; mkdir -p out
+SVC=svc.exe OUT=$HOME/out bash /tmp/fo/svc/office-service/service.sh; cd out; unzip -o -q service.zip; ls -la; head -c 600 2-asked.stacks; cd ..; sleep 10; bash ~/.local/share/office365/launcher/ready-state.sh; .local/bin/office365 stop | tail -1
+U
 cat > /tmp/fo/ready/palette.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); S=$R/lib/wine/aarch64-unix/win32u.so; export OFFICE365_READY_WAIT=3
 cp /tmp/fo/pal/ppt-aarch64.exe "$P/drive_c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE"; sha256sum $S; ls $(dirname $S) > l0; mkdir -p out
