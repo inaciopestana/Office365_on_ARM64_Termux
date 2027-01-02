@@ -33,6 +33,15 @@ cp -r .github/revtest/stk /tmp/fo/stk
 cp -r .github/revtest/pal /tmp/fo/pal
 cp -r .github/revtest/svc /tmp/fo/svc
 cp -r .github/revtest/fold /tmp/fo/fold
+cp -r .github/revtest/op /tmp/fo/op
+cat > /tmp/fo/ready/opening.sh <<'U'
+xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"; mkdir -p out
+for a in WINWORD EXCEL; do cp /tmp/fo/op/word-x86_64.exe "$O/$a.EXE"; done; cp /tmp/fo/op/ppt-x86_64.exe "$O/POWERPNT.EXE"; cp /tmp/fo/op/lib-x86_64.dll "$O/AppvIsvSubsystems64.dll"; cp /tmp/fo/op/conv.exe "$O/Wordconv.exe"
+R=$(python3 -c 'import json;print(json.load(open("/home/tab/.config/office365/config.json"))["runner"])'); S() { (cd $R; find . -type f -path "*aarch64*" \( -name "ntdll.*" -o -name "kernelbase.*" -o -name "win32u.*" -o -name "d2d1.*" \) -exec sha256sum {} +; ls; ls "$O"); }; S > s0
+SVC=svc.exe OUT=$HOME/out bash /tmp/fo/op/office-opening/opening.sh; S | diff s0 - && echo "everything is as before"; cd out; unzip -o -q opening.zip; ls -la; grep -c "^T" *.stacks; cd ..
+echo "== interrupted in the middle"; (sleep 60; pkill -INT -f op/office-opening/opening.sh) & SVC=svc.exe OUT=$HOME/out bash /tmp/fo/op/office-opening/opening.sh | tail -5; S | diff s0 - && echo "everything is as before"
+echo "== killed in the middle, then again"; (sleep 45; pkill -KILL -f op/office-opening/opening.sh) & SVC=svc.exe OUT=$HOME/out bash /tmp/fo/op/office-opening/opening.sh | tail -3; sleep 12; S | diff s0 - | grep -c "^>"; for a in WINWORD EXCEL POWERPNT; do WINEPREFIX=$P $R/bin/wine taskkill /IM $a.EXE > /dev/null 2>&1; done; sleep 6; SVC=svc.exe OUT=$HOME/out bash /tmp/fo/op/office-opening/opening.sh | tail -6; S | diff s0 - && echo "everything is as before"; .local/bin/office365 stop | tail -1
+U
 cat > /tmp/fo/ready/folders.sh <<'U'
 xfsettingsd >/dev/null 2>&1 & xfwm4 >/dev/null 2>&1 & sleep 3; P=~/.wine-office365; export OFFICE365_READY_WAIT=3; O="$P/drive_c/Program Files/Microsoft Office/root/Office16"; mkdir -p out "$P/drive_c/secret folder"; : > "$P/drive_c/secret folder/my contract.docx"
 for a in WINWORD EXCEL POWERPNT; do cp /tmp/fo/fold/list-aarch64.exe "$O/$a.EXE"; done
